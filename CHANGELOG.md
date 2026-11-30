@@ -2,6 +2,22 @@
 
 All notable changes to `se-harness` (`seh`). Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions: [Semantic Versioning](https://semver.org/).
 
+## [2.7.0] - 2026-11-30
+
+### Added
+
+- Spec and prompt arrive natively formatted on Jira (ADF) and Azure DevOps (HTML): `jira` / `ado` convert markdown on `set` and back on `get`. Content stored earlier as raw markdown reads back unchanged. Azure DevOps `history` is still sent as plain text. No config key.
+- `jira` / `ado` `comment` and `set <key> log` stop with `BLOCKED:`, before any request, on a body with a markdown table.
+
+### Changed
+
+- A tracker log row is one plain-text write, laid out `<agent> · <entry kind>` with the note below and no date; a log file moved on binding goes row by row.
+- `get` returns formatting made in the tracker editor as markdown (lists, bold, tables and so on) instead of bare text.
+
+### Fixed
+
+- `jira set <key> log` with the log mapped to `description` appends instead of overwriting; appending to a Jira field keeps the structure already stored there.
+
 ## [2.6.0] - 2026-11-30
 
 ### Added

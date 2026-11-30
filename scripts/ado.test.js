@@ -456,7 +456,7 @@ describe("ado", () => {
         });
         const result = runAdo(cwd, ["get", ID], stub.env);
         assert.equal(result.status, 0, result.stderr);
-        assert.match(result.stdout, /BEGIN spec\npara bold a\n\npara2\n\nx1\nx2\nEND spec/);
+        assert.match(result.stdout, /BEGIN spec\npara \*\*bold\*\* a\n\npara2\n\n- x1\n- x2\nEND spec/);
         assert.match(result.stdout, /BEGIN prompt\none two\nthree\n\n<b> & AB\nEND prompt/);
       });
     });
@@ -478,7 +478,9 @@ describe("ado", () => {
           [`GET ${itemPath()}/comments`]: { code: 200, body: { comments: [] } },
         });
         const result = runAdo(cwd, ["get", ID], stub.env);
-        assert.ok(result.stdout.includes(`BEGIN spec\n${text}\nEND spec`), result.stdout);
+        // A list written right under a line is a list, so it comes back set apart.
+        const back = text.replace("two\n- item", "two\n\n- item");
+        assert.ok(result.stdout.includes(`BEGIN spec\n${back}\nEND spec`), result.stdout);
       });
     });
 
@@ -1253,6 +1255,94 @@ describe("ado", () => {
           const stub = writeCurlStub(cwd, routes());
           assertBlocked(runAdo(cwd, ["get", KEY, "--user-request", ""], stub.env), /empty --user-request/);
           assert.equal(requested(stub), false);
+        });
+      });
+    });
+
+    describe("tracker formatting", () => {
+      const LOG = "Custom.ZY3Log";
+      const FIELDS = { spec: "Custom.ZY3Spec", prompt: "description", log: LOG };
+
+      test("comment and set log refuse a markdown table before any request", () => {
+        for (const log of ["comment", "history", LOG]) {
+          withTempDir((cwd) => {
+            writeProject(cwd, { trackerOver: { fields: { ...FIELDS, log } } });
+            writeFile(cwd, "t.md", "intro\n\n|a|b|\n|:--|--:|\n|1|2|\n");
+            const f = path.join(cwd, "t.md");
+            const stub = writeCurlStub(cwd, {});
+            assertBlocked(runAdo(cwd, ["comment", "12", "--file", f], stub.env), /markdown table/);
+            assertBlocked(runAdo(cwd, ["set", "12", "log", "--file", f], stub.env), /markdown table/);
+            assert.equal(fs.existsSync(stub.logFile), false);
+          });
+        }
+      });
+
+      test("pipes in text and tables inside code fences are not blocked; markdown stays text", () => {
+        withTempDir((cwd) => {
+          writeProject(cwd);
+          writeFile(cwd, "c.md", "a | b || c\n~~~\n|---|\n~~~\n**x**\n");
+          const stub = writeCurlStub(cwd, { [`POST ${itemPath("12")}/comments`]: { code: 200, body: {} } });
+          assertOk(runAdo(cwd, ["comment", "12", "--file", path.join(cwd, "c.md")], stub.env));
+          assert.equal(
+            JSON.parse(dataLines(stub)[0].data).text,
+            "<p>a | b || c<br>~~~<br>|---|<br>~~~<br>**x**</p>"
+          );
+        });
+      });
+
+      test("spec set as HTML structure reads back as the same markdown", () => {
+        const source = [
+          "---\nid: 12\ndepends: []\n---",
+          "# Title <x> & y",
+          "- [ ] open `a<b`\n- [x] closed\n  - nested",
+          "3. three\n4. four",
+          "```js\nif (a < b) {}\n\n```",
+          "| a | b |\n|---|---|\n| `x\\|y` | **2** |",
+          "See [docs](https://zy3.example.test/?a=1&b=2) and *this*.\nSecond line.",
+          "Another paragraph.",
+        ].join("\n\n");
+        withTempDir((cwd) => {
+          writeProject(cwd, { trackerOver: { fields: FIELDS } });
+          writeFile(cwd, "s.md", `${source}\n`);
+          const put = writeCurlStub(cwd, { [`PATCH ${itemPath()}`]: { code: 200, body: {} } });
+          assertOk(runAdo(cwd, ["set", ID, "spec", "--file", path.join(cwd, "s.md")], put.env));
+          const html = JSON.parse(dataLines(put)[0].data)[0].value;
+          for (const tag of ["<h1>", "<ul>", '<ol start="3">', "<pre>", "<table", "<strong>", "<em>", "<a href="]) {
+            assert.ok(html.includes(tag), `${tag} in ${html}`);
+          }
+          assert.doesNotMatch(html, /\*\*|<p>#|\|---|\[x\]/);
+          fs.rmSync(path.join(cwd, ".ado-bin"), { recursive: true, force: true });
+          // ADO re-indents stored HTML and may drop class attributes.
+          const stored = html.replace(/<\/(li|tr|p|ul|table)>/g, "</$1>\n").replace(/ class="[^"]*"/, "");
+          const stub = writeCurlStub(cwd, {
+            [`GET ${itemPath()}`]: { code: 200, body: { id: 48213, fields: { "Custom.ZY3Spec": stored } } },
+          });
+          const got = runAdo(cwd, ["get", ID], stub.env);
+          assert.equal(got.stdout.split("BEGIN spec\n")[1].split("\nEND spec")[0], source);
+        });
+      });
+
+      test("raw markdown stored as plain paragraphs reads back unchanged, unknown tags keep text", () => {
+        withTempDir((cwd) => {
+          writeProject(cwd, { trackerOver: { fields: FIELDS } });
+          const stub = writeCurlStub(cwd, {
+            [`GET ${itemPath()}`]: {
+              code: 200,
+              body: {
+                id: 48213,
+                fields: {
+                  "Custom.ZY3Spec": "<p># Old<br>- [ ] item<br>  - sub</p><p>| a |<br>|---|<br>end **x**</p>",
+                  "System.Description": '<custom-tag>kept <u>words</u></custom-tag> <img src="u" alt="pic">',
+                },
+              },
+            },
+          });
+          const got = runAdo(cwd, ["get", ID], stub.env);
+          assert.ok(
+            got.stdout.includes("BEGIN spec\n# Old\n- [ ] item\n  - sub\n\n| a |\n|---|\nend **x**\nEND spec"),
+            got.stdout
+          );
+          assert.ok(got.stdout.includes("BEGIN prompt\nkept words pic\nEND prompt"), got.stdout);
         });
       });
     });

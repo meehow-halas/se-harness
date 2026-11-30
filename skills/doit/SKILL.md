@@ -60,7 +60,7 @@ If the prompt has the line `Fan-out child: yes`, this session is a child: run th
 Optional: the run works against a **target branch** instead of `agents.baseBranch` — task branches start from it and task PRs go into it. Only on request. With no launch target and no logged one: no `start-target`, no `--target`, no `Target branch:` line; only **PR into another branch** (below) still applies, where `pr-state` is run.
 
 - **Launch target:** the line `Target branch: <branch>`, or the user asking, in any language, for a dedicated branch. A name they give is used as is. No name: generate `feature/<slug>`, a short kebab-case slug from the run goal or task titles (for example `feature/payment-refunds`); while `.seh/scripts/start-target <name> --check` prints `exists: yes`, try the next of `<name>-2`, `-3`. Tell the user the name before `start-target` runs.
-- **Logged target:** the task log row `target: <branch>`, read where the log lives. A task's target is the launch target, else the logged one.
+- **Logged target:** the task log row `target: <branch>` (on a tracker: the entry whose note starts `target:`, or that row in an older entry), read where the log lives. A task's target is the launch target, else the logged one.
 - **Stops**, per task, before `start-target`: launch and logged differ; or a launch target, no row, and status past `todo`:
 
 ```text

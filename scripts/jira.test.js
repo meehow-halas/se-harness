@@ -856,4 +856,181 @@ describe("jira", () => {
       });
     });
   });
+
+  function sent(stub) {
+    if (!fs.existsSync(stub.dataFile)) {
+      return [];
+    }
+    return fs
+      .readFileSync(stub.dataFile, "utf8")
+      .split("\n")
+      .filter(Boolean)
+      .map((line) => JSON.parse(line));
+  }
+
+  const TABLE = "| date | agent |\n|------|-------|\n| 2026-01-01 | architect |\n";
+  const LOG_FIELD = "customfield_55512";
+
+  function walk(node, out = []) {
+    out.push(node);
+    (node.content || []).forEach((n) => walk(n, out));
+    return out;
+  }
+
+  test("comment and set log refuse a markdown table before any request", () => {
+    for (const log of ["comment", LOG_FIELD, "description"]) {
+      withTempDir((cwd) => {
+        writeProject(cwd, { trackerOver: { fields: { spec: FIX.specField, prompt: "", log } } });
+        const file = writeFile(cwd, "t.md", `Moved rows:\n\n${TABLE}`) || path.join(cwd, "t.md");
+        const stub = writeCurlStub(cwd, defaultRoutes());
+        for (const args of [
+          ["comment", "QX7-42", "--file", path.join(cwd, "t.md")],
+          ["set", "QX7-42", "log", "--file", path.join(cwd, "t.md")],
+          ["comment", "QX7-42", "--file", path.join(cwd, "t.md"), "--user-request", "post it"],
+        ]) {
+          assertBlocked(runJira(cwd, args, stub.env), /markdown table/);
+        }
+        assert.equal(fs.existsSync(stub.logFile), false, String(file));
+      });
+    }
+  });
+
+  test("a table read from stdin is refused too", () => {
+    withTempDir((cwd) => {
+      writeProject(cwd);
+      const stub = writeCurlStub(cwd, defaultRoutes());
+      const result = require("child_process").spawnSync(
+        "sh",
+        [path.join(__dirname, "jira"), "comment", "QX7-42"],
+        { cwd, input: "a | b\n--- | ---\n1 | 2\n", env: { ...process.env, ...stub.env }, encoding: "utf8" }
+      );
+      assert.match(result.stdout, /^BLOCKED: markdown table/);
+      assert.equal(fs.existsSync(stub.logFile), false);
+    });
+  });
+
+  test("pipes in text and tables inside code fences are posted as plain text", () => {
+    withTempDir((cwd) => {
+      writeProject(cwd);
+      const body = "architect · user decision\nQ2: use `a | b` || c\n```\n|---|\n```\n**kept**\n";
+      writeFile(cwd, "c.md", body);
+      const stub = writeCurlStub(cwd, defaultRoutes());
+      assertOk(runJira(cwd, ["comment", "QX7-42", "--file", path.join(cwd, "c.md")], stub.env));
+      const lines = JSON.parse(sent(stub)[0].data).body.content;
+      assert.deepEqual(
+        lines,
+        body
+          .trimEnd()
+          .split("\n")
+          .map((text) => ({ type: "paragraph", content: [{ type: "text", text }] }))
+      );
+    });
+  });
+
+  test("set spec sends ADF structure, also to a comment, and a table is allowed", () => {
+    for (const spec of [FIX.specField, "comment", "description"]) {
+      withTempDir((cwd) => {
+        writeProject(cwd, { trackerOver: { fields: { spec, prompt: "", log: "comment" } } });
+        writeFile(cwd, "s.md", `## Plan\n\n- [x] **done**\n\n${TABLE}`);
+        const stub = writeCurlStub(cwd, defaultRoutes());
+        assertOk(runJira(cwd, ["set", "QX7-42", "spec", "--file", path.join(cwd, "s.md")], stub.env));
+        const payload = JSON.parse(sent(stub)[0].data);
+        const doc = spec === "comment" ? payload.body : payload.fields[spec];
+        assert.deepEqual(
+          doc.content.map((n) => n.type),
+          ["heading", "bulletList", "table"]
+        );
+        assert.doesNotMatch(JSON.stringify(doc), /##|\*\*|---|\[x\]/);
+      });
+    }
+  });
+
+  test("a spec set and read back keeps frontmatter, lists, checkboxes, code and table", () => {
+    const source = [
+      "---\nid: QX7-42\ndepends: []\nui: false\n---",
+      "# Title",
+      "## Acceptance criteria",
+      "- [ ] open `x`\n- [x] closed\n  - nested",
+      "1. one\n2. two",
+      "```sh\nnpm test\n\n# not a heading\n```",
+      "| a | b |\n|---|---|\n| 1 | **2** |",
+      "See [docs](https://qx7.example.test/d) and *this*.\nSecond line.",
+      "Another paragraph.",
+    ].join("\n\n");
+    withTempDir((cwd) => {
+      writeProject(cwd);
+      writeFile(cwd, "s.md", `${source}\n`);
+      const put = writeCurlStub(cwd, defaultRoutes());
+      assertOk(runJira(cwd, ["set", "QX7-42", "spec", "--file", path.join(cwd, "s.md")], put.env));
+      const stored = JSON.parse(sent(put)[0].data).fields[FIX.specField];
+      fs.rmSync(path.join(cwd, ".jira-bin"), { recursive: true, force: true });
+      const stub = writeCurlStub(
+        cwd,
+        defaultRoutes({
+          "GET /rest/api/3/issue/QX7-42": {
+            code: 200,
+            body: { key: "QX7-42", fields: { [FIX.specField]: stored } },
+          },
+        })
+      );
+      const got = runJira(cwd, ["get", "QX7-42"], stub.env);
+      assert.equal(got.stdout.split("BEGIN spec\n")[1].split("\nEND spec")[0], source);
+    });
+  });
+
+  test("raw markdown stored as plain paragraphs reads back unchanged", () => {
+    const raw = "# Old\n\n- [ ] item\n  - sub\n| a |\n|---|\n\n\nend **x**";
+    const doc = {
+      type: "doc",
+      version: 1,
+      content: raw.split("\n").map((text) => ({
+        type: "paragraph",
+        content: text ? [{ type: "text", text }] : [],
+      })),
+    };
+    withTempDir((cwd) => {
+      writeProject(cwd);
+      const stub = writeCurlStub(
+        cwd,
+        defaultRoutes({
+          "GET /rest/api/3/issue/QX7-42": {
+            code: 200,
+            body: { key: "QX7-42", fields: { [FIX.specField]: doc } },
+          },
+        })
+      );
+      const got = runJira(cwd, ["get", "QX7-42"], stub.env);
+      assert.ok(got.stdout.includes(`BEGIN spec\n${raw}\nEND spec`), got.stdout);
+    });
+  });
+
+  test("a log field entry is appended after a blank line and keeps stored structure", () => {
+    for (const log of [LOG_FIELD, "description"]) {
+      const heading = { type: "heading", attrs: { level: 2 }, content: [{ type: "text", text: "Old" }] };
+      withTempDir((cwd) => {
+        writeProject(cwd, { trackerOver: { fields: { spec: FIX.specField, prompt: "", log } } });
+        writeFile(cwd, "l.md", "reviewer · report\nok\n");
+        const stub = writeCurlStub(
+          cwd,
+          defaultRoutes({
+            "GET /rest/api/3/issue/QX7-42": {
+              code: 200,
+              body: {
+                key: "QX7-42",
+                fields: { [log]: { type: "doc", version: 1, content: [heading, { type: "paragraph", content: [] }] } },
+              },
+            },
+          })
+        );
+        assertOk(runJira(cwd, ["set", "QX7-42", "log", "--file", path.join(cwd, "l.md")], stub.env));
+        const put = sent(stub).find((d) => d.key.startsWith("PUT"));
+        const content = JSON.parse(put.data).fields[log].content;
+        assert.deepEqual(content[0], heading);
+        assert.deepEqual(
+          content.slice(1).map((n) => walk(n).map((c) => c.text || "").join("")),
+          ["", "reviewer · report", "ok"]
+        );
+      });
+    }
+  });
 });

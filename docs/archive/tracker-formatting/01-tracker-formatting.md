@@ -42,14 +42,14 @@ Q2: lastSeenVersion stored in appConfigRepository…
 6. Check what ADO `System.History` really accepts (`scripts/ado-json.js:466` and its test assume plain text) before changing it.
 
 ## Acceptance criteria
-- [ ] The four agent files require one write per log row, plain text, `<agent> · <entry kind>` plus note, no date; log file moved row by row.
-- [ ] `jira` and `ado`: `comment` and `set <key> log` with a markdown table print `BLOCKED:` and make no HTTP request; pipes in ordinary text or code do not block.
-- [ ] `set` of spec / prompt sends native ADF (Jira) and HTML (ADO) structure, with no raw `#`, `**` or `|---|` for supported elements.
-- [ ] `set` then `get` of a spec built from `references/spec.feature.md` (and a prompt) keeps frontmatter, headings, lists, checkboxes, code and tables.
-- [ ] Old plain-paragraph content reads back unchanged; unknown elements keep their text.
-- [ ] Files tracker behaviour unchanged.
-- [ ] `docs/prd.md` describes the log format, the guard and the conversion.
-- [ ] Version 2.7.0 with a `CHANGELOG.md` entry; `npm test` passes.
+- [x] The four agent files require one write per log row, plain text, `<agent> · <entry kind>` plus note, no date; log file moved row by row.
+- [x] `jira` and `ado`: `comment` and `set <key> log` with a markdown table print `BLOCKED:` and make no HTTP request; pipes in ordinary text or code do not block.
+- [x] `set` of spec / prompt sends native ADF (Jira) and HTML (ADO) structure, with no raw `#`, `**` or `|---|` for supported elements. (Except ADO `history`: see README, Closing notes.)
+- [x] `set` then `get` of a spec built from `references/spec.feature.md` (and a prompt) keeps frontmatter, headings, lists, checkboxes, code and tables.
+- [x] Old plain-paragraph content reads back unchanged; unknown elements keep their text.
+- [x] Files tracker behaviour unchanged.
+- [x] `docs/prd.md` describes the log format, the guard and the conversion.
+- [x] Version 2.7.0 with a `CHANGELOG.md` entry; `npm test` passes.
 
 ## Verification
 `node --test scripts/jira.test.js scripts/ado.test.js`, then `npm test`. Manual (user): in a tracker project run `seh install`, `/_setit-se`, plan a task with `/_planit`, look at the item.

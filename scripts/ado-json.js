@@ -3,6 +3,7 @@
 
 const fs = require("fs");
 const path = require("path");
+const md = require("./md");
 
 const API_VERSION = "7.1";
 // MS docs list the Comments API only as 7.1-preview.4.
@@ -131,46 +132,9 @@ function assemble(t, root, base, key, requested, fromTracker) {
   return out;
 }
 
-function escapeHtml(s) {
-  return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
-}
-
-// Plain text -> minimal HTML: <p> per blank-line paragraph, <br> per newline.
-function toHtml(text) {
-  const t = text.replace(/\r\n/g, "\n").replace(/\n+$/, "");
-  if (!t.trim()) {
-    return "";
-  }
-  return t
-    .split(/\n{2,}/)
-    .map((p) => `<p>${escapeHtml(p).replace(/\n/g, "<br>")}</p>`)
-    .join("");
-}
-
-const ENTITIES = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", nbsp: " " };
-
-// Inverse of toHtml, tolerant of what ADO's editor stores (div/li/nbsp...).
-function htmlToText(html) {
-  if (!html) {
-    return "";
-  }
-  return html
-    .replace(/\r\n/g, "\n")
-    .replace(/<(script|style)\b[^>]*>[\s\S]*?<\/\1>/gi, "")
-    .replace(/<br\s*\/?>/gi, "\n")
-    .replace(/<\/(p|div|h[1-6]|ul|ol|pre|blockquote|table)>/gi, "\n\n")
-    .replace(/<\/(li|tr)>/gi, "\n")
-    .replace(/<[^>]*>/g, "")
-    .replace(/&(#x[0-9a-f]+|#\d+|[a-z]+);/gi, (m, e) => {
-      if (e[0] === "#") {
-        const n = e[1] === "x" || e[1] === "X" ? parseInt(e.slice(2), 16) : parseInt(e.slice(1), 10);
-        return n > 0 && n <= 0x10ffff ? String.fromCodePoint(n) : m;
-      }
-      const v = ENTITIES[e.toLowerCase()];
-      return v === undefined ? m : v;
-    })
-    .replace(/\n{3,}/g, "\n\n")
-    .trim();
+// Spec and prompt are markdown and become HTML structure; the log stays text.
+function toHtml(kind, text) {
+  return kind === "log" ? md.plainHtml(text) : md.markdownToHtml(text);
 }
 
 function scalar(v) {
@@ -445,8 +409,13 @@ if (cmd === "extract-id") {
 
 if (cmd === "comment-body") {
   process.stdout.write(
-    JSON.stringify({ text: toHtml(fs.readFileSync(process.argv[3], "utf8")) })
+    JSON.stringify({ text: md.plainHtml(fs.readFileSync(process.argv[3], "utf8")) })
   );
+  process.exit(0);
+}
+
+if (cmd === "has-table") {
+  process.stdout.write(`${md.hasTable(fs.readFileSync(process.argv[3], "utf8"))}\n`);
   process.exit(0);
 }
 
@@ -459,15 +428,15 @@ if (cmd === "set-body") {
     fail("unmapped-field");
   }
   if (loc === "comment") {
-    process.stdout.write(JSON.stringify({ text: toHtml(text) }));
+    process.stdout.write(JSON.stringify({ text: toHtml(kind, text) }));
     process.exit(0);
   }
   const ref = fieldRef(loc);
-  // System.History is plain text in ADO; every other field is HTML.
+  // System.History is sent as plain text; every other field is HTML.
   let value =
     ref === "System.History"
       ? text.replace(/\r\n/g, "\n").replace(/\n+$/, "")
-      : toHtml(text);
+      : toHtml(kind, text);
   if (kind === "log" && process.argv[6]) {
     const existing = readJson(process.argv[6]);
     const prev = scalar(((existing && existing.fields) || {})[ref]);
@@ -560,7 +529,7 @@ if (cmd === "format-get") {
   const id = String(item.id != null ? item.id : fields["System.Id"] || "");
   const commentsText = () =>
     (Array.isArray(comments.comments) ? comments.comments : [])
-      .map((c) => htmlToText(scalar(c && c.text)))
+      .map((c) => md.htmlToMarkdown(scalar(c && c.text)))
       .filter(Boolean)
       .join("\n\n");
   const text = (kind) => {
@@ -570,7 +539,7 @@ if (cmd === "format-get") {
     }
     return loc === "comment"
       ? commentsText()
-      : htmlToText(scalar(fields[fieldRef(loc)]));
+      : md.htmlToMarkdown(scalar(fields[fieldRef(loc)]));
   };
   const { spec, prompt, log, status } = assemble(
     t,
@@ -582,7 +551,7 @@ if (cmd === "format-get") {
       spec: () =>
         mapped(t, "spec")
           ? text("spec")
-          : htmlToText(scalar(fields["System.Description"])),
+          : md.htmlToMarkdown(scalar(fields["System.Description"])),
       prompt: () => text("prompt"),
       log: () => (mapped(t, "log") ? text("log") : commentsText()),
       status: () => scalar(fields["System.State"]),
