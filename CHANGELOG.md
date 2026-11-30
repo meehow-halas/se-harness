@@ -2,6 +2,16 @@
 
 All notable changes to `se-harness` (`seh`). Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions: [Semantic Versioning](https://semver.org/).
 
+## [2.6.0] - 2026-11-30
+
+### Added
+
+- Several `gh` accounts on one machine: with an SSH remote on `github.com` (host aliases from `~/.ssh/config` included), `open-pr`, `open-target-pr`, `merge-pr`, `pr-state` and the old-PR check of `start-task` / `commit-task` run `gh` as the account that owns the remote's SSH key, whichever account is active. `GH_TOKEN` or `GITHUB_TOKEN`, when set, wins. No config key.
+
+### Changed
+
+- When the key's owner is known and `gh` has no token for it, the PR scripts stop with `BLOCKED:` instead of acting as the active account (`pr-state` with `pr` off: `state: none`).
+
 ## [2.5.0] - 2026-11-30
 
 ### Added

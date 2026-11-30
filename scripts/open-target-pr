@@ -53,7 +53,9 @@ if ! command -v gh >/dev/null 2>&1; then
   blocked "gh is not available" "install GitHub CLI (gh) and retry open-target-pr"
 fi
 
-if ! existing=$(gh pr list --head "$branch" --base "$base" --state open --json url --jq '.[0].url // empty' 2>&1); then
+require_gh_account open-target-pr
+
+if ! existing=$(seh_gh pr list --head "$branch" --base "$base" --state open --json url --jq '.[0].url // empty' 2>&1); then
   blocked "gh pr list failed ($existing)" "fix the gh error, then retry open-target-pr"
 fi
 if [ -n "$existing" ]; then
@@ -66,7 +68,7 @@ if [ -z "$title" ]; then
   title="Merge $branch into $base"
 fi
 
-if ! url=$(gh pr create --base "$base" --head "$branch" --title "$title" --body "$body" 2>&1); then
+if ! url=$(seh_gh pr create --base "$base" --head "$branch" --title "$title" --body "$body" 2>&1); then
   blocked "pull request failed ($url)" "fix the gh error, then retry open-target-pr"
 fi
 
