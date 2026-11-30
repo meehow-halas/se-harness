@@ -16,7 +16,7 @@ If Architect needs a persona round, work skills **stop and ask** `/_grillit`. `/
 | `/_doit` | Spec and prompt already exist | One task or a list. Parent runs `start-task` and launches Implementer per task with `Worktree:`. Several keys: one session per key (desktop app), or one after another in dependency order (git disabled or `worktree` off). Ends with status `implemented` | "implement 001-login" · "implement 001-login and 002-logout" · "implement PROJ-12" |
 | `/_checkit` | One Reviewer round per named task | Same worktree / parallel rules as `/_doit` | "review this" · "review 001-login and 002-logout" |
 | `/_runit` | Full path, one task per session | Architect → (Designer) → Implementer → Reviewer, starting at the first missing stage; does not merge. Optional design file as for `/_planit`. Several keys: one session each, no dependency ordering (a task that needs a sibling stops `BLOCKED`, ask again later). Git disabled or `worktree` off: one after another in dependency order | "add password reset from spec through PR" · "run MT-01 MT-02 MT-03, don't ask me" |
-| `/_shipit` | Many specced tasks to merged | Needs git with all four [operations](setup.md#git-operations) on, and a spec + prompt per task. Asks once for a go-ahead, then one `/_runit` session per task with auto-merge; a dependent task starts after its dependency is merged. Writes a run report to `docs/run-reports/` | "ship MT-01 MT-02 MT-03, don't ask me" · "ship all todo tasks" |
+| `/_shipit` | Many specced tasks to merged | Needs git with all four [operations](setup.md#git-operations) on, and a spec + prompt per task. Asks once for a go-ahead, then one `/_runit` session per task with auto-merge; a dependent task starts after its dependency is merged (into the base branch, or the [target branch](#target-branch) when you ask for one). Writes a run report to `docs/run-reports/` | "ship MT-01 MT-02 MT-03, don't ask me" · "ship all todo tasks" |
 | `/_scopeit` | Project PRD | Creates or updates the PRD (`docs/prd.md`): purpose, users, scope, non-goals, then optional deepening. Create is also the last step of the first `/_setit-se`. Update shows before/after of one section at a time and writes after your OK. Never writes config. Agents treat `TBD` sections as no constraint; the Architect adds one line when a decision depended on one. | "update the PRD" · "fill in the TBD sections" |
 | `/_learnthelesson` | A correction, fixed review comments, a resolved conflict or CI failure, a repeated mistake, "remember this" | Proposes [project lessons](lessons.md) and writes only what you accept; no commit. The one skill the assistant may start on its own, and then it only offers in one line. Also lists, changes, removes and merges lessons | "remember this" · "turn the review fixes into lessons" · "list the lessons" |
 | `/_grillit` | Personae | CRUD members, app context, consult round; does not role-play. See [Brainstorm](brainstorm.md). | "consult this spec with the personae" · "build the app context" |
@@ -38,6 +38,30 @@ flowchart LR
   shipit["/_shipit"] -->|one session per task| runit
   reviewer -->|"/_shipit only"| autoMerge[Reviewer merges the PR]
 ```
+
+## Target branch
+
+For a project that does not allow automatic merges into its main branch, a run can collect its whole scope on one dedicated branch instead of the base branch (`agents.baseBranch`): task branches start from it, task PRs go into it, and `/_shipit` merges them there. There is no config key: you ask for it in the request.
+
+```text
+"ship MT-01 MT-02 on a dedicated branch" → the name is generated, e.g. feature/payment-refunds
+"ship MT-01 MT-02 into feature/refunds" → your name, existing or new
+```
+
+- **Which skills.** `/_runit`, `/_doit` and `/_shipit` accept a target. `/_checkit` starts no new one: it reviews against the target logged for the task. `/_planit` takes none. Without a mention everything works against the base branch.
+- **Name.** A generated name is `feature/<slug>` from the run goal or the task titles; a taken one gets `-2`, `-3`. You see it before the branch is created (`/_shipit`: at the go-ahead). It cannot be the base branch.
+- **Branch.** Created from the base branch, or reused when it exists, and pushed. With the `push` [operation](setup.md#git-operations) off it stays local.
+- **Remembered.** The task log gets a row `target: <branch>`, so a later review or resumed `/_runit` or `/_doit` uses it without you naming it. `/_shipit` is the exception: name the branch again on every run.
+- **What stays on it.** The code, and the spec, prompt, log and status kept in repo files, reach the target with the task PR.
+- **Dependencies.** With a target, a dependency counts only when its PR is merged into the target, or was merged into the base branch and the target already contains it. A status alone is not enough.
+- **The base branch.** The target is not updated from it during a run, and SE Harness never merges the target into it. Ask at the start of a `/_shipit` run for a pull request from the target into the base branch and one is opened at the end; merging it is yours. Branch protection on the target is yours too.
+
+| Stop | When |
+|------|------|
+| `<task> targets <logged> — rerun with that branch or without a branch` | You named another branch than the task log has |
+| `<task> has work started without a target — rerun without a branch` | You named a branch for a task past `todo` with no logged target |
+| `<KEY> targets <logged> — rerun /_shipit naming that branch` | `/_shipit` without a branch, for a task that has one logged |
+| `<task> has a PR into <other>, not into <branch> — …` | The task's PR goes into a branch this run does not work against |
 
 ## Agents
 

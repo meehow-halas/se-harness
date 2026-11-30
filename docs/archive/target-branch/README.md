@@ -10,10 +10,10 @@ Source: conversation 2026-11-30 (projects where automatic merges into the main b
 
 | NN | Stage | Executor | Status | Verification |
 |----|-------|----------|--------|--------------|
-| 01 | [PRD and references](01-prd-references.md) | agent | planned | diff review against criteria; `npm test` |
-| 02 | [Git scripts](02-scripts.md) | agent | planned | `node --test` on the touched `scripts/*.test.js`; `npm test` |
-| 03 | [Agents and skills](03-agents-skills.md) | agent | planned | diff review against PRD; `npm test` |
-| 04 | [Guide, changelog, version](04-docs-release.md) | agent | planned | link check; diff review; `npm test` |
+| 01 | [PRD and references](01-prd-references.md) | agent | done | diff review against criteria; `npm test` |
+| 02 | [Git scripts](02-scripts.md) | agent | done | `node --test` on the touched `scripts/*.test.js`; `npm test` |
+| 03 | [Agents and skills](03-agents-skills.md) | agent | done | diff review against PRD; `npm test` |
+| 04 | [Guide, changelog, version](04-docs-release.md) | agent | done | link check; diff review; `npm test` |
 
 ## Decisions
 
@@ -32,6 +32,8 @@ Source: conversation 2026-11-30 (projects where automatic merges into the main b
 - Q13: the PR target → base is a new script `open-target-pr <branch> [--title] [--body]` (`gh pr create --base <agents.baseBranch> --head <branch>`); `pr` off → `UNCHANGED`. `open-pr` stays task-only. (settled by context: scripts are one operation each, `docs/prd.md:558`)
 - Q14: `start-target` pushes only when `push` is enabled in `agents.git`; otherwise it creates the branch locally and says so. `/<prefix>shipit` already needs all four operations. (settled by context: `docs/prd.md:540`)
 - Q15: with a target, "finished" for `depends` and for `shipit` skip/waves means `pr-state` `merged` with `base:` equal to the target, or merged into `agents.baseBranch` before the target was created (already in the target). (settled by context: Q5 and `docs/prd.md:788`)
+- Q16: a launch target for a task with no `target:` row and status past `todo` is `BLOCKED:`; at `todo` the row is written. (user, 2026-11-30)
+- Q17: `start-target --check` prints `commit:`; the `/<prefix>shipit` run report reads the target’s commits from it. (user, 2026-11-30)
 
 ## Assumptions
 

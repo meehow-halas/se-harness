@@ -245,3 +245,32 @@ describe("open-pr", () => {
     });
   });
 });
+
+describe("open-pr --target", () => {
+  const T = require("../test/helpers");
+
+  test("looks up and creates the PR into the target", () => {
+    withTempDir((cwd) => {
+      T.initTargetRepo(cwd);
+      assertOk(startTask(cwd, "ABC-12"));
+      const { env, logFile } = withGh(cwd);
+      const result = runScript("open-pr", ["ABC-12", "--target", T.TARGET], { cwd, env });
+      assertOk(result, { base: T.TARGET, head: "ABC-12" });
+      for (const verb of ["list", "create"]) {
+        const call = argvLogArgv(logFile).find((a) => a[1] === verb);
+        assert.equal(call[call.indexOf("--base") + 1], T.TARGET, verb);
+      }
+    });
+  });
+
+  test("refuses the base as a target, no gh call", () => {
+    withTempDir((cwd) => {
+      T.initTargetRepo(cwd);
+      assertOk(startTask(cwd, "ABC-12"));
+      const { env, logFile } = withGh(cwd);
+      const result = runScript("open-pr", ["ABC-12", "--target", T.BASE], { cwd, env });
+      assertBlocked(result, /equals agents\.baseBranch/);
+      assert.deepEqual(argvLogArgv(logFile), []);
+    });
+  });
+});

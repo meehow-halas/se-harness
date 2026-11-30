@@ -436,6 +436,43 @@ function cloneFrom(bare, dest) {
   return dest;
 }
 
+// Names nobody would hardcode.
+const BASE = "integration";
+const TARGET = "collect/refunds-7";
+
+// Commit file `name` on `branch` and come back to the current branch.
+function commitOn(cwd, branch, name, body = `${name}\n`) {
+  const back = currentBranch(cwd);
+  git(cwd, ["checkout", "-q", branch]);
+  writeFile(cwd, name, body);
+  git(cwd, ["add", name]);
+  git(cwd, ["commit", "-q", "-m", name]);
+  const sha = revParse(cwd, "HEAD");
+  git(cwd, ["checkout", "-q", back]);
+  return sha;
+}
+
+// Repo on BASE with a TARGET branch; each holds a commit the other lacks.
+function initTargetRepo(cwd) {
+  initGitRepo(cwd, { baseBranch: BASE });
+  git(cwd, ["branch", TARGET]);
+  const targetSha = commitOn(cwd, TARGET, "target.txt");
+  const baseSha = commitOn(cwd, BASE, "base.txt");
+  return { baseSha, targetSha };
+}
+
+// Move origin's `branch` one commit ahead of the local branch of that name.
+function advanceOrigin(cwd, branch, name) {
+  const before = revParse(cwd, branch);
+  const sha = commitOn(cwd, branch, name);
+  git(cwd, ["push", "-q", "origin", branch]);
+  git(cwd, ["update-ref", `refs/heads/${branch}`, before]);
+  git(cwd, ["update-ref", `refs/remotes/origin/${branch}`, before]);
+  // A checked-out branch would otherwise look dirty after the ref moved back.
+  if (currentBranch(cwd) === branch) git(cwd, ["reset", "-q", "--hard"]);
+  return sha;
+}
+
 function argvLogLines(logFile) {
   if (!fs.existsSync(logFile)) {
     return [];
@@ -452,6 +489,11 @@ function argvLogArgv(logFile) {
 }
 
 module.exports = {
+  BASE,
+  TARGET,
+  advanceOrigin,
+  commitOn,
+  initTargetRepo,
   PAYLOAD_DIRS,
   REPO_ROOT,
   addBareOrigin,

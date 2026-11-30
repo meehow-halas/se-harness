@@ -28,12 +28,12 @@ Q1–Q9, Q12–Q15.
 
 ## Acceptance criteria
 
-- [ ] Every decision Q1–Q9, Q12–Q15 is stated in `docs/prd.md` once, with no contradiction to existing text (old sentences that say "into `agents.baseBranch`" are qualified where a target applies).
-- [ ] The script table lists `start-target` and `open-target-pr` with callers, config read and output contract (`OK` / `UNCHANGED` / `BLOCKED:`).
-- [ ] `pr-state` contract documents `base:` and lookup into any base.
-- [ ] Without a target, every described behaviour is unchanged (backward compatible).
-- [ ] `references/session-fanout.md` and `references/BLOCKED.md` match the PRD.
-- [ ] `npm test` passes.
+- [x] Every decision Q1–Q9, Q12–Q15 is stated in `docs/prd.md` once, with no contradiction to existing text (old sentences that say "into `agents.baseBranch`" are qualified where a target applies).
+- [x] The script table lists `start-target` and `open-target-pr` with callers, config read and output contract (`OK` / `UNCHANGED` / `BLOCKED:`).
+- [x] `pr-state` contract documents `base:` and lookup into any base.
+- [x] Without a target, every described behaviour is unchanged (backward compatible).
+- [x] `references/session-fanout.md` and `references/BLOCKED.md` match the PRD.
+- [x] `npm test` passes.
 
 ## Verification
 

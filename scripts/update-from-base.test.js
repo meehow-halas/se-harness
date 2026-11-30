@@ -102,3 +102,42 @@ describe("update-from-base", () => {
     });
   });
 });
+
+describe("update-from-base --target", () => {
+  const T = require("../test/helpers");
+  const update = (wt) => runScript("update-from-base", ["ABC-12", "--target", T.TARGET], { cwd: wt });
+  const has = (dir, name) => fs.existsSync(path.join(dir, name));
+
+  test("merges the target, not the base", () => {
+    withTempDir((cwd) => {
+      T.initTargetRepo(cwd);
+      git(cwd, ["branch", "ABC-12", `${T.TARGET}~1`]);
+      const wt = startWorktree(cwd, "ABC-12");
+      assertOk(update(wt), { branch: "ABC-12", base: T.TARGET });
+      assert.equal(has(wt, "target.txt"), true);
+      assert.equal(has(wt, "base.txt"), false);
+      assertUnchanged(update(wt), { base: T.TARGET });
+    });
+  });
+
+  test("merges what origin's target got, though the local target is behind", () => {
+    withTempDir((cwd) => {
+      T.initTargetRepo(cwd);
+      T.addBareOrigin(cwd);
+      git(cwd, ["fetch", "-q", "origin"]);
+      git(cwd, ["branch", "ABC-12", T.TARGET]);
+      const wt = startWorktree(cwd, "ABC-12");
+      T.advanceOrigin(cwd, T.TARGET, "sibling.txt");
+      assertOk(update(wt));
+      assert.equal(has(wt, "sibling.txt"), true);
+    });
+  });
+
+  test("BLOCKED when the target exists nowhere", () => {
+    withTempDir((cwd) => {
+      initGitRepo(cwd, { baseBranch: T.BASE });
+      const wt = startWorktree(cwd, "ABC-12");
+      assertBlocked(update(wt), /run start-target collect\/refunds-7/);
+    });
+  });
+});

@@ -1,6 +1,7 @@
 #!/bin/sh
-# update-from-base <task>
+# update-from-base <task> [--target <branch>]
 # Merge agents.baseBranch into the task branch. Stop on conflicts.
+# --target: merge that branch instead, from origin when origin has it.
 # No rebase, reset, or force. Does not merge the GitHub pull request.
 
 . "$(dirname "$0")/lib.sh"
@@ -9,25 +10,53 @@ git_gate
 require_git
 require_task "${1-}"
 task=$1
-if [ $# -ne 1 ]; then
-  blocked "unexpected arguments" "usage: update-from-base <task>"
-fi
+shift
+usage='usage: update-from-base <task> [--target <branch>]'
+target=
+has_target=
+while [ $# -gt 0 ]; do
+  case $1 in
+    --target)
+      if [ $# -lt 2 ]; then
+        blocked "missing value for --target" "$usage"
+      fi
+      target=$2
+      has_target=yes
+      shift 2
+      ;;
+    *)
+      blocked "unexpected arguments" "$usage"
+      ;;
+  esac
+done
 
 read_base_branch
+require_not_base "$task" "$SEH_BASE_BRANCH"
+if [ -n "$has_target" ]; then
+  use_target "$target"
+fi
 base=$SEH_BASE_BRANCH
-require_not_base "$task" "$base"
 branch=$(task_branch "$task")
 require_on_task "$branch"
 
-if ! local_branch_exists "$base"; then
-  blocked "base branch $base does not exist locally" "check out or fetch that branch, or set agents.baseBranch in /{{prefix}}setit-se"
+if [ -n "$has_target" ]; then
+  # Task PRs are merged into the target on origin: the local one stays behind.
+  if ! resolve_target_ref "$base" update-from-base; then
+    blocked_missing_target "$base"
+  fi
+  from=$SEH_REF
+else
+  if ! local_branch_exists "$base"; then
+    blocked "base branch $base does not exist locally" "check out or fetch that branch, or set agents.baseBranch in /{{prefix}}setit-se"
+  fi
+  from=$base
 fi
 
-if git merge-base --is-ancestor "$base" HEAD 2>/dev/null; then
+if git merge-base --is-ancestor "$from" HEAD 2>/dev/null; then
   unchanged "branch: $branch" "base: $base"
 fi
 
-if merge_out=$(git merge --no-edit "$base" 2>&1); then
+if merge_out=$(git merge --no-edit "$from" 2>&1); then
   sha=$(git rev-parse --short HEAD)
   ok "branch: $branch" "base: $base" "commit: $sha"
 fi

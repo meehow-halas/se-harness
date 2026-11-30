@@ -1,7 +1,7 @@
 #!/bin/sh
-# merge-pr <task>
+# merge-pr <task> [--target <branch>]
 # gh pr merge <number> --squash for the open PR of the task branch into
-# agents.baseBranch. No --auto, --admin, --delete-branch, rebase, or force.
+# agents.baseBranch, or into --target. No --auto, --admin, --delete-branch, rebase, or force.
 # PR disabled in agents.git: UNCHANGED; no flag lifts this.
 
 . "$(dirname "$0")/lib.sh"
@@ -9,14 +9,39 @@
 git_gate
 require_git
 
-if [ $# -gt 1 ]; then
-  blocked "expected exactly one task argument" "usage: merge-pr <task>"
-fi
-task=${1-}
+usage='usage: merge-pr <task> [--target <branch>]'
+task=
+target=
+has_target=
+while [ $# -gt 0 ]; do
+  case $1 in
+    --target)
+      if [ $# -lt 2 ]; then
+        blocked "missing value for --target" "$usage"
+      fi
+      target=$2
+      has_target=yes
+      shift 2
+      ;;
+    *)
+      if [ -n "$task" ]; then
+        blocked "expected exactly one task argument" "$usage"
+      fi
+      require_task "$1"
+      task=$1
+      shift
+      ;;
+  esac
+done
 require_task "$task"
 read_base_branch
+require_not_base "$task" "$SEH_BASE_BRANCH"
+flag=
+if [ -n "$has_target" ]; then
+  use_target "$target"
+  flag=" --target $target"
+fi
 base=$SEH_BASE_BRANCH
-require_not_base "$task" "$base"
 git_op_gate pr ""
 
 if ! command -v gh >/dev/null 2>&1; then
@@ -46,7 +71,7 @@ url=$(field url)
 
 case $state in
   none)
-    blocked "no open pull request for $branch" "run open-pr $task first"
+    blocked "no open pull request for $branch" "run open-pr $task$flag first"
     ;;
   merged)
     unchanged "branch: $branch" "base: $base" "url: $url" "state: merged"
@@ -55,7 +80,7 @@ esac
 
 number=$(field number)
 if [ "$(field mergeable)" = "CONFLICTING" ]; then
-  blocked "$branch conflicts with $base" "run update-from-base $task, resolve, commit-task, push-task, then retry merge-pr"
+  blocked "$branch conflicts with $base" "run update-from-base $task$flag, resolve, commit-task, push-task, then retry merge-pr"
 fi
 
 if ! out=$(gh pr merge "$number" --squash 2>&1); then

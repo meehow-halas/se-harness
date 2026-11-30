@@ -12,11 +12,15 @@ Git disabled (empty `agents.baseBranch`) or the `worktree` [operation](setup.md#
 
 | Step | Who | What happens |
 | --- | --- | --- |
-| Create | `start-task` (Implementer; parent of `/_doit`, `/_runit`, `/_checkit`; Reviewer if missing) | Creates the worktree on `<task>` from the base branch, or reuses it, or attaches an existing local or remote `<task>` branch. Symlinks `.seh/` and `harness.config.json` when the branch lacks them. Safe to call again. |
+| Create | `start-task` (Implementer; parent of `/_doit`, `/_runit`, `/_checkit`; Reviewer if missing) | Creates the worktree on `<task>` from the base branch (or the [target branch](workflow.md#target-branch) of the run), or reuses it, or attaches an existing local or remote `<task>` branch. Symlinks `.seh/` and `harness.config.json` when the branch lacks them. Safe to call again. |
 | Work | Implementer, Consultant, Reviewer | All code changes, commits and the PR come from the worktree. |
 | Remove | `return-to-base` (Reviewer, last step) | Drops the symlinks and runs `git worktree remove`. The task branch stays, locally and on the remote. Your checkout is not switched. |
 
 The Architect and Designer never use a worktree; they write in your checkout.
+
+## Target branch
+
+With a [target branch](workflow.md#target-branch), `start-target` first creates it from the base branch or reuses it, without switching your checkout. Task worktrees then start from the target, the PR goes into it, and in `/_shipit` a merge conflict is resolved by merging the target into the task branch.
 
 ## When it is removed
 
@@ -38,7 +42,7 @@ A review never creates a task branch. With no worktree and no `<task>` branch, `
 
 ## Task files (files tracker)
 
-`start-task` moves this task's uncommitted spec, prompt and log from your checkout into the worktree. While the task runs, an empty `docs/prompt/` in your checkout is expected; the files are in the worktree. Once committed they live on the task branch, and on the base branch once merged. Details: [Trackers and statuses](trackers.md).
+`start-task` moves this task's uncommitted spec, prompt and log from your checkout into the worktree. While the task runs, an empty `docs/prompt/` in your checkout is expected; the files are in the worktree. Once committed they live on the task branch, and on the base branch (or the target branch) once merged. Details: [Trackers and statuses](trackers.md).
 
 ## Manual cleanup
 

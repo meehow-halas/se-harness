@@ -101,14 +101,21 @@ describe("pr-state", () => {
     assertOk(result, { state: "merged", merge_commit: "ff" });
   });
 
-  test("PR into another base is ignored; configured base used in lookup", () => {
-    const { result, log } = run(
-      [pr({ baseRefName: "dev" })],
+  test("a PR into another base is found and its base printed; no --base in the lookup", () => {
+    const { result, log } = run([pr({ baseRefName: "collect/refunds-7" })], { base: "release-x" });
+    assertOk(result, { state: "open", base: "collect/refunds-7" });
+    assert.equal(log.some((a) => a.includes("--base")), false);
+  });
+
+  test("open beats merged across bases", () => {
+    const { result } = run(
+      [
+        pr({ number: 9, state: "MERGED", baseRefName: "release-x" }),
+        pr({ number: 2, baseRefName: "collect/refunds-7", url: "https://example.com/pr/2" }),
+      ],
       { base: "release-x" }
     );
-    assertOk(result, { state: "none" });
-    const list = log.find((a) => a[1] === "list");
-    assert.equal(list[list.indexOf("--base") + 1], "release-x");
+    assertOk(result, { state: "open", base: "collect/refunds-7", url: "https://example.com/pr/2" });
   });
 
   test("lookalike heads are ignored", () => {
@@ -212,6 +219,86 @@ describe("pr-state", () => {
         env: { PATH: pathHidingCommand(cwd, "gh") },
       });
       assertBlocked(result, /gh is not available/);
+    });
+  });
+});
+
+describe("pr-state --target", () => {
+  const T = require("../test/helpers");
+  const merged = (base, oid) => pr({ state: "MERGED", baseRefName: base, mergeCommit: { oid } });
+
+  // setup(cwd) returns the PR list; args follow the task name.
+  function state(setup, args = ["--target", T.TARGET]) {
+    let fields;
+    withTempDir((cwd) => {
+      initGitRepo(cwd, { baseBranch: T.BASE });
+      const prs = setup(cwd);
+      const { env } = withGh(cwd, { prs });
+      fields = assertOk(runScript("pr-state", ["ABC-1", ...args], { cwd, env })).fields;
+    });
+    return fields;
+  }
+
+  // A commit merged into the base before (yes) or after (no) the target was cut.
+  const intoBase = (when) => (cwd) => {
+    if (when === "after") git(cwd, ["branch", T.TARGET]);
+    const sha = T.commitOn(cwd, T.BASE, "merged.txt");
+    if (when === "before") git(cwd, ["branch", T.TARGET]);
+    return [merged(T.BASE, sha)];
+  };
+
+  test("in_target says whether the target holds a merge into the base", () => {
+    assert.equal(state(intoBase("before")).in_target, "yes");
+    assert.equal(state(intoBase("after")).in_target, "no");
+  });
+
+  test("a target not made yet holds what the base holds", () => {
+    assert.equal(state(intoBase("never")).in_target, "yes");
+  });
+
+  test("reads origin's target when the local one is behind", () => {
+    const fields = state((cwd) => {
+      git(cwd, ["branch", T.TARGET]);
+      T.addBareOrigin(cwd);
+      git(cwd, ["fetch", "-q", "origin"]);
+      const sha = T.advanceOrigin(cwd, T.TARGET, "picked.txt");
+      return [merged(T.BASE, sha)];
+    });
+    assert.equal(fields.in_target, "yes");
+  });
+
+  test("no in_target without --target, for a PR into the target, or an open PR", () => {
+    assert.equal(state(intoBase("before"), []).in_target, undefined);
+    assert.equal(state(() => [merged(T.TARGET, "ff")]).in_target, undefined);
+    assert.equal(state(() => [pr({ baseRefName: T.BASE })]).in_target, undefined);
+  });
+
+  test("local_branch compares with the target", () => {
+    // The task holds exactly the target's own commit: new against the base only.
+    const setup = (cwd) => {
+      git(cwd, ["branch", T.TARGET]);
+      T.commitOn(cwd, T.TARGET, "target.txt");
+      git(cwd, ["branch", "ABC-1", T.TARGET]);
+      return [];
+    };
+    assert.equal(state(setup, []).local_branch, "ABC-1");
+    assert.equal(state(setup).local_branch, undefined);
+  });
+
+  test("local_branch still reported when the target does not exist", () => {
+    const fields = state((cwd) => {
+      git(cwd, ["branch", "ABC-1"]);
+      T.commitOn(cwd, "ABC-1", "work.txt");
+      return [];
+    });
+    assert.equal(fields.local_branch, "ABC-1");
+  });
+
+  test("refuses the base as a target", () => {
+    withTempDir((cwd) => {
+      initGitRepo(cwd, { baseBranch: T.BASE });
+      const { env } = withGh(cwd, { prs: [] });
+      assertBlocked(runScript("pr-state", ["ABC-1", "--target", T.BASE], { cwd, env }), /equals agents\.baseBranch/);
     });
   });
 });

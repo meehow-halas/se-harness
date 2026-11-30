@@ -472,3 +472,82 @@ push_remote() {
   fi
   blocked "no git remote named origin" "add a remote and retry"
 }
+
+# BLOCKED unless $1 can serve as a target branch: a valid branch name other than
+# agents.baseBranch. Call after read_base_branch. Must not be called from command
+# substitution.
+require_target() {
+  _tb=${1-}
+  _norm=$(git check-ref-format --branch "$_tb" 2>/dev/null) || _norm=
+  # --branch expands @{-N}: only a name that stays as typed is a name.
+  if [ -z "$_tb" ] || [ "$_norm" != "$_tb" ] || [ "$_tb" = "HEAD" ]; then
+    blocked "$_tb is not a valid branch name" "name another branch"
+  fi
+  if [ "$_tb" = "$SEH_BASE_BRANCH" ]; then
+    blocked "target branch $_tb equals agents.baseBranch" "name another branch or rerun without a branch"
+  fi
+}
+
+# Let the target $1 take the place of agents.baseBranch in SEH_BASE_BRANCH.
+use_target() {
+  require_target "$1"
+  SEH_BASE_BRANCH=$1
+}
+
+blocked_missing_target() {
+  blocked "target branch $1 does not exist" "run start-target $1"
+}
+
+# Exit 0 when origin itself has branch $1 (and set SEH_ORIGIN_SHA to its tip), 1
+# when it does not or there is no origin. BLOCKED (naming script $2) when origin cannot be asked.
+origin_has_branch() {
+  git remote | grep -qx origin || return 1
+  _hrc=0
+  _hout=$(git ls-remote --exit-code --heads origin "refs/heads/$1" 2>&1) || _hrc=$?
+  case $_hrc in
+    0)
+      SEH_ORIGIN_SHA=$(printf '%s\n' "$_hout" | awk -v ref="refs/heads/$1" '$2 == ref { print $1; exit }')
+      return 0
+      ;;
+    2) return 1 ;;
+  esac
+  blocked "could not read origin ($_hout)" "check the remote and network, then retry $2"
+}
+
+# Sets SEH_REF to the ref to read target $1 from: the freshly fetched
+# origin/<target> when origin has it, else the local branch. Exit 1 when neither
+# exists. $2 names the calling script.
+resolve_target_ref() {
+  if origin_has_branch "$1" "$2"; then
+    if ! _fout=$(git fetch --quiet origin "$1" 2>&1); then
+      blocked "could not fetch origin/$1 ($_fout)" "check the remote and network, then retry $2"
+    fi
+    if remote_branch_exists "$1"; then
+      SEH_REF="origin/$1"
+      return 0
+    fi
+  fi
+  if local_branch_exists "$1"; then
+    SEH_REF=$1
+    return 0
+  fi
+  return 1
+}
+
+# Sets SEH_REF to the ref new branches are cut from for agents.baseBranch $1:
+# the remote base when there is one (a local base can be behind origin: someone
+# merged a PR), else the local one. $2 names the calling script.
+resolve_base_ref() {
+  SEH_REF=$1
+  if git remote | grep -qx origin; then
+    if ! _fout=$(git fetch --quiet origin "$1" 2>&1); then
+      blocked "could not fetch origin/$1 ($_fout)" "check the remote and network, then retry $2"
+    fi
+    if remote_branch_exists "$1"; then
+      SEH_REF="origin/$1"
+    fi
+  fi
+  if [ "$SEH_REF" = "$1" ] && ! local_branch_exists "$1"; then
+    blocked "base branch $1 does not exist locally" "check out or fetch that branch, or set agents.baseBranch in /{{prefix}}setit-se"
+  fi
+}
