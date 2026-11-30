@@ -51,9 +51,11 @@ if ! command -v node >/dev/null 2>&1; then
   blocked "node is not available" "install node and retry merge-pr"
 fi
 
+require_gh_account merge-pr
+
 branch=$(task_branch "$task")
 
-if ! list=$(gh pr list --head "$branch" --base "$base" --state all \
+if ! list=$(seh_gh pr list --head "$branch" --base "$base" --state all \
   --json number,state,url,mergeable,mergedAt,mergeCommit,headRefName 2>&1); then
   blocked "gh pr list failed ($list)" "fix the gh error, then retry merge-pr"
 fi
@@ -83,7 +85,7 @@ if [ "$(field mergeable)" = "CONFLICTING" ]; then
   blocked "$branch conflicts with $base" "run update-from-base $task$flag, resolve, commit-task, push-task, then retry merge-pr"
 fi
 
-if ! out=$(gh pr merge "$number" --squash 2>&1); then
+if ! out=$(seh_gh pr merge "$number" --squash 2>&1); then
   blocked "merge failed ($out)" "fix the cause (checks, branch protection, gh error); do not merge by hand with other flags"
 fi
 

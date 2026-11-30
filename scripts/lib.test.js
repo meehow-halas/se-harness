@@ -68,7 +68,7 @@ describe("scripts source allowlist", () => {
     const forcePush = new RegExp(
       String.raw`\bgit${GIT_FLAGS}*\s+push\b(?:[^\n]|\\\s*\n)*(?:--force(?:-with-lease)?|\s-f\b)`
     );
-    const prMerge = /\bgh(?:\s+-[^\s]+)*\s+pr\s+merge\b/;
+    const prMerge = /\b(?:seh_)?gh(?:\s+-[^\s]+)*\s+pr\s+merge\b/;
     for (const name of fs.readdirSync(dir)) {
       if (name.endsWith(".test.js") || !fs.statSync(path.join(dir, name)).isFile()) {
         continue;
@@ -79,9 +79,9 @@ describe("scripts source allowlist", () => {
       assert.equal(forcePush.test(body), false, name);
       if (name === "merge-pr") {
         // The only script allowed to merge: squash, nothing else.
-        const merges = body.match(/\bgh\s+pr\s+merge\b[^\n]*/g) || [];
+        const merges = body.match(/\b(?:seh_)?gh\s+pr\s+merge\b[^\n]*/g) || [];
         assert.equal(merges.length, 1, name);
-        assert.ok(merges[0].startsWith('gh pr merge "$number" --squash 2>&1)'), merges[0]);
+        assert.ok(merges[0].startsWith('seh_gh pr merge "$number" --squash 2>&1)'), merges[0]);
       } else {
         assert.equal(prMerge.test(body), false, name);
       }
