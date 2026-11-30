@@ -63,7 +63,7 @@ An explicit user request does not satisfy this requirement. A disabled tracker a
 
 ## Mode
 
-From **intent**. If the user asked, in any language, for the work to be done on its own without questions (for example "don't ask me", "autonomous"), `autonomous` for every child. Otherwise `interactive`. The same `Mode:` goes to every child. In any mode the merge happens after acceptance (interactive: after the user accepts in that child's session; `critical` / `autonomous`: a clean Reviewer run is acceptance).
+From **intent**, as for `/{{prefix}}runit`. If the user asked, in any language, for the work to be done on its own without questions (for example "don't ask me", "autonomous"), `autonomous`. If the user named `critical` or asked to be asked only about critical decisions, `critical`. Otherwise `interactive`. The same `Mode:` goes to every child. In any mode the merge happens after acceptance (interactive: after the user accepts in that child's session; `critical` / `autonomous`: a clean Reviewer run is acceptance).
 
 Reply in the language of the user's latest message, every message. Pass that language to children as `Conversation language: <name>` (a German message gives `German`).
 

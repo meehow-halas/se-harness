@@ -2,6 +2,13 @@
 
 All notable changes to `se-harness` (`seh`). Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions: [Semantic Versioning](https://semver.org/).
 
+## [2.4.1] - 2026-11-30
+
+### Fixed
+
+- `shipit` takes the mode from intent as `runit` does: `critical` is recognised and passed to every child instead of falling back to `interactive`.
+- PRD `shipit`: a `depends` on a key outside the invocation is satisfied by a merged PR or the tracker `blocker` status, not by a local `done` without a merged PR (matches the skill).
+
 ## [2.4.0] - 2026-11-27
 
 ### Added
