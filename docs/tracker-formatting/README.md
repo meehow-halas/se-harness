@@ -1,0 +1,24 @@
+# Tracker formatting
+Goal: Jira / Azure DevOps show readable content from seh: one plain-text log entry per write, natively formatted spec and prompt. Markdown stays for the files tracker.
+Planning: complete
+Source: user report that log comments on Jira arrive as raw markdown tables, several rows in one comment.
+
+## Stages
+| NN | Stage | Executor | Status | Verification |
+|----|-------|----------|--------|--------------|
+| 01 | [Tracker formatting](01-tracker-formatting.md) | agent | planned | `npm test`; manual check on a tracker item |
+
+## Decisions
+- Q1: minor release, 2.7.0 (guard is new behaviour).
+- Q2: one log row, one write.
+- Q3: no date in a tracker entry; agent and entry kind / whose decision only.
+- Q4: log entries and comments are plain text.
+- Q5: markdown table in `comment` / `set log` is `BLOCKED:`.
+- Q6: spec and prompt converted in the scripts.
+- Q7: entry layout is `<agent> · <entry kind>` with the note below.
+- Q8: a log mapped to a field uses the same layout, entries separated by a blank line.
+- Q9: dates of rows moved from a log file are dropped.
+- Q10: own converter, no new npm dependency.
+
+## Assumptions
+- Jira limits do not require batching (not verified).
