@@ -79,6 +79,8 @@ if ! local_branch_exists "$branch"; then
   blocked "task branch $branch does not exist" "$hint"
 fi
 
+require_gh_account open-pr
+
 # Only an open PR counts: a closed or merged PR for the same branch name
 # must not block a new one.
 # With a target only a PR into it counts.
@@ -86,12 +88,12 @@ set -- --head "$branch"
 if [ -n "$has_target" ]; then
   set -- "$@" --base "$base"
 fi
-existing=$(gh pr list "$@" --state open --json url --jq '.[0].url // empty' 2>/dev/null || true)
+existing=$(seh_gh pr list "$@" --state open --json url --jq '.[0].url // empty' 2>/dev/null || true)
 if [ -n "$existing" ]; then
   unchanged "branch: $branch" "base: $base" "head: $branch" "url: $existing"
 fi
 
-set -- gh pr create --base "$base" --head "$branch"
+set -- seh_gh pr create --base "$base" --head "$branch"
 if [ -n "$title" ]; then
   set -- "$@" --title "$title"
 fi

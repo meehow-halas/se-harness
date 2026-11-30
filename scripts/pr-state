@@ -65,11 +65,16 @@ if ! command -v gh >/dev/null 2>&1; then
     blocked "gh is not available" "install GitHub CLI (gh) and retry pr-state"
   fi
   info="state: none"
+elif ! gh_account; then
+  if [ "$pr_off" = "no" ]; then
+    blocked_gh_account pr-state
+  fi
+  info="state: none"
 # Two lookups: the head query cannot be pushed out by the limit, the list finds
 # the <task>-N heads.
 elif fields=number,state,url,mergedAt,mergeCommit,headRefName,baseRefName &&
-  own=$(gh pr list --head "$task" --state all --json "$fields" 2>"$errfile") &&
-  list=$(gh pr list --state all --limit 1000 --json "$fields" 2>"$errfile"); then
+  own=$(seh_gh pr list --head "$task" --state all --json "$fields" 2>"$errfile") &&
+  list=$(seh_gh pr list --state all --limit 1000 --json "$fields" 2>"$errfile"); then
   rc=0
   info=$(printf '[%s,%s]' "${own:-[]}" "${list:-[]}" | node "$(dirname "$0")/pr-json.js" state "$task") || rc=$?
   if [ "$rc" -ne 0 ]; then

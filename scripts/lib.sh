@@ -145,12 +145,105 @@ task_branch() {
   printf '%s\n' "$_t"
 }
 
+# ssh as git would run it for this repository.
+git_ssh() {
+  _ssh=${GIT_SSH_COMMAND:-$(git config core.sshCommand 2>/dev/null || true)}
+  if [ -n "$_ssh" ]; then
+    sh -c "$_ssh \"\$@\"" ssh "$@"
+  else
+    "${GIT_SSH:-ssh}" "$@"
+  fi
+}
+
+# Pick the gh account that owns the SSH key of origin (or of the only remote),
+# for a machine with several gh accounts. Sets SEH_GH_TOKEN for seh_gh; empty
+# leaves gh on its own account: GH_TOKEN or GITHUB_TOKEN already set, no SSH
+# remote on github.com, or an owner that cannot be read (offline, deploy key).
+# Exit 1 with SEH_GH_USER when the owner is known and gh has no token for it.
+gh_account() {
+  SEH_GH_TOKEN=
+  SEH_GH_USER=
+  if [ -n "${GH_TOKEN:-}" ] || [ -n "${GITHUB_TOKEN:-}" ]; then
+    return 0
+  fi
+  _url=$(git remote get-url origin 2>/dev/null) ||
+    _url=$(git remote get-url "$(git remote 2>/dev/null)" 2>/dev/null) || return 0
+  _port=
+  case $_url in
+    ssh://*)
+      _dest=${_url#ssh://}
+      _dest=${_dest%%/*}
+      case $_dest in
+        *:*)
+          _port=${_dest##*:}
+          _dest=${_dest%:*}
+          ;;
+      esac
+      ;;
+    *://*) return 0 ;;
+    *:*)
+      _dest=${_url%%:*}
+      case $_dest in
+        */*) return 0 ;;
+      esac
+      ;;
+    *) return 0 ;;
+  esac
+  case $_dest in
+    ''|-*) return 0 ;;
+  esac
+  # The host may be an alias from ~/.ssh/config: ssh -G names the real one.
+  _host=$(git_ssh -G ${_port:+-p "$_port"} "$_dest" </dev/null 2>/dev/null |
+    awk '$1 == "hostname" { print $2; exit }') || return 0
+  case $_host in
+    github.com|ssh.github.com) ;;
+    *) return 0 ;;
+  esac
+  # GitHub greets the owner of the key and exits non-zero.
+  _hello=$(git_ssh -T -o BatchMode=yes -o ConnectTimeout=10 ${_port:+-p "$_port"} "$_dest" </dev/null 2>&1) || true
+  _user=$(printf '%s\n' "$_hello" |
+    sed -n 's/^Hi \([A-Za-z0-9_-]*\)! You.ve successfully authenticated.*/\1/p' | head -n 1)
+  if [ -z "$_user" ]; then
+    return 0
+  fi
+  if _token=$(gh auth token --hostname github.com --user "$_user" 2>&1); then
+    SEH_GH_TOKEN=$_token
+    return 0
+  fi
+  case $_token in
+    # A gh without --user holds one account per host.
+    *"unknown flag"*) return 0 ;;
+  esac
+  SEH_GH_USER=$_user
+  return 1
+}
+
+# BLOCKED for a failed gh_account, naming script $1.
+blocked_gh_account() {
+  blocked "gh has no token for $SEH_GH_USER, the owner of the remote's SSH key" "run gh auth login as $SEH_GH_USER (or set GH_TOKEN), then retry $1"
+}
+
+# gh_account, or BLOCKED naming script $1.
+require_gh_account() {
+  gh_account || blocked_gh_account "$1"
+}
+
+# gh as the account gh_account picked. The token reaches only this process.
+seh_gh() {
+  if [ -n "${SEH_GH_TOKEN:-}" ]; then
+    GH_TOKEN=$SEH_GH_TOKEN gh "$@"
+  else
+    gh "$@"
+  fi
+}
+
 # Exit 0 when branch $1 has a pull request that is closed or merged and no
 # open one: its history belongs to an old PR, so new work must not add to it.
 # Without gh (or without an answer) the branch is not treated as historical.
 branch_is_historical() {
   command -v gh >/dev/null 2>&1 || return 1
-  _states=$(gh pr list --head "$1" --state all --json state --jq '[.[].state] | join(" ")' 2>/dev/null) || return 1
+  gh_account || return 1
+  _states=$(seh_gh pr list --head "$1" --state all --json state --jq '[.[].state] | join(" ")' 2>/dev/null) || return 1
   case " $_states " in
     *" OPEN "*) return 1 ;;
   esac
