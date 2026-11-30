@@ -1,0 +1,54 @@
+# 02 Git scripts
+
+## Goal
+
+The git scripts can work against a target branch, and `pr-state` sees a task PR whatever its base.
+
+## Scope
+
+In:
+- New `scripts/start-target`, `scripts/open-target-pr` with tests `scripts/start-target.test.js`, `scripts/open-target-pr.test.js`.
+- `--target <branch>` on `start-task`, `update-from-base`, `open-pr`, `merge-pr`, `return-to-base`; tests extended in their existing `*.test.js`.
+- `pr-state`: lookup by head into any base, `base:` line; `scripts/pr-state.test.js`.
+- Shared helpers in `scripts/lib.sh` (target validation) with `scripts/lib.test.js` if added there.
+
+Out: agents, skills, docs. `push-task`, `commit-task`, `fanout-plan` unchanged (they do not use the base).
+
+## Decisions
+
+Q3, Q5, Q8, Q13, Q14, Q15.
+
+## Detailed plan
+
+1. Target validation (lib): non-empty, valid ref name (`git check-ref-format --branch`), not equal to `agents.baseBranch`; otherwise `BLOCKED:`. Git disabled → the usual git-disabled answer.
+2. `start-target <branch>`: exists locally → reuse; exists only on `origin` → create a local tracking branch; missing → create from `agents.baseBranch` (the same base ref `start-task` uses today) and push with upstream when `push` is on (Q14); push off → local only, line `git: push disabled`. Output `OK` + `branch:` + `created: yes|no`. No force, no switch of the caller.
+3. `start-task <task> --target <branch>`: the task branch starts from the target; target missing locally → `BLOCKED: ... run start-target`. An existing task branch is reused as today.
+4. `update-from-base`, `open-pr`, `merge-pr`, `return-to-base` with `--target`: use the branch instead of `agents.baseBranch`. `merge-pr --target` merges only a PR whose base is the target.
+5. `pr-state <task>`: query PRs by head without `--base`; print `base:`; open beats merged; `local_branch:` logic compares with `agents.baseBranch` unless `--target` is given.
+6. `open-target-pr <branch> [--title] [--body]`: `gh pr create --base <agents.baseBranch> --head <branch>`; existing open PR → `UNCHANGED` with `url:`; `pr` off → `UNCHANGED`, `git: pr disabled`.
+7. Every script without `--target` behaves exactly as before.
+
+## Acceptance criteria
+
+- [ ] Fixtures use a base branch and a target name nobody would hardcode (not `main`, `dev`, `feature/x`).
+- [ ] `start-target`: creates from base and pushes (remote ref exists); second call `created: no`, nothing pushed again; remote-only branch is tracked; target = base → `BLOCKED:`, exit non-zero; invalid name → `BLOCKED:`; push off → local only, no remote ref.
+- [ ] `start-task --target`: the task branch's merge-base with the target is the target tip, not the base tip (fixture where they differ); missing target → `BLOCKED:`.
+- [ ] `open-pr --target` and `merge-pr --target`: fake `gh` argv shows `--base <target>`; `merge-pr --target` refuses a PR into another base.
+- [ ] `update-from-base --target` merges the target, not the base (fixture with different commits on each).
+- [ ] `return-to-base --target` from the primary checkout checks out the target.
+- [ ] `pr-state`: a PR into the target is found without `--target` and prints `base: <target>`; open beats merged across bases; no PR → `state: none` as before.
+- [ ] `open-target-pr`: argv `--base <base> --head <target>`; second call with an open PR → `UNCHANGED`; `pr` off → `UNCHANGED`.
+- [ ] Every existing test still passes unchanged (no-target behaviour).
+- [ ] `npm test` passes.
+
+## Verification
+
+`node --test scripts/start-target.test.js scripts/open-target-pr.test.js scripts/start-task.test.js scripts/open-pr.test.js scripts/merge-pr.test.js scripts/update-from-base.test.js scripts/return-to-base.test.js scripts/pr-state.test.js scripts/lib.test.js`, then `npm test`.
+
+## Files
+
+`scripts/start-target`, `scripts/open-target-pr`, `scripts/start-task`, `scripts/update-from-base`, `scripts/open-pr`, `scripts/merge-pr`, `scripts/return-to-base`, `scripts/pr-state`, `scripts/lib.sh`, matching `*.test.js`. Check `package.json` `files` / install copy covers new scripts (executable bit).
+
+## Depends on
+
+01 (`done`).
