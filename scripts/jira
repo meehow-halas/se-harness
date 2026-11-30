@@ -51,6 +51,14 @@ case $verb in
     ;;
 esac
 
+# Log entries and comments are plain text, one entry per call.
+refuse_table() {
+  _table=$(jira_json has-table "$1") || blocked "cannot read the body" "pass --file with a readable path, or stdin"
+  if [ "$_table" = "true" ]; then
+    blocked "markdown table in a log entry or comment" "send one plain-text entry per call: <agent> · <entry kind>, then the note"
+  fi
+}
+
 parse_file_opt() {
   BODY_FILE=
   while [ $# -gt 0 ]; do
@@ -193,6 +201,9 @@ case $verb in
       blocked "$_kind is not mapped" "set agents.tracker.fields in /{{prefix}}setit-se"
     fi
     _src=$(read_body_file "$BODY_FILE")
+    if [ "$_kind" = "log" ]; then
+      refuse_table "$_src"
+    fi
     _payload=$(mktemp)
     _issue=$(mktemp)
     trap 'rm -f "$SEH_JIRA_CURL_CFG" "$SEH_JIRA_BODY" "$_payload" "$_issue"' EXIT
@@ -201,7 +212,7 @@ case $verb in
       jira_http POST "/rest/api/3/issue/${_key}/comment" "$_payload"
       ok "key: ${_key}" "field: ${_kind}" "location: comment"
     else
-      if [ "$_kind" = "log" ] && [ "$_loc" != "description" ]; then
+      if [ "$_kind" = "log" ]; then
         _fields=$(jira_json fetch-fields "$SEH_JIRA_CFG")
         jira_http GET "/rest/api/3/issue/${_key}?fields=${_fields}"
         cp "$SEH_JIRA_BODY" "$_issue"
@@ -225,6 +236,7 @@ case $verb in
     guard_write log
     load_jira
     _src=$(read_body_file "$BODY_FILE")
+    refuse_table "$_src"
     _payload=$(mktemp)
     trap 'rm -f "$SEH_JIRA_CURL_CFG" "$SEH_JIRA_BODY" "$_payload"' EXIT
     jira_json comment-body "$_src" > "$_payload"

@@ -1,5 +1,7 @@
 # Feature log
 
+This table is the shape of the log file. On Jira / Azure DevOps each row is one plain-text entry: `<agent> · <action>`, the note below it, no date.
+
 Files tracker path: `docs/feature-log/<basename>.log.md`. Example basename: `001-feature-example-name`. Append-only. No second approvals file.
 
 User decisions: `Q<n>: …`. Designer decisions: `D<n>: …`. Consultant items: `C<phase>.<n>: …`. Debt: `C<id>: accepted — <reason>`. Stale: `C<id>: stale`.

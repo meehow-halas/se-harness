@@ -61,7 +61,7 @@ If the prompt has the line `Fan-out child: yes`, this session is a child: run th
 
 ## Target branch
 
-This skill starts no new target and never runs `start-target`: a review goes where the implementation went. A task's target is its log row `target: <branch>`, read where the log lives (a log only on the task branch: read it in the worktree after `start-task --existing`). A branch the user names (or a `Target branch:` line) is only compared; stop that task when it differs from the row, or when there is no row (a task under review is past `todo`):
+This skill starts no new target and never runs `start-target`: a review goes where the implementation went. A task's target is its log row `target: <branch>` (on a tracker: the entry whose note starts `target:`, or that row in an older entry), read where the log lives (a log only on the task branch: read it in the worktree after `start-task --existing`). A branch the user names (or a `Target branch:` line) is only compared; stop that task when it differs from the row, or when there is no row (a task under review is past `todo`):
 
 ```text
 BLOCKED: <task> targets <logged> — rerun with that branch or without a branch

@@ -51,6 +51,14 @@ case $verb in
     ;;
 esac
 
+# Log entries and comments are plain text, one entry per call.
+refuse_table() {
+  _table=$(ado_json has-table "$1") || blocked "cannot read the body" "pass --file with a readable path, or stdin"
+  if [ "$_table" = "true" ]; then
+    blocked "markdown table in a log entry or comment" "send one plain-text entry per call: <agent> · <entry kind>, then the note"
+  fi
+}
+
 parse_file_opt() {
   BODY_FILE=
   while [ $# -gt 0 ]; do
@@ -197,6 +205,9 @@ case $verb in
       blocked "$_kind is not mapped" "set agents.tracker.fields in /<prefix>setit-se"
     fi
     _src=$(read_body_file "$BODY_FILE")
+    if [ "$_kind" = "log" ]; then
+      refuse_table "$_src"
+    fi
     _seg=$(ado_json project-encoded "$SEH_ADO_CFG")
     _wit="/${_seg}/_apis/wit"
     _api=$(ado_json api-version)
@@ -231,6 +242,7 @@ case $verb in
     guard_write log
     load_ado
     _src=$(read_body_file "$BODY_FILE")
+    refuse_table "$_src"
     _seg=$(ado_json project-encoded "$SEH_ADO_CFG")
     _api=$(ado_json comments-api-version)
     _payload=$(mktemp)

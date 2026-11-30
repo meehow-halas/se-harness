@@ -3,6 +3,7 @@
 
 const fs = require("fs");
 const path = require("path");
+const md = require("./md");
 
 function fail(msg) {
   process.stderr.write(`${msg}\n`);
@@ -25,42 +26,6 @@ function trackerFrom(cfg) {
   return t;
 }
 
-function toAdf(text) {
-  const lines = String(text).split("\n");
-  const content =
-    lines.length === 0
-      ? [{ type: "paragraph", content: [] }]
-      : lines.map((line) => ({
-          type: "paragraph",
-          content: line === "" ? [] : [{ type: "text", text: line }],
-        }));
-  return { type: "doc", version: 1, content };
-}
-
-function fromAdf(node) {
-  if (node == null) {
-    return "";
-  }
-  if (typeof node === "string") {
-    return node;
-  }
-  if (typeof node !== "object") {
-    return "";
-  }
-  if (node.type === "text") {
-    return node.text || "";
-  }
-  const kids = Array.isArray(node.content) ? node.content : [];
-  const inner = kids.map(fromAdf).join("");
-  if (node.type === "paragraph" || node.type === "heading") {
-    return inner + "\n";
-  }
-  if (node.type === "hardBreak") {
-    return "\n";
-  }
-  return inner;
-}
-
 function fieldText(value) {
   if (value == null) {
     return "";
@@ -68,7 +33,29 @@ function fieldText(value) {
   if (typeof value === "string") {
     return value;
   }
-  return fromAdf(value).replace(/\n$/, "");
+  return md.adfToMarkdown(value).replace(/\n$/, "");
+}
+
+// Spec and prompt are markdown and become ADF structure; the log stays text.
+function toAdf(kind, text) {
+  return kind === "log" ? md.plainAdf(text) : md.markdownToAdf(text);
+}
+
+// A new log entry follows the old value after a blank line; stored nodes stay.
+function appendLog(prev, text) {
+  const entry = md.plainAdf(text);
+  if (typeof prev === "string" && prev) {
+    return md.plainAdf(`${prev}\n\n${text}`);
+  }
+  const old = prev && Array.isArray(prev.content) ? [...prev.content] : [];
+  const blank = (n) => n.type === "paragraph" && !(n.content && n.content.length);
+  while (old.length && blank(old[old.length - 1])) {
+    old.pop();
+  }
+  if (old.length) {
+    entry.content = [...old, { type: "paragraph", content: [] }, ...entry.content];
+  }
+  return entry;
 }
 
 function commentsText(payload) {
@@ -306,22 +293,13 @@ if (cmd === "set-body") {
     fail("unmapped-field");
   }
   if (loc === "comment") {
-    process.stdout.write(JSON.stringify({ body: toAdf(text) }));
+    process.stdout.write(JSON.stringify({ body: toAdf(kind, text) }));
     process.exit(0);
   }
-  if (loc === "description") {
-    process.stdout.write(
-      JSON.stringify({ fields: { description: toAdf(text) } })
-    );
-    process.exit(0);
-  }
-  let value = toAdf(text);
+  let value = toAdf(kind, text);
   if (kind === "log" && process.argv[6]) {
     const existing = readJson(process.argv[6]);
-    const fields = (existing && existing.fields) || {};
-    const prev = fieldText(fields[loc]);
-    const next = prev ? `${prev}\n\n${text}` : text;
-    value = toAdf(next);
+    value = appendLog(((existing && existing.fields) || {})[loc], text);
   }
   process.stdout.write(JSON.stringify({ fields: { [loc]: value } }));
   process.exit(0);
@@ -329,7 +307,12 @@ if (cmd === "set-body") {
 
 if (cmd === "comment-body") {
   const text = fs.readFileSync(process.argv[3], "utf8");
-  process.stdout.write(JSON.stringify({ body: toAdf(text) }));
+  process.stdout.write(JSON.stringify({ body: md.plainAdf(text) }));
+  process.exit(0);
+}
+
+if (cmd === "has-table") {
+  process.stdout.write(`${md.hasTable(fs.readFileSync(process.argv[3], "utf8"))}\n`);
   process.exit(0);
 }
 
