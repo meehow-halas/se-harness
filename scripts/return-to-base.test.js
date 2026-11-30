@@ -83,3 +83,35 @@ describe("return-to-base", () => {
     });
   });
 });
+
+describe("return-to-base --target", () => {
+  const T = require("../test/helpers");
+  const back = (cwd) => runScript("return-to-base", ["--target", T.TARGET], { cwd });
+
+  test("from the primary checkout checks out the target", () => {
+    withTempDir((cwd) => {
+      T.initTargetRepo(cwd);
+      assertOk(back(cwd), { branch: T.TARGET });
+      assert.equal(currentBranch(cwd), T.TARGET);
+      assertUnchanged(back(cwd), { branch: T.TARGET });
+    });
+  });
+
+  test("from a worktree removes it even without a local target", () => {
+    withTempDir((cwd) => {
+      initGitRepo(cwd, { baseBranch: T.BASE });
+      const wt = startWorktree(cwd, "ABC-12");
+      assertOk(back(wt), { branch: T.TARGET, worktree: "removed" });
+      assert.equal(fs.existsSync(wt), false);
+      assert.equal(currentBranch(cwd), T.BASE);
+    });
+  });
+
+  test("primary checkout: BLOCKED when the target is missing", () => {
+    withTempDir((cwd) => {
+      initGitRepo(cwd, { baseBranch: T.BASE });
+      assertBlocked(back(cwd), /run start-target/);
+      assert.equal(currentBranch(cwd), T.BASE);
+    });
+  });
+});

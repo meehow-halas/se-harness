@@ -208,3 +208,37 @@ describe("merge-pr", () => {
     });
   });
 });
+
+describe("merge-pr --target", () => {
+  const T = require("../test/helpers");
+  const run = (prs, check) =>
+    withTempDir((cwd) => {
+      T.initTargetRepo(cwd);
+      assertOk(startTask(cwd, "ABC-1"));
+      const { env, logFile } = withGh(cwd, { prs });
+      check(runScript("merge-pr", ["ABC-1", "--target", T.TARGET], { cwd, env }), argvLogArgv(logFile));
+    });
+
+  test("merges the PR into the target", () => {
+    const prs = [pr({ number: 3, baseRefName: T.BASE }), pr({ number: 4, baseRefName: T.TARGET })];
+    run(prs, (result, log) => {
+      assertOk(result, { base: T.TARGET, state: "merged" });
+      const list = log.find((a) => a[1] === "list");
+      assert.equal(list[list.indexOf("--base") + 1], T.TARGET);
+      assert.deepEqual(merges(log), [["pr", "merge", "4", "--squash"]]);
+    });
+  });
+
+  test("refuses a PR into another base and names --target in the hint", () => {
+    run([pr({ baseRefName: T.BASE })], (result, log) => {
+      assertBlocked(result, /run open-pr ABC-1 --target collect\/refunds-7 first/);
+      assert.deepEqual(merges(log), []);
+    });
+  });
+
+  test("conflict hint carries --target", () => {
+    run([pr({ baseRefName: T.TARGET, mergeable: "CONFLICTING" })], (result) => {
+      assertBlocked(result, /run update-from-base ABC-1 --target collect\/refunds-7,/);
+    });
+  });
+});

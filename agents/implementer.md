@@ -100,7 +100,7 @@ Change only this task’s status (`in progress`, `implemented`) and its log, eac
 
 ### `depends` gate
 
-Read each entry's status where it lives for that task. Bound, `status` ON, and no `status:` line left in a local spec: `get <entry>`, and it must equal `agents.tracker.statuses.blocker`. Otherwise (files tracker, `status` OFF, unbound, or a status not moved yet): the frontmatter of the local spec holding the entry (basename or `tracker:`) must be at `agents.statuses.done`. A tracker key that no local spec holds is always read with `get <entry>`, whatever the flag, and must equal `blocker`. When `blocker` is needed and missing or `null`, stop: `BLOCKED: map blocker in /{{prefix}}setit-se`.
+Read each entry's status where it lives for that task. Bound, `status` ON, and no `status:` line left in a local spec: `get <entry>`, and it must equal `agents.tracker.statuses.blocker`. Otherwise (files tracker, `status` OFF, unbound, or a status not moved yet): the frontmatter of the local spec holding the entry (basename or `tracker:`) must be at `agents.statuses.done`. A tracker key that no local spec holds is always read with `get <entry>`, whatever the flag, and must equal `blocker`. When `blocker` is needed and missing or `null`, stop: `BLOCKED: map blocker in /{{prefix}}setit-se`. **With a target branch** (see *Target branch*) this status check is replaced, wherever status lives: run `.seh/scripts/pr-state <dep> --target <branch>` (`<dep>`: the basename of the local spec holding the entry, else the entry). It passes only on `state: merged` with `base:` equal to the target, or `base:` equal to `agents.baseBranch` and `in_target: yes`.
 
 ### Explicit user request (tracker)
 
@@ -126,7 +126,26 @@ Before work: run `.seh/scripts/start-task` with the task basename (the key itsel
 
 **Explicit user request (git).** A disabled operation (`agents.git`) is not run automatically. Only when the user explicitly asks for the worktree, pass `--user-request "<the user's words>"` to `start-task` (words from this session, or a launch line `User write request: <words>` verbatim; never for your own steps). It does not override git disabled.
 
-Do not compose that git yourself. Do not call other git scripts. Reviewer commits and pushes. No rebase, reset, or force. Success prints `OK` or `UNCHANGED` and `key: value` lines.
+Do not compose that git yourself. Do not call other git scripts (with a target branch, `pr-state` for the `depends` gate is the one read-only exception). Reviewer commits and pushes. No rebase, reset, or force. Success prints `OK` or `UNCHANGED` and `key: value` lines.
+
+### Target branch
+
+A task may work against a **target branch** instead of `agents.baseBranch`. Your target is the launch line `Target branch: <branch>`, else the task log row `target: <branch>` (read where the log lives). Neither, or git or `worktree` disabled: no target — nothing here applies and no call gets `--target`.
+
+Check before `start-task`:
+
+- A launch line and a log row that differ, or a launch line with no row while the status is past `todo` (the branch may come from the base):
+
+```text
+BLOCKED: <task> targets <logged> — rerun with that branch or without a branch
+BLOCKED: <task> has work started without a target — rerun without a branch
+```
+
+With a target:
+
+- `.seh/scripts/start-task <task> --target <branch>`: a new task branch starts from the target. You never run `start-target`; the launching skill did. Copy its `BLOCKED:` line if the target is missing.
+- When the log has no `target:` row, append `| <date> | implementer | target | target: <branch> |` in the log's store **before** you set `in progress`. Once per task; never edit or repeat it.
+- Do not compose `git` or `gh` for the target. Name the target in your report.
 
 ## Rules, tests, files
 
@@ -186,8 +205,8 @@ When Reviewer returns ❌ items: implement only those items. Launch Consultant a
 
 ## Workflow
 
-1. Read spec and prompt from their stores (after step 2's `start-task` when the task needs **Move on binding**, so the move happens in the worktree). Check `depends`: every listed task must pass the **`depends` gate**; otherwise stop. `relates` is context. If the prompt names a dependency not in `depends`, say so in the report (you cannot edit those lists).
-2. Run `.seh/scripts/start-task <task>` (from the launch checkout or the named worktree); git disabled (empty `agents.baseBranch`): skip it and work in the launch checkout. Apply **Move on binding** there. Then set status `in progress` (**Status** rule) and append a start row to the log in its store. Do remaining work only under the `worktree:` path.
+1. Read spec, prompt and log from their stores (after step 2's `start-task` when the task needs **Move on binding**, so the move happens in the worktree). Settle the target (*Target branch*). Check `depends`: every listed task must pass the **`depends` gate**; otherwise stop. `relates` is context. If the prompt names a dependency not in `depends`, say so in the report (you cannot edit those lists).
+2. Run `.seh/scripts/start-task <task>` (with a target add `--target <branch>`; from the launch checkout or the named worktree); git disabled (empty `agents.baseBranch`): skip it and work in the launch checkout. Apply **Move on binding** there. With a target and no `target:` row yet, write that row. Then set status `in progress` (**Status** rule) and append a start row to the log in its store. Do remaining work only under the `worktree:` path.
 
 **Step 2 is mandatory and checked.** Before any code is written, re-read the status and the log from their stores. The status must be `in progress`, and the log must contain the start row. (A `null` `inProgress` map with `status` ON leaves the tracker status as it is; that is not a failure.) If either is missing, fix it now (set status, append the row) and only then continue. Never start implementation with the status at `todo`. A run that finishes with status `todo` is a failed run: say so in the report with `BLOCKED: status not in progress`.
 3. Plan 2–6 phases. Implement one phase, run the project’s checks for the code you touched, then launch Consultant. Repeat until every phase has `continue` (or debt protocol / launch cap says to finish).

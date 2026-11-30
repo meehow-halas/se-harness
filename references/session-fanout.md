@@ -9,6 +9,8 @@ Planner: `.seh/scripts/fanout-plan`. Host adapter: `sessionSpawn` in `.seh/refer
 - Run the skill's own guard first (unchanged).
 - Resolve each key (spec, status, `depends`, each read from its store) as the skill does for one key. Keys whose spec is missing are `BLOCKED` for that key only, except for `planit` (writing the spec is its job) and `runit`: a missing spec does not block the key, and its child starts at Architect (see Rules); for `runit` after the `pr-state` check in `runit` *Resolve the task* (an open or merged PR is reported, not started).
 
+**Target branch** (`doit`, `runit`, `shipit`; only when a target is in effect): the parent runs `.seh/scripts/start-target <branch>` once, before the first `start-task` or child session (`doit`: then `start-task <KEY> --target <branch>` per key). Children never run `start-target`. A key whose log names another target is not started (`.seh/references/BLOCKED.md`).
+
 ## 2. Plan
 
 Call the planner. Pass `--depends KEY:DEP` only for dependencies between keys in this invocation. A dependency on a key outside the invocation must already pass the `depends` gate of the agent files (status read where it lives; pass it in `--done`), or that key stays blocked.
@@ -35,24 +37,24 @@ Only when `sessionSpawn` is `start_session`. For each key in `ready`, one `mcp__
 - `use_worktree`: `false`
 - `cwd`: not passed. The app refuses a worktree path as `cwd` (observed: `cwd` under `.git/seh-worktrees/` is not in `list_start_targets`). The child starts in the launch checkout and works in the worktree named by the `Worktree:` line.
 - `title`: `<skill> <KEY>` (under 60 chars)
-- `prompt`: exactly these lines, in this order, and nothing else: the skill invocation for one key, for example `/{{prefix}}doit MT-01`; `Mode: <mode>`; `Conversation language: <language of the user's messages in this session, e.g. German>` (required: without it the child answers in a language of its own choice); `Fan-out child: yes` (marker, required); for a `doit` or `checkit` key only, `Worktree: <abs>`; for a `shipit` key, `/{{prefix}}runit <KEY>` as the invocation and a final `Auto-merge: yes` line (no `Worktree:`). Do not add folders, notes files, shared paths, or extra instructions to the prompt. Context for the child goes in `background` only.
+- `prompt`: exactly these lines, in this order, and nothing else: the skill invocation for one key, for example `/{{prefix}}doit MT-01`; `Mode: <mode>`; `Conversation language: <language of the user's messages in this session, e.g. German>` (required: without it the child answers in a language of its own choice); `Fan-out child: yes` (marker, required); for a `doit` or `checkit` key only, `Worktree: <abs>`; for a `shipit` key, `/{{prefix}}runit <KEY>` as the invocation and an `Auto-merge: yes` line (no `Worktree:`); last, only when a target is in effect, for a `doit`, `runit` or `shipit` key, `Target branch: <branch>` (the sixth line of a `shipit` prompt). Do not add folders, notes files, shared paths, or extra instructions to the prompt. Context for the child goes in `background` only.
 - `Mode:` comes from the user's words, not a default. If the user asked for independent work (in any language, for example "don't ask me", `autonomous`), `autonomous`: no questions, a clean Reviewer run is acceptance and the feature ends with the PR. Otherwise `interactive`.
 - `background`: at least 80 characters: the parent's goal, that this session is one of N parallel keys, the sibling keys, and what done looks like for this key.
 - `model`: optional. The role model for this skill's main role from `harness.config.json` → `agents.roles.<role>.model["<host id>"]` (`architect` for planit, `implementer` for doit and runit, `reviewer` for checkit). Pass it only when the app accepts it; if the app ignores it, the child runs on the session's model.
 - `wake_when_done`: `true`
 
-**Prompt check (before every `start_session` call).** Write the prompt as a list of lines and check each line against this list: the skill invocation, `Mode: …`, `Conversation language: …`, `Fan-out child: yes`, `Worktree: …` (doit and checkit only), and `Auto-merge: yes` (`shipit` only; never for another skill). Any other line, including a shared folder, notes file, path, or extra instruction, is deleted before the call. Nothing is written to a file or folder outside the spawn itself. If a required line cannot be filled, do not spawn that key; report `BLOCKED: fan-out prompt incomplete for <KEY> — <missing line>`.
+**Prompt check (before every `start_session` call).** Write the prompt as a list of lines and check each line against this list: the skill invocation, `Mode: …`, `Conversation language: …`, `Fan-out child: yes`, `Worktree: …` (doit and checkit only), `Auto-merge: yes` (`shipit` only; never for another skill), and `Target branch: …` (doit, runit and shipit, only with a target). Any other line, including a shared folder, notes file, path, or extra instruction, is deleted before the call. Nothing is written to a file or folder outside the spawn itself. If a required line cannot be filled, do not spawn that key; report `BLOCKED: fan-out prompt incomplete for <KEY> — <missing line>`.
 
 Do not start sessions for keys in `waiting`, `blocked`, or `queued`.
 
-For `manual` (other hosts, Codex included: it has no host API to start a session): print one block per ready key with the exact command to run in a new session, and stop. Each command carries the user's mode words from this request (for example `/{{prefix}}runit MT-01 don't ask me`), so the new session runs in the same mode. Do not guess a host API.
+For `manual` (other hosts, Codex included: it has no host API to start a session): print one block per ready key with the exact command to run in a new session, and stop. Each command carries the user's mode words from this request (for example `/{{prefix}}runit MT-01 don't ask me`), so the new session runs in the same mode, and with a target the line `Target branch: <branch>` below the command (`shipit` blocks: see its skill). Do not guess a host API.
 
 ## 4. Per-skill placement
 
 | Skill | Placement | Notes |
 |---|---|---|
 | `/{{prefix}}planit` | launch checkout, `use_worktree: false` | Architect is spec-only, no git. Parallel specs must write disjoint files. |
-| `/{{prefix}}doit` | worktree from `.seh/scripts/start-task <KEY>` run by the parent; child starts in the launch checkout | Parent runs `start-task` before spawning. Prompt carries `Worktree: <abs>`. The child cds there. |
+| `/{{prefix}}doit` | worktree from `.seh/scripts/start-task <KEY>` run by the parent; child starts in the launch checkout | Parent runs `start-task` before spawning (with a target `--target <branch>`). Prompt carries `Worktree: <abs>`. The child cds there. |
 | `/{{prefix}}checkit` review or update | as `/{{prefix}}doit`, but the parent runs `start-task <KEY> --existing` | Safe in parallel. A `BLOCKED:` key is not spawned. |
 | `/{{prefix}}runit` | Architect in launch checkout; Implementer and Reviewer in the worktree | One key per session by definition. |
 | `/{{prefix}}shipit` | as `/{{prefix}}runit` (child runs `/{{prefix}}runit <KEY>`); no `Worktree:` line | Child prompt carries `Auto-merge: yes`. Parent never runs `start-task`. |
@@ -61,7 +63,7 @@ Do not use app-created worktrees (`use_worktree: true`) for seh tasks: they woul
 
 ## 5. Between waves
 
-When woken, read `list_sessions` / `get_session` for each started key. A key that finished is added to `--done`, a key still running to `--running`. A session that waits on the user (open `Q<n>`, interactive acceptance) counts as running. A session that ended on a final `BLOCKED:` did not finish: drop the key from `--keys` with its own `--depends` entries (its dependents then report `blocked`). `shipit`: a key finishes for dependents only when `.seh/scripts/pr-state <KEY>` prints `state: merged`; a child that ended on a final `BLOCKED:` without a merged PR is dropped from `--keys` (its dependents then report `blocked`); a child waiting on the user is still running. Call the planner again with those lists and start the next `ready` keys.
+When woken, read `list_sessions` / `get_session` for each started key. A key that finished is added to `--done`, a key still running to `--running`. A session that waits on the user (open `Q<n>`, interactive acceptance) counts as running. A session that ended on a final `BLOCKED:` did not finish: drop the key from `--keys` with its own `--depends` entries (its dependents then report `blocked`). `shipit`: a key finishes for dependents only when `.seh/scripts/pr-state <KEY>` prints `state: merged` with `base:` equal to `agents.baseBranch`, or, with a target (`pr-state <KEY> --target <branch>`), `base:` equal to the target, or `base:` equal to `agents.baseBranch` with `in_target: yes`; a child that ended on a final `BLOCKED:` without a merged PR is dropped from `--keys` (its dependents then report `blocked`); a child waiting on the user is still running. Call the planner again with those lists and start the next `ready` keys.
 
 Stop the whole fan-out and report when `ready` is empty and no session is running or waiting on the user. When only waiting sessions remain, end this turn with the interim table; a later wake continues.
 

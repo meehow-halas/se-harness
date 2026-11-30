@@ -3,7 +3,8 @@
 // Helper for merge-pr and pr-state: reads `gh pr list --json ...` output on
 // stdin and prints `key: value` lines.
 //   pr-json.js merge             -> state: open|merged|none, number, url, mergeable
-//   pr-json.js state <task>      -> state: open|merged|none, url, merged_at, merge_commit
+//   pr-json.js state <task>      -> state: open|merged|none, base, url, merged_at, merge_commit
+//                                   (accepts several lists nested in one array)
 // Exit 2 on unreadable JSON.
 
 const fs = require("fs");
@@ -45,9 +46,10 @@ if (mode === "merge") {
   const task = process.argv[3] || "";
   const esc = task.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
   const re = new RegExp(`^${esc}(-([2-9]|[1-9][0-9]+))?$`);
-  const d = decide(readList().filter((p) => re.test(p.headRefName || "")));
+  const d = decide(readList().flat().filter((p) => re.test(p.headRefName || "")));
   lines.push(`state: ${d.state}`);
   if (d.pr) {
+    lines.push(`base: ${d.pr.baseRefName || ""}`);
     lines.push(`url: ${d.pr.url}`);
     if (d.state === "merged") {
       lines.push(`merged_at: ${d.pr.mergedAt || ""}`);

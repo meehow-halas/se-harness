@@ -1,6 +1,7 @@
 #!/bin/sh
-# return-to-base
+# return-to-base [--target <branch>]
 # From a seh worktree: remove it when clean. From the primary checkout: git checkout base.
+# --target: that branch takes the base's place.
 # With commit disabled in agents.git a dirty worktree is kept (UNCHANGED).
 # Does not delete the task branch or merge a PR.
 
@@ -8,15 +9,38 @@
 
 git_gate
 require_git
-if [ $# -ne 0 ]; then
-  blocked "unexpected arguments" "usage: return-to-base"
-fi
+usage='usage: return-to-base [--target <branch>]'
+target=
+has_target=
+while [ $# -gt 0 ]; do
+  case $1 in
+    --target)
+      if [ $# -lt 2 ]; then
+        blocked "missing value for --target" "$usage"
+      fi
+      target=$2
+      has_target=yes
+      shift 2
+      ;;
+    *)
+      blocked "unexpected arguments" "$usage"
+      ;;
+  esac
+done
 
 read_base_branch
+if [ -n "$has_target" ]; then
+  use_target "$target"
+fi
 base=$SEH_BASE_BRANCH
 
+# Removing a worktree checks nothing out, so a target need not exist locally there.
 if ! local_branch_exists "$base"; then
-  blocked "base branch $base does not exist locally" "check out or fetch that branch, or set agents.baseBranch in /{{prefix}}setit-se"
+  if [ -z "$has_target" ]; then
+    blocked "base branch $base does not exist locally" "check out or fetch that branch, or set agents.baseBranch in /{{prefix}}setit-se"
+  elif ! is_seh_worktree; then
+    blocked_missing_target "$base"
+  fi
 fi
 
 if is_seh_worktree; then

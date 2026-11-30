@@ -2,6 +2,30 @@
 
 All notable changes to `se-harness` (`seh`). Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions: [Semantic Versioning](https://semver.org/).
 
+## [2.5.0] - 2026-11-30
+
+### Added
+
+- Target branch: on request, `runit`, `doit` and `shipit` work against one dedicated branch instead of `agents.baseBranch` (a given name, or a generated `feature/<slug>`). Task branches start from it, task PRs go into it and `shipit` merges them there; `checkit` reviews against the logged one. seh never merges it into the base. No config key.
+- Script `start-target <branch>`: creates the target from the base or reuses it, and pushes it when `push` is on; `--check` prints `exists:` and `commit:` without writing a branch.
+- Script `open-target-pr <branch>`: opens a PR from the target into `agents.baseBranch`, used by `shipit` when asked at launch.
+- `--target <branch>` on `start-task`, `update-from-base`, `open-pr`, `merge-pr`, `return-to-base` and `pr-state`; `update-from-base --target` merges the target as `origin` has it.
+- Task log row `target: <branch>` and launch line `Target branch: <branch>`.
+- New stops: a launch target that differs from the logged one, a launch target for work started without one, a task PR into another branch.
+
+### Changed
+
+- `pr-state` finds a task PR into any base and prints `base:`; with `--target` it also prints `in_target:` for a PR merged elsewhere. Without a target, only a PR merged into `agents.baseBranch` counts as finished; a PR into another branch stops the task.
+- With a target, the `depends` gate is decided by `pr-state` (merged into the target) instead of the task status.
+- The `shipit` child prompt has a sixth line `Target branch: <branch>` when a target is used; `doit` and `runit` fan-out prompts carry the same line. The run report header names the target, its commits and the final PR.
+
+## [2.4.1] - 2026-11-30
+
+### Fixed
+
+- `shipit` takes the mode from intent as `runit` does: `critical` is recognised and passed to every child instead of falling back to `interactive`.
+- PRD `shipit`: a `depends` on a key outside the invocation is satisfied by a merged PR or the tracker `blocker` status, not by a local `done` without a merged PR (matches the skill).
+
 ## [2.4.0] - 2026-11-27
 
 ### Added
