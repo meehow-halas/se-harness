@@ -25,11 +25,11 @@ Q6.
 
 ## Acceptance criteria
 
-- [ ] Guide text matches the PRD (no behaviour the PRD does not state).
-- [ ] Every relative link in the touched docs resolves.
-- [ ] `package.json` is `2.5.0`; `CHANGELOG.md` has `[2.5.0]` with today's date.
-- [ ] `README.md` unchanged.
-- [ ] `npm test` passes.
+- [x] Guide text matches the PRD (no behaviour the PRD does not state).
+- [x] Every relative link in the touched docs resolves.
+- [x] `package.json` is `2.5.0`; `CHANGELOG.md` has `[2.5.0]` with today's date.
+- [x] `README.md` unchanged.
+- [x] `npm test` passes.
 
 ## Verification
 

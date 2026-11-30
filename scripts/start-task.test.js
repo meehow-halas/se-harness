@@ -499,3 +499,78 @@ describe("start-task", () => {
     });
   });
 });
+
+describe("start-task --target", () => {
+  const T = require("../test/helpers");
+  const start = (cwd, ...args) => runScript("start-task", args, { cwd });
+  const noBranch = (cwd, name) =>
+    assert.equal(git(cwd, ["for-each-ref", `refs/heads/${name}`]).stdout, "");
+
+  test("cuts the task branch from the target, not the base", () => {
+    withTempDir((cwd) => {
+      const { targetSha } = T.initTargetRepo(cwd);
+      const { fields } = assertOk(start(cwd, "ABC-12", "--target", T.TARGET), {
+        branch: "ABC-12",
+        base: T.TARGET,
+        created: "yes",
+      });
+      assert.equal(revParse(fields.worktree, "HEAD"), targetSha);
+      assert.equal(git(cwd, ["merge-base", "ABC-12", T.TARGET]).stdout.trim(), targetSha);
+      assert.equal(currentBranch(cwd), T.BASE);
+    });
+  });
+
+  test("prefers origin's target over a local one left behind", () => {
+    withTempDir((cwd) => {
+      T.initTargetRepo(cwd);
+      addBareOrigin(cwd);
+      git(cwd, ["fetch", "-q", "origin"]);
+      const ahead = T.advanceOrigin(cwd, T.TARGET, "merged-pr.txt");
+      const { fields } = assertOk(start(cwd, "ABC-12", "--target", T.TARGET));
+      assert.equal(revParse(fields.worktree, "HEAD"), ahead);
+    });
+  });
+
+  test("uses the local target when origin does not have it", () => {
+    withTempDir((cwd) => {
+      T.initGitRepo(cwd, { baseBranch: T.BASE });
+      addBareOrigin(cwd);
+      git(cwd, ["branch", T.TARGET]);
+      const sha = T.commitOn(cwd, T.TARGET, "local.txt");
+      const { fields } = assertOk(start(cwd, "ABC-12", "--target", T.TARGET));
+      assert.equal(revParse(fields.worktree, "HEAD"), sha);
+    });
+  });
+
+  test("BLOCKED when the target is not local; creates nothing", () => {
+    withTempDir((cwd) => {
+      initGitRepo(cwd, { baseBranch: T.BASE });
+      assertBlocked(
+        start(cwd, "ABC-12", "--target", T.TARGET),
+        /target branch collect\/refunds-7 does not exist — run start-target collect\/refunds-7/
+      );
+      noBranch(cwd, "ABC-12");
+    });
+  });
+
+  test("reuses an existing task branch as without a target", () => {
+    withTempDir((cwd) => {
+      initGitRepo(cwd, { baseBranch: T.BASE });
+      git(cwd, ["branch", "ABC-12"]);
+      const sha = T.commitOn(cwd, "ABC-12", "work.txt");
+      const { fields } = assertOk(start(cwd, "ABC-12", "--existing", "--target", T.TARGET), { created: "no" });
+      assert.equal(revParse(fields.worktree, "HEAD"), sha);
+    });
+  });
+
+  test("refuses the base, an invalid or an empty target", () => {
+    withTempDir((cwd) => {
+      initGitRepo(cwd, { baseBranch: T.BASE });
+      assertBlocked(start(cwd, "ABC-12", "--target", T.BASE), /equals agents\.baseBranch/);
+      assertBlocked(start(cwd, "ABC-12", "--target", "a..b"), /is not a valid branch name/);
+      assertBlocked(start(cwd, "ABC-12", "--target", ""), /is not a valid branch name/);
+      assertBlocked(start(cwd, "ABC-12", "--target"), /missing value for --target/);
+      noBranch(cwd, "ABC-12");
+    });
+  });
+});

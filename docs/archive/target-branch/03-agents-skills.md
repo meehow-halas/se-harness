@@ -30,11 +30,11 @@ Q1, Q2, Q4, Q5, Q7, Q9, Q12, Q15.
 
 ## Acceptance criteria
 
-- [ ] Every caller of a base-aware script passes `--target` when a target is in effect, and never otherwise.
-- [ ] The child prompt in `skills/shipit/SKILL.md` and `references/session-fanout.md` is identical (five lines, plus `Target branch:` only with a target).
-- [ ] No skill or agent composes raw `git`/`gh` for the target.
-- [ ] Wording without a target is unchanged in meaning (diff review).
-- [ ] `npm test` passes (including any test that checks skill or agent files, e.g. `src/cli.test.js`).
+- [x] Every caller of a base-aware script passes `--target` when a target is in effect, and never otherwise.
+- [x] The child prompt in `skills/shipit/SKILL.md` and `references/session-fanout.md` is identical (five lines, plus `Target branch:` only with a target).
+- [x] No skill or agent composes raw `git`/`gh` for the target.
+- [x] Wording without a target is unchanged in meaning (diff review).
+- [x] `npm test` passes (including any test that checks skill or agent files, e.g. `src/cli.test.js`).
 
 ## Verification
 

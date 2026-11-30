@@ -5,7 +5,7 @@ description: Run many specced tasks in parallel, one session per task, each /{{p
 
 # /{{prefix}}shipit
 
-Fan-out run for **specced** tasks. For each task the parent starts one session that runs `/{{prefix}}runit <KEY>` with auto-merge into `agents.baseBranch`. A task that `depends` on another starts only after that one is **merged**. The parent plans, starts sessions, waits, and reports. It never specs, never implements, never reviews, and never merges (the child's Reviewer merges through `merge-pr`).
+Fan-out run for **specced** tasks. For each task the parent starts one session that runs `/{{prefix}}runit <KEY>` with auto-merge into `agents.baseBranch`, or into a **target branch** when the user asks for one (*Target branch*). A task that `depends` on another starts only after that one is **merged**. The parent plans, starts sessions, waits, and reports. It never specs, never implements, never reviews, and never merges (the child's Reviewer merges through `merge-pr`).
 
 Missing spec or prompt: `shipit` never runs Architect. Use `/{{prefix}}planit <KEY>`. A specced task with `ui: true`, the Designer enabled, and no **UX/UI decisions** section is not blocked here: its `/{{prefix}}runit` child starts at the first missing stage, the Designer (the parent never runs it).
 
@@ -67,6 +67,14 @@ From **intent**, as for `/{{prefix}}runit`. If the user asked, in any language, 
 
 Reply in the language of the user's latest message, every message. Pass that language to children as `Conversation language: <name>` (a German message gives `German`).
 
+## Target branch
+
+Only on request: without one, every task PR goes into `agents.baseBranch`, no call gets `--target`, and there is no sixth child line. The **run's branch** is the target, else `agents.baseBranch`.
+
+- The target comes from the launch only: the line `Target branch: <branch>`, or the user asking, in any language, for a dedicated branch. A name they give is used as is. No name: generate `feature/<slug>`, a short kebab-case slug from the run goal or task titles (for example `feature/payment-refunds`); while `.seh/scripts/start-target <name> --check` prints `exists: yes`, try the next of `<name>-2`, `-3`.
+- Note whether the user also asked, at launch, for a pull request from the target into `agents.baseBranch` at the end. Without that request, none is opened. This run never merges it; the target is never refreshed from the base.
+- Do not compose `git` or `gh` for the target. Children never run `start-target`.
+
 ## Key selection
 
 - `/{{prefix}}shipit K1 K2 …`: those keys (one key is allowed; it still runs as a child session).
@@ -82,14 +90,17 @@ No tasks found: `BLOCKED: no todo tasks with spec and prompt — run /{{prefix}}
 
 ## Resolve (parent, once)
 
-Per key, each part from its store, as `/{{prefix}}runit` resolves one key (spec, prompt, status, `depends`). Check PR state with `.seh/scripts/pr-state <KEY>` (`state: merged|open|none`, `merged_at:`, `merge_commit:`, `url:`).
+Per key, each part from its store, as `/{{prefix}}runit` resolves one key (spec, prompt, status, `depends`). Check PR state with `.seh/scripts/pr-state <KEY>`, with a target `.seh/scripts/pr-state <KEY> --target <branch>` (`state: merged|open|none`, `base:`, `merged_at:`, `merge_commit:`, `url:`, `in_target:`).
 
-- `pr-state` first. `merged`: pass in `--done`, no session, no spec check (after `return-to-base` the spec may exist only on the base branch, not in the launch checkout). Counts as "skipped (already merged)".
+**Finished** means `state: merged` with `base:` equal to the run's branch, or, with a target, `base:` equal to `agents.baseBranch` and `in_target: yes`. Any other `open` or `merged` answer whose `base:` is not the run's branch is a PR elsewhere: that key is not started and its dependents are `blocked`: `BLOCKED: <KEY> has a PR into <base>, not into <run's branch> — rerun naming <base>, or bring the code into <run's branch> yourself`.
+
+- `pr-state` first. Finished: pass in `--done`, no session, no spec check (after `return-to-base` the spec may exist only on the base or target branch, not in the launch checkout). Counts as "skipped (already merged)".
 - No spec or prompt (in its store; repo files: worktree copy when a seh worktree exists for the task, else the launch checkout): `BLOCKED: run /{{prefix}}planit <KEY> first`. That key is not started; dependents are `blocked`.
+- Target in the log (row `target: <branch>`, read where the log lives). With a launch target: another logged branch is `BLOCKED: <KEY> targets <logged> — rerun with that branch or without a branch`; no row and status past `todo` is `BLOCKED: <KEY> has work started without a target — rerun without a branch`. With no launch target, a key that has a row is `BLOCKED: <KEY> targets <logged> — rerun /{{prefix}}shipit naming that branch`. Such a key is not started.
 - Status `done` and `pr-state` is `open`: `BLOCKED: <KEY> is done but its PR is not merged — merge it, then rerun /{{prefix}}shipit`. Not started; dependents wait.
 - Status `in progress` / `implemented` / `in review`: started before. On the desktop host check `list_sessions`: a live session for the key → `--running`; none → the run was interrupted: plan the key as any other (not in `--running`); its new child resumes at the first missing stage and reuses the spec and worktree. On `manual` hosts → `--running` (see *Manual hosts*).
 - `depends` between keys in this invocation: pass `--depends KEY:DEP`. The same key list is used for `--keys`.
-- `depends` on a key **outside** the invocation: satisfied when `pr-state <DEP>` is `merged` (pass it in `--done`; it is not in `--keys`). For a dependency whose status lives on the tracker (bound with `status` ON, or a tracker key no local spec holds: read with `get`): satisfied when its tracker status equals `agents.tracker.statuses.blocker`. Otherwise that key is `blocked`.
+- `depends` on a key **outside** the invocation: satisfied when `pr-state <DEP>` (with a target `--target <branch>`) shows it finished (pass it in `--done`; it is not in `--keys`). Without a target only: for a dependency whose status lives on the tracker (bound with `status` ON, or a tracker key no local spec holds: read with `get`): satisfied when its tracker status equals `agents.tracker.statuses.blocker`. Otherwise that key is `blocked`.
 
 ## Plan and go-ahead
 
@@ -101,16 +112,16 @@ Call the planner:
 
 Default `--max 4`; more needs the user's yes. Output: `mode`, `max`, `ready`, `waiting`, `blocked`, `queued`, `stuck` (procedure and field meanings: `.seh/references/session-fanout.md`). `mode: sequential` cannot occur here (git is enabled). A `BLOCKED:` from the planner: fix the arguments and retry.
 
-Before starting anything, show the keys, the `depends` edges, the first wave (`ready`) and the rest (`waiting`, `blocked`, `queued`), and say that finished tasks are **merged into `agents.baseBranch`**. Ask **once** for the go-ahead. This is the only question the parent asks. No answer = start nothing. Reruns after a go-ahead (next waves) do not ask again.
+Before starting anything, show the keys, the `depends` edges, the first wave (`ready`) and the rest (`waiting`, `blocked`, `queued`), and say that finished tasks are **merged into `agents.baseBranch`** (with a target: into the target; show its name and whether a final pull request target → base will be opened). Ask **once** for the go-ahead. This is the only question the parent asks. No answer = start nothing. Reruns after a go-ahead (next waves) do not ask again.
 
-Record the run start time, and `git rev-parse origin/<base>` (base commit before).
+Record the run start time, and `git rev-parse origin/<base>` (base commit before). With a target, then run `.seh/scripts/start-target <branch>` once, before any session, and take the target commit before from `commit:` of `.seh/scripts/start-target <branch> --check`.
 
 ## Start sessions
 
 Follow `.seh/references/session-fanout.md` (sections *Start sessions* and *Per-skill placement*, row `shipit`) with these specifics:
 
 - `sessionSpawn` is `start_session` (Claude Code desktop app): one `start_session` per `ready` key, `title` `shipit <KEY>`.
-- The child prompt is **exactly these five lines**, in this order, and nothing else:
+- The child prompt is **exactly these five lines**, in this order, and nothing else; only with a target, a sixth line `Target branch: <branch>` follows them:
 
 ```text
 /{{prefix}}runit <KEY>
@@ -121,7 +132,7 @@ Auto-merge: yes
 ```
 
 - No `Worktree:` line. The parent does not run `start-task`: the child's Architect and Designer (if ever) use the launch checkout and the Implementer / Reviewer create the worktree.
-- Context goes in `background` (at least 80 characters: the run goal, the sibling keys, the `depends` edges, that done means merged into the base branch).
+- Context goes in `background` (at least 80 characters: the run goal, the sibling keys, the `depends` edges, that done means merged into the base branch, or into the target).
 - `wake_when_done: true`. Record each session's start time and link.
 - Do not start `waiting`, `blocked` or `queued` keys.
 
@@ -129,9 +140,9 @@ Auto-merge: yes
 
 When woken, read `list_sessions` / `get_session` for every started key.
 
-1. A session that ended: run `.seh/scripts/pr-state <KEY>`.
-   - `state: merged` → the key is finished: add it to `--done`. Record `merged_at:` and `merge_commit:`.
-   - Not merged and the session waits on the user (open `Q<n>`, or interactive acceptance) → still running: keep it in `--keys` and `--running`; its dependents stay `waiting`. The user answers in that session; do not relay it.
+1. A session that ended: run `.seh/scripts/pr-state <KEY>` (with a target add `--target <branch>`).
+   - Finished (*Resolve*) → the key is finished: add it to `--done`. Record `merged_at:` and `merge_commit:`.
+   - Not finished and the session waits on the user (open `Q<n>`, or interactive acceptance) → still running: keep it in `--keys` and `--running`; its dependents stay `waiting`. The user answers in that session; do not relay it.
    - Anything else (no PR, open PR, a final `BLOCKED:`) → the key did **not** finish. Remove it from `--keys` (and from `--running` unless its session is still alive) on the next planner call, so its dependents report `blocked`. Also drop that key's own `--depends KEY:DEP` entries (the planner refuses a `--depends` entry whose key is not in `--keys`); entries that name it as the dependency stay. Keep its `BLOCKED:` line and the session link for the report.
 2. A session still running → `--running`.
 3. Call `fanout-plan` again with the updated lists and start the next `ready` keys.
@@ -152,7 +163,13 @@ Fan-out child: yes
 Auto-merge: yes
 ````
 
-Tell the user to paste each block in a new session. The parent keeps no state between runs: rerun `/{{prefix}}shipit` (same keys) later. The rerun recomputes from `pr-state` and the tracker status: `merged` → `--done`; status (read where it lives) `in progress` / `implemented` / `in review` → `--running`; then it prints the next wave. When the rerun finds nothing left to start and nothing running, write the run report (this is the end of the fan-out). Times of sessions the parent did not start are `n/a`.
+With a target, run `start-target` before printing, add `Target branch: <branch>` as the sixth line of every block, and tell the user to name that branch (and repeat the final-PR request, if any) on the rerun.
+
+Tell the user to paste each block in a new session. The parent keeps no state between runs: rerun `/{{prefix}}shipit` (same keys) later. The rerun recomputes from `pr-state` and the tracker status: finished → `--done`; status (read where it lives) `in progress` / `implemented` / `in review` → `--running`; then it prints the next wave. When the rerun finds nothing left to start and nothing running, write the run report (this is the end of the fan-out). Times of sessions the parent did not start are `n/a`.
+
+## Final pull request
+
+Only with a target, only when the user asked at launch, once the fan-out has ended (see *Run report*) and before the report is written: `.seh/scripts/open-target-pr <branch> --title <text> --body <text>` (text in `agents.contentLanguage`). Keep its `url:` or its `UNCHANGED` / `BLOCKED:` line for the report. Do not merge it.
 
 ## Run report
 
@@ -165,7 +182,7 @@ Written by the parent when the fan-out ends: `ready` is empty and no session is 
 
 Sections, in this order:
 
-1. **Header**: run start / end, total duration, mode, host, `agents.baseBranch`, base commit before (`git rev-parse origin/<base>` at start) and after (at end), key selection (named keys or "all `todo`"), `--max`.
+1. **Header**: run start / end, total duration, mode, host, `agents.baseBranch`, base commit before (`git rev-parse origin/<base>` at start) and after (at end), with a target also the target, its commit before and after (`commit:` of `start-target <branch> --check` at start and at end), and the final pull request URL when one was asked for, key selection (named keys or "all `todo`"), `--max`.
 2. **Summary counts**: merged / blocked / not started (dependency blocked) / skipped (already merged before the run).
 3. **Per-task table**: key, title (from spec), wave number, session link, start, end, duration, status, PR URL, merge commit, merged at, result (`merged` / `BLOCKED: …` / `Q<n>` / not started).
 4. **Done**: per merged task, what was delivered (one or two lines from the spec goal / the change record line the child added).

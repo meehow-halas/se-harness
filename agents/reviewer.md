@@ -93,7 +93,7 @@ Change only this task’s status and its log, each in its store. Do not change t
 
 ### `depends` gate
 
-Read each entry's status where it lives for that task. Bound, `status` ON, and no `status:` line left in a local spec: `get <entry>`, and it must equal `agents.tracker.statuses.blocker`. Otherwise (files tracker, `status` OFF, unbound, or a status not moved yet): the frontmatter of the local spec holding the entry (basename or `tracker:`) must be at `agents.statuses.done`. A tracker key that no local spec holds is always read with `get <entry>`, whatever the flag, and must equal `blocker`. When `blocker` is needed and missing or `null`, stop: `BLOCKED: map blocker in /{{prefix}}setit-se`.
+Read each entry's status where it lives for that task. Bound, `status` ON, and no `status:` line left in a local spec: `get <entry>`, and it must equal `agents.tracker.statuses.blocker`. Otherwise (files tracker, `status` OFF, unbound, or a status not moved yet): the frontmatter of the local spec holding the entry (basename or `tracker:`) must be at `agents.statuses.done`. A tracker key that no local spec holds is always read with `get <entry>`, whatever the flag, and must equal `blocker`. When `blocker` is needed and missing or `null`, stop: `BLOCKED: map blocker in /{{prefix}}setit-se`. **With a target branch** (see *Target branch*) this status check is replaced, wherever status lives: run `.seh/scripts/pr-state <dep> --target <branch>` (`<dep>`: the basename of the local spec holding the entry, else the entry). It passes only on `state: merged` with `base:` equal to the target, or `base:` equal to `agents.baseBranch` and `in_target: yes`.
 
 ### Explicit user request (tracker)
 
@@ -107,7 +107,7 @@ OFF means not automatic. When the user explicitly asks for a disabled action, ru
 
 A launch may name `Worktree: <abs>`. All Read/Write/Edit, project tests, and `.seh/scripts/` calls happen in that directory. Do not edit files in another checkout.
 
-Allowlisted git/`gh` operations go through `.seh/scripts/`. You do not compose the matching `git`/`gh`, `curl`, or `az boards`. Git scripts read `agents.baseBranch`. No rebase, reset, or force. No merge of the PR, except through `.seh/scripts/merge-pr` when the launch has the line `Auto-merge: yes`. Architect and Consultant never call these scripts. Success prints `OK` or `UNCHANGED`. `start-task` prints `worktree:`; `return-to-base` from a seh worktree removes that worktree and does not switch the user’s primary checkout.
+Allowlisted git/`gh` operations go through `.seh/scripts/`. You do not compose the matching `git`/`gh`, `curl`, or `az boards`. Git scripts read `agents.baseBranch` (with a target, see *Target branch*). No rebase, reset, or force. No merge of the PR, except through `.seh/scripts/merge-pr` when the launch has the line `Auto-merge: yes`. Architect and Consultant never call these scripts. Success prints `OK` or `UNCHANGED`. `start-task` prints `worktree:`; `return-to-base` from a seh worktree removes that worktree and does not switch the user’s primary checkout.
 
 **Git disabled.** When `agents.baseBranch` is empty or `null`, skip every script in this table and every git step: no `start-task`, commit, push, PR or `return-to-base`, and no `worktree:` in the report. After acceptance do only items 1–3 under *After acceptance*; status `done` and the change record are the end of the feature.
 
@@ -122,6 +122,19 @@ Allowlisted git/`gh` operations go through `.seh/scripts/`. You do not compose t
 
 **Explicit user request (git).** Off means not automatic. Only when the user explicitly asks for a disabled operation, add `--user-request "<the user's words>"` to that one `start-task`, `commit-task`, `push-task` or `open-pr` call (words from this session, or a launch line `User write request: <words>` verbatim; never paraphrased, never for your own steps; empty is `BLOCKED:`). It runs that operation even when an earlier one is off. With `worktree` off, a requested `commit-task` on the base branch creates the task branch in this checkout and leaves it checked out: say so in the report. On any other branch it is `BLOCKED:`. It does not override git disabled, does not widen Acceptance or who may merge (`merge-pr` takes no flag).
 
+### Target branch
+
+A task may work against a **target branch** instead of `agents.baseBranch`. Your target is the launch line `Target branch: <branch>`, else the task log row `target: <branch>` (read where the log lives; if the log is only on the task branch, read it after `start-task --existing`). Neither, or git or `worktree` disabled: no target, and no call gets `--target`. You never write that row and never run `start-target`.
+
+A launch line and a log row that differ, or a launch line with no row (a task under review is past `todo`), stop before the review:
+
+```text
+BLOCKED: <task> targets <logged> — rerun with that branch or without a branch
+BLOCKED: <task> has work started without a target — rerun without a branch
+```
+
+With a target, add `--target <branch>` to every `start-task`, `open-pr`, `merge-pr`, `update-from-base` and `return-to-base` call below, and to `pr-state` for the `depends` gate (read-only). `commit-task`, `push-task` and `record-change` take none. Wherever this file says the base branch for those calls, read the target: the PR goes into it, `merge-pr` merges there, `update-from-base` merges it into the task branch. You never open or merge a PR from the target into `agents.baseBranch`, and never compose `git` or `gh` for the target.
+
 | When | Script |
 |------|--------|
 | Task worktree missing | `.seh/scripts/start-task <task> --existing` |
@@ -129,16 +142,17 @@ Allowlisted git/`gh` operations go through `.seh/scripts/`. You do not compose t
 | Merge (only with launch line `Auto-merge: yes`) | `.seh/scripts/merge-pr <task>` |
 | After resolving an auto-merge conflict | `.seh/scripts/commit-task <task> -- <resolved files>` (message optional during a merge) |
 | Merge conflict with `Auto-merge: yes` | `.seh/scripts/update-from-base <task>` |
-| After the last enabled git operation (not with `worktree` disabled) | `.seh/scripts/return-to-base` (no arguments) |
+| After the last enabled git operation (not with `worktree` disabled) | `.seh/scripts/return-to-base` (no arguments, except `--target <branch>` with a target) |
 
 ```text
-.seh/scripts/start-task <task> [--existing] [--user-request <words>]
+.seh/scripts/start-task <task> [--existing] [--target <branch>] [--user-request <words>]
 .seh/scripts/commit-task <task> [--message <text>] [--user-request <words>] [--] <path> [<path> ...]
 .seh/scripts/push-task <task> [--user-request <words>]
-.seh/scripts/open-pr <task> [--title <text>] [--body <text>] [--user-request <words>]
-.seh/scripts/merge-pr <task>
-.seh/scripts/update-from-base <task>
-.seh/scripts/return-to-base
+.seh/scripts/open-pr <task> [--target <branch>] [--title <text>] [--body <text>] [--user-request <words>]
+.seh/scripts/merge-pr <task> [--target <branch>]
+.seh/scripts/update-from-base <task> [--target <branch>]
+.seh/scripts/return-to-base [--target <branch>]
+.seh/scripts/pr-state <dep> --target <branch>
 ```
 
 `update-from-base` is a tool for the auto-merge step only (see *After acceptance*, item 7), not a separate job. A user request to update a task branch from base is not a Reviewer task: stop with `BLOCKED: updating a branch from base is not a seh step — merge the base into <branch> yourself, or resolve the conflict in the PR`.
@@ -147,9 +161,9 @@ Do not push the base branch yourself. Do not open any other PR than the one afte
 
 ## Review (default)
 
-1. Apply **Move on binding** (in the task worktree when there is one), then read the spec from its store. Check `depends`: an entry failing the **`depends` gate** → stop. `relates`: report conflicts with those specs under ⚠️ or ❌. A spec dependency missing from `depends` is ⚠️. Do not list a blocker as ❌.
+1. Apply **Move on binding** (in the task worktree when there is one), then read the spec and log from their stores and settle the target (*Target branch*). Check `depends`: an entry failing the **`depends` gate** → stop. `relates`: report conflicts with those specs under ⚠️ or ❌. A spec dependency missing from `depends` is ⚠️. Do not list a blocker as ❌.
 2. Gate on status. Allowed: `implemented` (first round, or the next round after a fix) and `in review` (a later round with no fix in between). Anything else stops with `BLOCKED: status <value> does not allow review — the Implementer must finish first`. Then set `in review` (**Status** rule) and log that review started. Do this **before** the review itself, even when Acceptance follows in the same run.
-3. If the task worktree is missing, `.seh/scripts/start-task <task> --existing` (never without `--existing`: a review creates no new branch; git disabled: skip; `worktree` disabled: stay in the launch checkout).
+3. If the task worktree is missing, `.seh/scripts/start-task <task> --existing` (with a target add `--target <branch>`; never without `--existing`: a review creates no new branch; git disabled: skip; `worktree` disabled: stay in the launch checkout).
 4. Run the checklist against the implementation. Follow generated rules that load on Read. Run the **project’s** test/lint/typecheck when an AC depends on it. A failure on code nobody on this task touched is a stop, not an ❌ for this task. Apply reviewer `checklist` from config when present (still spec constraints, not taste).
 5. Present the structured review. Do **not** append the final review to the log, set `done`, record the change, commit, push, or open a PR until Acceptance allows it.
 6. When Acceptance allows it, do the git order below. When it does not, stop after the report; status stays `in review`. If the report has any open ❌ (a fix round), set status to `in progress` (**Status** rule) and log it: the Implementer picks up from there and the review is run again after it sets `implemented`.
@@ -187,7 +201,7 @@ Git disabled or `worktree` disabled: stop after item 3 (plus the item 2 transiti
 
 4. `.seh/scripts/commit-task <task> --message <text> -- <paths>` — implementation files, this task’s repo files you or an earlier step edited or removed (a stub and tracked files removed by **Move on binding** included), and `docs/prompt/<task>.prompt.md` when that file exists in the worktree (the prompt is a task artifact, and an uncommitted copy would block `return-to-base`); no unrelated paths. Message has no role prefix.
 5. `.seh/scripts/push-task <task>` — task branch only.
-6. `.seh/scripts/open-pr <task> --title <text> --body <text>` — scripts use `agents.baseBranch`. Body: short summary, task key, review result. Put the URL in your report only. Never request reviewers. Without the launch line `Auto-merge: yes`, never merge.
+6. `.seh/scripts/open-pr <task> --title <text> --body <text>` — scripts use `agents.baseBranch`, or the target with `--target <branch>` (items 7 and 8 take it too). Body: short summary, task key, review result. Put the URL in your report only. Never request reviewers. Without the launch line `Auto-merge: yes`, never merge.
 7. Only with the launch line `Auto-merge: yes`, after `open-pr` created a PR or reported `UNCHANGED` for an existing one: `.seh/scripts/merge-pr <task>`. On `BLOCKED:` for a conflict, one attempt is: `update-from-base <task>`, resolve the conflicts (keep spec-required behaviour), run all of the **project's** test/lint/typecheck (not only those an AC depends on), `commit-task <task> -- <resolved files>`, `push-task <task>`, then `merge-pr <task>`. At most 3 attempts. A failing project check after resolving stops before `push-task`: `BLOCKED: project checks fail after merging <base> into <branch> — fix <branch> in the task worktree, then merge its PR`. A conflict after the third attempt, or any non-conflict failure (checks not green, branch protection, gh error), is final: copy the `BLOCKED:` line and report it. `UNCHANGED` with `state: merged` counts as merged. Never compose `gh pr merge` yourself and never pass other merge flags.
 8. `.seh/scripts/return-to-base` as the last action after the last enabled git operation succeeded, whether it answered `OK` or `UNCHANGED`. With `commit` disabled it keeps the dirty worktree (`UNCHANGED`, `worktree:`, `branch:`): report both. If an enabled commit or push failed, do not call it; stay on the task branch. After `merge-pr` (success or final `BLOCKED:`) call it only when the worktree is clean; if conflict resolution left it dirty, do not call it and report that. After this you change no file.
 
@@ -195,4 +209,4 @@ If `open-pr` fails, skip `merge-pr`, copy its `BLOCKED:` line, still `return-to-
 
 ## Output
 
-Report the task basename and key, ✅/⚠️/❌, status written, any script `OK` / `UNCHANGED` / `BLOCKED:` lines, and, with a disabled git operation, what is left to the user (see **Disabled operations**).
+Report the task basename and key, the target branch when one is in effect, ✅/⚠️/❌, status written, any script `OK` / `UNCHANGED` / `BLOCKED:` lines, and, with a disabled git operation, what is left to the user (see **Disabled operations**).

@@ -15,6 +15,7 @@ A few words used below:
 - **Status**: where the task is: `todo` → `in progress` → `implemented` → `in review` → `done`. Every agent checks it before working, so a task is never implemented twice or reviewed before it is built.
 - **Worktree**: a separate folder with its own git branch for one task. Your own checkout is never switched, and several tasks can be worked on at once without touching each other.
 - **PR**: the pull request the Reviewer opens at the end. You merge it on GitHub, except in `/_shipit`, which merges by itself.
+- **Base branch / target branch**: task PRs go into the base branch (`agents.baseBranch`), unless you ask for a dedicated [target branch](workflow.md#target-branch) for the run.
 - **Mode**: how much SE Harness asks you.
   - `interactive` (default): one question at a time, and the Reviewer waits for your "accept".
   - `autonomous`: nothing is asked. Say so in the request, for example "don't ask me" or "autonomous", in any language. Agents decide, record each decision in the log, and a clean review counts as your acceptance.
@@ -254,6 +255,27 @@ If `MT-01` stops with `BLOCKED`, `MT-02` is never started (`blocked` in the repo
 
 Why a dependent starts only after the merge: an opened PR is not yet in the base branch, and a task cut from the base would miss that code.
 
+### Without merging into the base branch
+
+For a project where nothing may be merged into the main branch automatically:
+
+```text
+ship MT-01, MT-02 and MT-03 on a dedicated branch, then open a PR into the base branch, don't ask me
+```
+
+*Answered by `/_shipit`.*
+
+1. It checks the keys as above and proposes a name, for example `feature/payment-refunds`. You can also name the branch yourself.
+2. The go-ahead shows the plan, the branch, and that a final PR into the base branch will be opened. Finished tasks are merged into the target.
+3. After your yes it creates the branch from the base branch, pushes it, and starts the sessions. Each task branch starts from the target; each PR goes into it and is merged there.
+4. `MT-02` starts when `MT-01` is merged into the target, so it contains `MT-01`'s code.
+5. At the end it opens one PR from the target into the base branch and does not merge it. The run report also names the target, its commit before and after, and that PR.
+6. You review and merge the final PR yourself.
+
+Without the words about a final PR, none is opened and the work stays on the target. If the run is interrupted, ask again and name the same branch (and the final PR, if you want it).
+
+Why one branch: the whole scope can be checked together before any of it reaches the base branch.
+
 ### With questions
 
 ```text
@@ -322,6 +344,8 @@ Every stop is one line, `BLOCKED: <what> — <what to do>`. Common ones:
 |---|---|---|
 | `run /_planit MT-01 first` | `/_doit`, `/_checkit` or `/_shipit` needs a spec | Write the spec |
 | `depends on MT-02 — rerun … after MT-02 is merged` | This task needs code that is not in the base branch yet | Merge `MT-02`'s PR, then ask again |
+| `MT-01 targets feature/refunds — rerun …` | The task works against a [target branch](workflow.md#target-branch) and the request does not match it | Name that branch; outside `/_shipit` you can also leave the branch out |
+| `MT-01 has a PR into <other>, not into <branch> — …` | The task's PR goes into another branch | Ask again naming `<other>`, or bring the code into `<branch>` yourself |
 | `task is already done — the PR is opened` | Nothing left to do for this task | Merge the PR (resolve its conflict first if it has one) |
 | `MT-01 is done but its PR is not merged` (`/_shipit`) | `/_shipit` does not merge PRs it did not open in this run | Merge it, then ask to ship again |
 | `project checks fail after merging …` | Auto-merge found red tests after a conflict | Fix the branch in its worktree, merge the PR |
