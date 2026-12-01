@@ -324,6 +324,10 @@ function makePackageRoot(dir, { payload, setupSkill = true, version = "1.2.3" } 
       path.join(refsDir, "opencode-check-update.js")
     );
   }
+  const ompSrc = path.join(REPO_ROOT, "references", "omp-check-update.js");
+  if (fs.existsSync(ompSrc)) {
+    fs.copyFileSync(ompSrc, path.join(refsDir, "omp-check-update.js"));
+  }
 }
 
 function blockedMessage(result) {
