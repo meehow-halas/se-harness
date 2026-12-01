@@ -220,6 +220,8 @@ If `.seh/VERSION` (trimmed) does not equal `seh.generatedFrom`: regenerate live 
 - the five agents in its `agentsDir`, each in this host's format from **Live agents** (for example an OpenCode copy that still has `name:` or `tools:`, or lacks `mode: subagent`, counts as missing);
 - `<skillsDir>/<prefix><name>/SKILL.md` for every work-skill template present in `.seh/skills/`, with `disable-model-invocation: true` where **Work skills** requires it for this host (never on `learnthelesson`);
 - on a `codex-toml` row, the five `<role>.toml` files instead of `.md`, and `agents/openai.yaml` for every work skill except `learnthelesson` when `skillHide` is `openai-yaml`;
+- on an `omp-md` row, the five `<role>.md` files in the `omp-md` shape from **Live agents** (a copy with a `tools:` line that is not OMP names counts as missing);
+- on a row with `skillDedupe` `omp-settings`, the `.omp/settings.json` alias list from **Work skills** (a missing alias counts as missing);
 - when `commandsDir` is set, `<commandsDir>/<prefix><name>.md` for those same skills, matching what the current `.seh/references/host-command.md` renders (a command without the `Host:` line counts as missing).
 
 If any of these is missing, regenerate live agents, work skills, and host commands for **every** row, with the same copy rules as first run. Tell the user in one line which paths were missing. Do not show the rename message and do not regenerate rule packs for this reason. Then run **Lesson rules** (see **Generation**); when it changes the `agents-md` section, use the acceptance step of **Rule packs**. Then continue below.
@@ -363,6 +365,14 @@ node .seh/references/codex-adapters.cjs agent .seh/agents/<role>.md [--model <va
 
 and write its stdout to `<agentsDir>/<role>.toml` (`.codex/agents/`). Pass `--model` only when `agents.roles.<role>.model[<host.id>]` is a non-empty string; otherwise omit it and the file has no `model`. Pass `--read-only` for `consultant` (a read-only sentence is prepended to the instructions). A Codex subagent inherits the parent sandbox, so the file cannot enforce read-only: tell the user once that Consultant read-only is instruction text only. Do not set `model_reasoning_effort` or any other field. The helper prints `BLOCKED:` and exits non-zero on a template it cannot convert: relay that line and stop. A row with `agentFormat` `codex-toml` never gets the `.md` copy, Cursor `readonly`, or the OpenCode edits above. Remove a stale `<agentsDir>/<role>.md` that seh wrote earlier only if it is one of the five role names.
 
+**`agentFormat` `omp-md`** (today OMP). Do not copy the markdown. For each of the five roles run, from the project root:
+
+```text
+node .seh/references/omp-adapters.cjs agent .seh/agents/<role>.md --model <value>
+```
+
+and write its stdout to `<agentsDir>/<role>.md` (`.omp/agents/`). `<value>` is `agents.roles.<role>.model[<host.id>]`, which must be a non-empty string (the helper prints `BLOCKED:` and exits non-zero without it: relay that line and stop). The helper maps the template tools to OMP names (`Read` → `read`, `Glob` → `glob`, `Grep` → `grep`, `Bash` → `bash`, `Write` → `write`, `Edit` → `edit`, `WebSearch` → `web_search`, `WebFetch` → `read`); an unknown tool name is `BLOCKED:` too. OMP has no read-only field: Consultant is read-only by the absence of `edit` and `write` plus instruction text, and the PRD does not promise more. The seh `reviewer` agent overrides OMP's bundled `reviewer` in this repo (accepted). A row with `agentFormat` `omp-md` never gets the Cursor `readonly`, the OpenCode edits, or the Codex TOML above. On a confirmed role `model` cell change, regenerate that one file with the helper and the new value.
+
 Do not add a sixth agent. Do not copy brainstorm templates from `.seh/brainstorm/` into any `agentsDir`.
 
 On VERSION mismatch regeneration: replace those five live files in **every** `agentsDir` from `.seh/agents/` and re-apply `model:` from `agents.roles.<key>.model[<host.id>]` (and Cursor `readonly` on consultant, OpenCode without `name` / `tools` plus `mode: subagent` and consultant `permissions`) from **current** config.
@@ -389,11 +399,19 @@ Do **not** overwrite the install-owned `/{{prefix}}setit-se` skill from this cop
 
 Cleanup in **each** `skillsDir`: delete a leftover `seh-feature` directory and the pre-prefix names `seh-setup`, `seh-planit`, `seh-doit`, `seh-checkit`, `seh-shipit`, `seh-brainstorm`. If `seh.generatedPrefix` in `harness.config.json` is set and differs from `.seh/PREFIX`, also delete the live directories made with that old prefix (only `setit-se`, `planit`, `designit`, `doit`, `checkit`, `runit`, `shipit`, `scopeit`, `grillit`, `learnthelesson` with that prefix). Never delete a directory whose name is not on these lists. Do not leave aliases. After generating, set `seh.generatedPrefix` to the `.seh/PREFIX` value (empty string allowed). A prefix change alone (VERSION equal, `seh.generatedPrefix` different) also triggers this regeneration.
 
-When the host `id` is `cursor` or `opencode`, add frontmatter `disable-model-invocation: true` on each copied work-skill `SKILL.md` (not on `/{{prefix}}setit-se` and not on `learnthelesson`: it triggers on intent, so it stays model-invocable). The package templates may omit that field.
+When the row has `skillHide` `frontmatter` (today Cursor, OpenCode, OMP), add frontmatter `disable-model-invocation: true` on each copied work-skill `SKILL.md` (not on `/{{prefix}}setit-se` and not on `learnthelesson`: it triggers on intent, so it stays model-invocable). The package templates may omit that field.
 
 **`invokePrefix`.** Templates in `.seh/` name what the user types as slash plus prefix plus name. On a row whose `invokePrefix` is set and is not `/` (today Codex: `$`), in every copied work-skill file and every generated agent file for that host, replace each such slash form (names: `setit-se`, `planit`, `designit`, `doit`, `checkit`, `runit`, `shipit`, `scopeit`, `grillit`, `learnthelesson`) with `<invokePrefix><prefix><name>`. Do not touch paths such as `.seh/scripts/…`. Rows without `invokePrefix`, or with `/`, get the text as is. In your own messages to the user use the same prefix for this session’s host. The `BLOCKED:` strings printed by `.seh/scripts/` keep `/`: when you relay one on such a host, say it with that host’s prefix.
 
 **`skillHide` `openai-yaml`** (today Codex, which has no frontmatter switch). For each copied work skill write `<skillsDir>/<prefix><name>/agents/openai.yaml` with the stdout of `node .seh/references/codex-adapters.cjs openai-yaml` (`policy.allow_implicit_invocation: false`; `$<prefix><name>` still works). Not for `<prefix>setit-se` and not for `<prefix>learnthelesson` (it stays model-invocable). Rows without `skillHide` get nothing.
+
+**`skillDedupe` `omp-settings`** (today OMP). OMP also reads `.claude/skills` and `.agents/skills`, so a seh skill there shows up as an alias the model can see. Once the work skills are written, on that row run from the project root:
+
+```text
+node .seh/references/omp-adapters.cjs settings .omp/settings.json --prefix <prefix> [--old-prefix <oldprefix>]
+```
+
+(`.omp/settings.json` is the parent of the row's `skillsDir` plus `settings.json`.) Pass `--old-prefix` only when `seh.generatedPrefix` in `harness.config.json` is set and differs from `.seh/PREFIX`. Write its stdout to that file. The helper adds `claude/<prefix><name>` and `agents/<prefix><name>` for every seh skill name, each once, keeps every other key and every user entry in order, and removes only the old seh aliases. It creates the file when it is missing. Invalid JSON, or a non-array `skills.ignoredSkills`, makes the helper print `BLOCKED:`; then stop with `BLOCKED: invalid JSON at .omp/settings.json — fix the file, then /{{prefix}}setit-se again` (or the matching `BLOCKED:` line). Do not edit `.omp/config.yml`. Uninstall does not remove these entries (setup-owned, like the OpenCode `instructions` glob).
 
 **Shared skills directory.** Codex reads `.agents/skills`, which other tools may also use. Write and delete only seh-owned names (the lists in the cleanup above). Never delete or rewrite an entry seh did not write, and never remove the directory itself. Removing a seh skill directory removes its `agents/openai.yaml` with it.
 
@@ -431,7 +449,7 @@ A tree may match more than one pack (e.g. TypeScript + Next.js). State the set s
 Write live rules under **each** `rulesDir` as `seh-<packId>-<basename><rulesExt>`. Same markdown body. Frontmatter from `rulesExt`:
 
 - `.md`: keep `paths:` (YAML list), rewritten for monorepo trees.
-- `.mdc`: `description` (short, from the pack title), `globs` from the same path list (comma-separated if the host wants a string), `alwaysApply: false`. Cursor ignores plain `.md` in `.cursor/rules/`.
+- `.mdc`: `description` (short, from the pack title), `globs` from the same path list (comma-separated if the host wants a string), `alwaysApply: false`. Use this shape on every row whose `rulesExt` is `.mdc` (today Cursor and OMP). A plain `.md` with only `paths:` is not loaded by those hosts.
 
 When the host `id` is `opencode`, after writing that host’s `seh-*` rule files, merge the glob `.opencode/rules/*.md` into **`.opencode/opencode.json`** (not project-root `opencode.json` / `opencode.jsonc`):
 
@@ -471,6 +489,10 @@ The script can also rewrite the seh-managed section of `AGENTS.md`. Setup writes
 ### Codex notice
 
 When the table has a row with `agentFormat` `codex-toml` or a `hooksMatcher`, say once, after generation: Codex loads project hooks only in a trusted project, and the user must review the seh `SessionStart` hook in `/hooks`; until then the update check does not run. Skills are invoked as `$<prefix><name>` (or `/skills`).
+
+### OMP notice
+
+When the table has a row with `hooksShape` `omp-extension`, say once, after generation: the update check runs at the next `omp` start (the extension `.omp/extensions/seh-check-update.js` shows its notice with `ctx.ui.notify`). Work skills are invoked as `/<prefix><name>`, and also as `/skill:<prefix><name>`. In this repo the seh `reviewer` agent overrides OMP's bundled `reviewer`. Skill aliases from `.claude/skills` and `.agents/skills` are hidden through `.omp/settings.json` (`skills.ignoredSkills`), so the same skill is not listed twice.
 
 ---
 
