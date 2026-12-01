@@ -8,9 +8,13 @@ All notable changes to `se-harness` (`seh`). Format: [Keep a Changelog](https://
 
 - Spec and prompt arrive natively formatted on Jira (ADF) and Azure DevOps (HTML): `jira` / `ado` convert markdown on `set` and back on `get`. Content stored earlier as raw markdown reads back unchanged. Azure DevOps `history` is still sent as plain text. No config key.
 - `jira` / `ado` `comment` and `set <key> log` stop with `BLOCKED:`, before any request, on a body with a markdown table.
+- OMP (oh-my-pi, `omp`) is a supported host: a fifth `references/hosts.json` row. Skills go to `.omp/skills` and the host command to `.omp/commands`. Agents are `omp-md` files in `.omp/agents` (OMP tool names; no read-only field). Rules are `.mdc` in `.omp/rules`. The update check is the extension `.omp/extensions/seh-check-update.js` (no trust prompt). `/<prefix>setit-se` merges `skills.ignoredSkills` in `.omp/settings.json` so OMP's aliases of seh skills from `.claude/skills` and `.agents/skills` are hidden; uninstall leaves those entries.
+- Script helper `references/omp-adapters.cjs` (`agent`, `settings`) used by `/<prefix>setit-se`.
 
 ### Changed
 
+- `skillHide: "frontmatter"` on the Cursor and OpenCode rows; setup reads the field instead of the host id (same output for both).
+- Setup and runtime text (`/<prefix>setit-se`, `/<prefix>grillit` host resolution, `/<prefix>shipit` manual sessions, the guide and the README) name OMP where they list hosts.
 - A tracker log row is one plain-text write, laid out `<agent> · <entry kind>` with the note below and no date; a log file moved on binding goes row by row.
 - `get` returns formatting made in the tracker editor as markdown (lists, bold, tables and so on) instead of bare text.
 
