@@ -1,6 +1,6 @@
 # SE Harness
 
-**SE Harness** is a software engineering (SE) layer for an AI coding assistant. Supported hosts in this version are **Claude Code**, **Cursor Agent**, **OpenCode**, and **Codex**. It ships **skills**, **agents**, **rule packs**, and a **small CLI** so a project can specify, implement (with a quality loop), and review work without each agent inventing its own process.
+**SE Harness** is a software engineering (SE) layer for an AI coding assistant. Supported hosts in this version are **Claude Code**, **Cursor Agent**, **OpenCode**, **Codex**, and **OMP** (oh-my-pi, `omp`). It ships **skills**, **agents**, **rule packs**, and a **small CLI** so a project can specify, implement (with a quality loop), and review work without each agent inventing its own process.
 
 One path: request → spec → implementation with quality feedback → review against the spec.
 
@@ -92,7 +92,7 @@ Whole runs step by step, from a single `/_doit` to an overnight `/_shipit`: [Exa
 - **[Project lessons](docs/guide/lessons.md).** How `/_learnthelesson` turns corrections and review fixes into rules, where they are stored, and how to turn it off.
 - **[Trackers and statuses](docs/guide/trackers.md).** One active tracker: repo files (default), Jira, or Azure DevOps, with a switch per tracker write. Credentials, field mapping, and the `todo → in progress → implemented → in review → done` statuses.
 - **[Brainstorm](docs/guide/brainstorm.md).** Optional personae that comment on a spec in isolation through `/_grillit`; the Architect decides.
-- **[Hosts](docs/guide/hosts.md).** How Claude Code, Cursor, OpenCode, and Codex differ, and the role model map per host.
+- **[Hosts](docs/guide/hosts.md).** How Claude Code, Cursor, OpenCode, Codex, and OMP differ, and the role model map per host.
 
 ## Update and uninstall
 

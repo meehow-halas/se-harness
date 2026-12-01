@@ -415,7 +415,7 @@ node .seh/references/omp-adapters.cjs settings .omp/settings.json --prefix <pref
 
 **Shared skills directory.** Codex reads `.agents/skills`, which other tools may also use. Write and delete only seh-owned names (the lists in the cleanup above). Never delete or rewrite an entry seh did not write, and never remove the directory itself. Removing a seh skill directory removes its `agents/openai.yaml` with it.
 
-**Host commands.** On a row whose `commandsDir` is a non-empty string (today OpenCode: a skill there is not a slash command), also write `<commandsDir>/<prefix><name>.md` for each work skill you copied, from `.seh/references/host-command.md`:
+**Host commands.** On a row whose `commandsDir` is a non-empty string (today OpenCode and OMP: a skill there is not a slash command), also write `<commandsDir>/<prefix><name>.md` for each work skill you copied, from `.seh/references/host-command.md`:
 
 - Replace `{{name}}` with the source name (`planit`, `doit`, …), `{{description}}` with the `description:` value of that copied `SKILL.md` (unchanged), and `{{host}}` with that row's `id`. The prefix is already rendered in `.seh/`.
 - Write nothing else into the command. The skill holds the procedure.
