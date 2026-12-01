@@ -274,6 +274,7 @@ describe("seh install", () => {
         cursor: "manual",
         opencode: "manual",
         codex: "manual",
+        omp: "manual",
       });
     });
   });
@@ -1027,6 +1028,165 @@ describe("seh uninstall", () => {
       assert.equal(exists(path.join(project, ".claude")), false);
       assert.equal(exists(path.join(project, ".cursor")), false);
       assert.equal(exists(path.join(project, ".opencode")), false);
+    });
+  });
+});
+
+describe("omp host", () => {
+  const TEMPLATE = path.join(REPO_ROOT, "references", "omp-check-update.js");
+
+  function setup(root) {
+    const pkg = path.join(root, "pkg");
+    const project = path.join(root, "project");
+    fs.mkdirSync(pkg);
+    fs.mkdirSync(project);
+    makePackageRoot(pkg);
+    return { pkg, project };
+  }
+
+  function editHost(pkg, id, change) {
+    const hostsPath = path.join(pkg, "references", "hosts.json");
+    const data = JSON.parse(read(hostsPath));
+    const host = data.hosts.find((h) => h.id === id);
+    change(host);
+    fs.writeFileSync(hostsPath, `${JSON.stringify(data, null, 2)}\n`);
+  }
+
+  test("install with a non-default prefix writes OMP skill, command and extension; OpenCode keeps its own command", () => {
+    withTempDir((root) => {
+      const { pkg, project } = setup(root);
+      const result = runCli(["install", "--prefix", "x_"], { cwd: project, packageRoot: pkg });
+      assert.equal(result.status, 0, result.stderr);
+
+      assert.equal(exists(path.join(project, ".omp", "skills", "x_setit-se", "SKILL.md")), true);
+      const command = read(path.join(project, ".omp", "commands", "x_setit-se.md"));
+      assert.match(command, /^Host: `omp` /m);
+      assert.match(command, /\$ARGUMENTS/);
+      assert.equal(
+        read(path.join(project, ".omp", "extensions", "seh-check-update.js")),
+        read(TEMPLATE)
+      );
+      assert.match(
+        read(path.join(project, ".opencode", "commands", "x_setit-se.md")),
+        /^Host: `opencode` /m
+      );
+    });
+  });
+
+  test("reinstall is idempotent: same bytes, no duplicate files", () => {
+    withTempDir((root) => {
+      const { pkg, project } = setup(root);
+      const ext = path.join(project, ".omp", "extensions", "seh-check-update.js");
+      assert.equal(runCli(["install"], { cwd: project, packageRoot: pkg }).status, 0);
+      const first = read(ext);
+      const firstCommands = fs.readdirSync(path.join(project, ".omp", "commands")).sort();
+      assert.equal(runCli(["install"], { cwd: project, packageRoot: pkg }).status, 0);
+      assert.equal(read(ext), first);
+      assert.equal(read(ext), read(TEMPLATE));
+      assert.deepEqual(
+        fs.readdirSync(path.join(project, ".omp", "commands")).sort(),
+        firstCommands
+      );
+      assert.deepEqual(fs.readdirSync(path.join(project, ".omp", "extensions")), [
+        "seh-check-update.js",
+      ]);
+    });
+  });
+
+  test("reinstall leaves a user-modified extension file alone", () => {
+    withTempDir((root) => {
+      const { pkg, project } = setup(root);
+      const ext = path.join(project, ".omp", "extensions", "seh-check-update.js");
+      assert.equal(runCli(["install"], { cwd: project, packageRoot: pkg }).status, 0);
+      fs.writeFileSync(ext, "// my own hook\n");
+      const result = runCli(["install"], { cwd: project, packageRoot: pkg });
+      assert.equal(result.status, 0, result.stderr);
+      assert.equal(read(ext), "// my own hook\n");
+      assert.match(result.stdout, /is not seh's file; left unchanged/);
+    });
+  });
+
+  test("uninstall removes the three OMP install-owned paths and keeps user and other .omp content", () => {
+    withTempDir((root) => {
+      const { pkg, project } = setup(root);
+      assert.equal(
+        runCli(["install", "--prefix", "x_"], { cwd: project, packageRoot: pkg }).status,
+        0
+      );
+      fs.mkdirSync(path.join(project, ".omp", "extensions"), { recursive: true });
+      fs.writeFileSync(path.join(project, ".omp", "extensions", "mine.js"), "keep\n");
+      fs.writeFileSync(path.join(project, ".omp", "settings.json"), "{\"keep\":true}\n");
+      fs.mkdirSync(path.join(project, ".omp", "rules"), { recursive: true });
+      fs.writeFileSync(path.join(project, ".omp", "rules", "mine.mdc"), "keep\n");
+
+      const result = runCli(["uninstall"], { cwd: project, packageRoot: pkg });
+      assert.equal(result.status, 0, result.stderr);
+
+      assert.equal(exists(path.join(project, ".omp", "skills", "x_setit-se")), false);
+      assert.equal(exists(path.join(project, ".omp", "commands", "x_setit-se.md")), false);
+      assert.equal(exists(path.join(project, ".omp", "extensions", "seh-check-update.js")), false);
+      assert.equal(read(path.join(project, ".omp", "extensions", "mine.js")), "keep\n");
+      assert.equal(read(path.join(project, ".omp", "settings.json")), "{\"keep\":true}\n");
+      assert.equal(read(path.join(project, ".omp", "rules", "mine.mdc")), "keep\n");
+    });
+  });
+
+  test("uninstall keeps a user-modified extension file at the seh path", () => {
+    withTempDir((root) => {
+      const { pkg, project } = setup(root);
+      assert.equal(runCli(["install"], { cwd: project, packageRoot: pkg }).status, 0);
+      const ext = path.join(project, ".omp", "extensions", "seh-check-update.js");
+      fs.writeFileSync(ext, "// my own hook\n");
+      assert.equal(runCli(["uninstall"], { cwd: project, packageRoot: pkg }).status, 0);
+      assert.equal(read(ext), "// my own hook\n");
+    });
+  });
+
+  test("loadHosts accepts omp-extension without hooksEvent", () => {
+    withTempDir((root) => {
+      const { pkg, project } = setup(root);
+      const omp = JSON.parse(read(path.join(pkg, "references", "hosts.json"))).hosts.find(
+        (h) => h.id === "omp"
+      );
+      assert.equal(omp.hooksEvent, undefined);
+      assert.equal(runCli(["install"], { cwd: project, packageRoot: pkg }).status, 0);
+      assert.equal(exists(path.join(project, ".omp", "extensions", "seh-check-update.js")), true);
+    });
+  });
+
+  test("loadHosts still rejects an unknown hooksShape", () => {
+    withTempDir((root) => {
+      const { pkg, project } = setup(root);
+      editHost(pkg, "omp", (h) => {
+        h.hooksShape = "omp-hooks-v9";
+        h.hooksEvent = "session_start";
+      });
+      const result = runCli(["install"], { cwd: project, packageRoot: pkg });
+      assert.equal(result.status, 1);
+      assert.match(result.stderr, /unknown hooksShape omp-hooks-v9/);
+    });
+  });
+
+  test("fails when references/omp-check-update.js is missing", () => {
+    withTempDir((root) => {
+      const { pkg, project } = setup(root);
+      fs.rmSync(path.join(pkg, "references", "omp-check-update.js"));
+      const result = runCli(["install"], { cwd: project, packageRoot: pkg });
+      assert.equal(result.status, 1);
+      assert.match(result.stderr, /missing package file at references\/omp-check-update\.js/);
+    });
+  });
+
+  test("does not copy the OMP extension test file into .seh", () => {
+    withTempDir((root) => {
+      const { pkg, project } = setup(root);
+      fs.writeFileSync(path.join(pkg, "references", "omp-check-update.test.js"), "test\n");
+      assert.equal(runCli(["install"], { cwd: project, packageRoot: pkg }).status, 0);
+      assert.equal(exists(path.join(project, ".seh", "references", "omp-check-update.js")), true);
+      assert.equal(
+        exists(path.join(project, ".seh", "references", "omp-check-update.test.js")),
+        false
+      );
     });
   });
 });

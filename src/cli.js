@@ -21,6 +21,7 @@ const PREFIX_PATTERN = /^[A-Za-z0-9_-]*$/;
 const HOSTS_FILE = "hosts.json";
 const CHECK_UPDATE_SCRIPT = ".seh/scripts/check-update";
 const OPENCODE_PLUGIN_SRC = path.join("references", "opencode-check-update.js");
+const OMP_EXTENSION_SRC = path.join("references", "omp-check-update.js");
 const HOST_COMMAND_SRC = path.join("references", "host-command.md");
 const GITIGNORE_ENTRIES = [
   {
@@ -140,6 +141,7 @@ function loadHosts(packageRoot) {
       }
       if (
         host.hooksShape !== "opencode-plugin" &&
+        host.hooksShape !== "omp-extension" &&
         (typeof host.hooksEvent !== "string" || host.hooksEvent === "")
       ) {
         console.error(
@@ -471,12 +473,49 @@ function ensureOpencodePlugin(cwd, host, packageRoot) {
   fs.copyFileSync(src, dest);
 }
 
+function ompExtensionSource(packageRoot) {
+  return path.join(packageRoot, OMP_EXTENSION_SRC);
+}
+
+// Whether the file at `filePath` is byte-for-byte the packaged template, i.e. one
+// seh wrote. Anything else at that path belongs to the user.
+function isSehOmpExtension(filePath, src) {
+  return (
+    fs.existsSync(filePath) &&
+    fs.existsSync(src) &&
+    fs.readFileSync(filePath).equals(fs.readFileSync(src))
+  );
+}
+
+function ensureOmpExtension(cwd, host, packageRoot) {
+  const src = ompExtensionSource(packageRoot);
+  if (!fs.existsSync(src)) {
+    console.error(
+      "seh install: missing package file at references/omp-check-update.js"
+    );
+    process.exit(1);
+  }
+  const dest = hooksFilePath(cwd, host);
+  if (fs.existsSync(dest) && !isSehOmpExtension(dest, src)) {
+    console.log(
+      `seh install: ${host.hooksFile} is not seh's file; left unchanged`
+    );
+    return;
+  }
+  fs.mkdirSync(path.dirname(dest), { recursive: true });
+  fs.copyFileSync(src, dest);
+}
+
 function ensureHostHook(cwd, host, packageRoot) {
   if (!host.hooksFile) {
     return;
   }
   if (host.hooksShape === "opencode-plugin") {
     ensureOpencodePlugin(cwd, host, packageRoot);
+    return;
+  }
+  if (host.hooksShape === "omp-extension") {
+    ensureOmpExtension(cwd, host, packageRoot);
     return;
   }
   const filePath = hooksFilePath(cwd, host);
@@ -501,7 +540,7 @@ function ensureHostHook(cwd, host, packageRoot) {
   writeJsonFile(filePath, data);
 }
 
-function removeHostHook(cwd, host) {
+function removeHostHook(cwd, host, packageRoot) {
   if (!host.hooksFile) {
     return;
   }
@@ -512,6 +551,13 @@ function removeHostHook(cwd, host) {
   if (host.hooksShape === "opencode-plugin") {
     fs.rmSync(filePath, { force: true });
     pruneEmptyAncestors(path.dirname(filePath), cwd);
+    return;
+  }
+  if (host.hooksShape === "omp-extension") {
+    if (isSehOmpExtension(filePath, ompExtensionSource(packageRoot))) {
+      fs.rmSync(filePath, { force: true });
+      pruneEmptyAncestors(path.dirname(filePath), cwd);
+    }
     return;
   }
   let data;
@@ -656,7 +702,7 @@ function uninstall(ctx) {
       fs.rmSync(commandFile, { force: true });
       pruneEmptyAncestors(path.dirname(commandFile), cwd);
     }
-    removeHostHook(cwd, host);
+    removeHostHook(cwd, host, packageRoot);
   }
 }
 
