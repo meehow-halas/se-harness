@@ -39,6 +39,7 @@
       "hooksShape": "cursor-flat",
       "hooksHostArg": "cursor",
       "sessionSpawn": "manual",
+      "skillHide": "frontmatter",
       "modelSuggest": {
         "architect": "cursor-grok-4.6-medium",
         "implementer": "cursor-grok-4.6-medium",
@@ -62,6 +63,7 @@
       "hooksShape": "opencode-plugin",
       "hooksHostArg": "opencode",
       "sessionSpawn": "manual",
+      "skillHide": "frontmatter",
       "modelSuggest": {
         "architect": "anthropic/claude-opus-5-5",
         "implementer": "anthropic/claude-sonnet-5-5",
@@ -97,6 +99,32 @@
         "consultant": "gpt-6-luna",
         "reviewer": "gpt-6.1-sol",
         "brainstorm": "gpt-6.1-sol"
+      }
+    },
+    {
+      "id": "omp",
+      "invokePrefix": "/",
+      "skillsDir": ".omp/skills",
+      "commandsDir": ".omp/commands",
+      "agentsDir": ".omp/agents",
+      "rulesDir": ".omp/rules",
+      "rulesExt": ".mdc",
+      "brainstormDir": ".omp/brainstorm",
+      "projectAgentsFile": null,
+      "hooksFile": ".omp/extensions/seh-check-update.js",
+      "hooksShape": "omp-extension",
+      "hooksHostArg": "omp",
+      "sessionSpawn": "manual",
+      "agentFormat": "omp-md",
+      "skillHide": "frontmatter",
+      "skillDedupe": "omp-settings",
+      "modelSuggest": {
+        "architect": "anthropic/claude-opus-5-5",
+        "implementer": "anthropic/claude-sonnet-5-5",
+        "designer": "anthropic/claude-sonnet-5-5",
+        "consultant": "anthropic/claude-haiku-5-5",
+        "reviewer": "anthropic/claude-sonnet-5-5",
+        "brainstorm": "anthropic/claude-sonnet-5-5"
       }
     }
   ]

@@ -153,7 +153,7 @@ A child's `BLOCKED:` or `Q<n>` does not stop siblings.
 
 ## Manual hosts
 
-`sessionSpawn` is `manual` (Codex, Cursor, OpenCode): print one command block per `ready` key, then stop:
+`sessionSpawn` is `manual` (Codex, Cursor, OpenCode, OMP): print one command block per `ready` key, then stop:
 
 ````text
 /{{prefix}}runit <KEY>

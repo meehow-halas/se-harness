@@ -2,9 +2,9 @@
 
 [← README](../../README.md) · Contracts in full: [`docs/prd.md`](../prd.md)
 
-A **host** is the coding assistant you run SE Harness in. This version: **Claude Code**, **Cursor Agent**, **OpenCode**, and **Codex**. A later host is a row in `hosts.json` plus a format adapter, not a second product.
+A **host** is the coding assistant you run SE Harness in. This version: **Claude Code**, **Cursor Agent**, **OpenCode**, **Codex**, and **OMP** (oh-my-pi, `omp`). A later host is a row in `hosts.json` plus a format adapter, not a second product.
 
-`seh install` and `/_setit-se` always write **every** row in `.seh/references/hosts.json`. They do not ask which hosts to use. Live skills, agents, rules, and brainstorm files are **copies** (not symlinks to `.seh/agents/`) under `.claude/`, `.cursor/`, `.opencode/`, `.agents/`, and `.codex/` (rules as `.md` vs `.mdc`). In a session, use the copy that host loaded. Work skills (`/_planit`, `/_scopeit`, …) are written by `/_setit-se`, and `/_scopeit` is also invoked as `$_scopeit` on Codex and gets an OpenCode host command like the others. Skill bodies match; live agent `model:` is that host’s string only.
+`seh install` and `/_setit-se` always write **every** row in `.seh/references/hosts.json`. They do not ask which hosts to use. Live skills, agents, rules, and brainstorm files are **copies** (not symlinks to `.seh/agents/`) under `.claude/`, `.cursor/`, `.opencode/`, `.omp/`, `.agents/`, and `.codex/` (rules as `.md` vs `.mdc`). In a session, use the copy that host loaded. Work skills (`/_planit`, `/_scopeit`, …) are written by `/_setit-se`, and `/_scopeit` is also invoked as `$_scopeit` on Codex and gets a host command on OpenCode and OMP like the others. Skill bodies match; live agent `model:` is that host’s string only.
 
 OpenCode differences:
 
@@ -23,7 +23,18 @@ Codex differences:
 - **Approve the hook:** after `seh install`, opening the project in Codex shows a notification that hooks need review. Open `/hooks` and accept the SE Harness `SessionStart` hook, otherwise the update check never runs.
 - Sessions per key are not started automatically; one ready-to-paste request is printed per key.
 
-One session per key (multi-key `/_planit`, `/_doit`, `/_checkit`, `/_runit`, and every `/_shipit`) starts automatically only in the Claude Code desktop app, with git enabled. Cursor, OpenCode, and Codex print one ready-to-paste request per key, keeping your wording about not asking questions (for example "don't ask me"). With git disabled, several keys run one after another in the current session on every host.
+OMP differences:
+
+- Skills live in `.omp/skills`. OMP also reads `.claude/skills`, `.opencode/skills` and `.agents/skills`, so a skill can show up more than once. `/_setit-se` adds `claude/_<name>` and `agents/_<name>` entries for every SE Harness skill to `skills.ignoredSkills` in `.omp/settings.json`, which hides those aliases. Your other keys and entries stay as they are; uninstall leaves these entries in place.
+- A skill is invoked as `/_<name>`, and also as `/skill:_<name>`. Work skills are not started by the model on their own (`disable-model-invocation`); `/_learnthelesson` still triggers on intent. Each skill also gets a host command `.omp/commands/_<name>.md` that loads it.
+- Live agents are `.omp/agents/<name>.md` with `name`, `description`, `model` and `tools` in OMP tool names. OMP has no read-only setting: Consultant gets no `edit` or `write` tool and an instruction to stay read-only. That is an instruction, not enforced.
+- The SE Harness `reviewer` agent overrides OMP's bundled `reviewer` in this repo. This is accepted.
+- Rules go to `.omp/rules/*.mdc`. Rules with `alwaysApply: true` are always loaded. `globs` is advisory: the rule is listed with its description and its body is read when needed.
+- The session-start update check is an extension, `.omp/extensions/seh-check-update.js`. It runs on session start and shows the notice; OMP loads project extensions without a trust prompt.
+- Brainstorm files live in `.omp/brainstorm/`.
+- Checked with omp 19.4.0 on 2026-12-01.
+
+One session per key (multi-key `/_planit`, `/_doit`, `/_checkit`, `/_runit`, and every `/_shipit`) starts automatically only in the Claude Code desktop app, with git enabled. Cursor, OpenCode, OMP, and Codex print one ready-to-paste request per key, keeping your wording about not asking questions (for example "don't ask me"). With git disabled, several keys run one after another in the current session on every host.
 
 ## Lessons
 
@@ -34,6 +45,7 @@ One session per key (multi-key `/_planit`, `/_doit`, `/_checkit`, `/_runit`, and
 | Claude Code | `.claude/rules/lesson-<group>-<topic>.md` | With `paths`: when a matching file is read or edited. Without: at launch |
 | Cursor | `.cursor/rules/lesson-<group>-<topic>.mdc` | With paths: by `globs`. Without: always (`alwaysApply: true`) |
 | OpenCode | `.opencode/rules/lesson-<group>-<topic>.md` | Through the `.opencode/opencode.json` `instructions` glob, together with `AGENTS.md`; path scoping does not limit loading |
+| OMP | `.omp/rules/lesson-<group>-<topic>.mdc` | With paths: listed with the description, `globs` advisory. Without: always (`alwaysApply: true`) |
 | Codex | `.codex/rules/lesson-<group>-<topic>.md` | Through pointers in the SE Harness section of `AGENTS.md`; path scoping is soft (instruction only) |
 
 ## Models per host
@@ -51,6 +63,7 @@ First-run suggestions come from that host row’s `modelSuggest`. SE Harness doe
 | Claude Code | `opus` | `sonnet` | `sonnet` | `haiku` | `sonnet` |
 | Cursor | `cursor-grok-4.6-medium` | `cursor-grok-4.6-medium` | `cursor-grok-4.6-medium` | `composer-2.5` | `cursor-grok-4.6-medium` |
 | OpenCode | `anthropic/claude-opus-5-5` | `anthropic/claude-sonnet-5-5` | `anthropic/claude-sonnet-5-5` | `anthropic/claude-haiku-5-5` | `anthropic/claude-sonnet-5-5` |
+| OMP | `anthropic/claude-opus-5-5` | `anthropic/claude-sonnet-5-5` | `anthropic/claude-sonnet-5-5` | `anthropic/claude-haiku-5-5` | `anthropic/claude-sonnet-5-5` |
 | Codex | `gpt-6-sol` | `gpt-6.1-sol` | `gpt-6.1-sol` | `gpt-6-luna` | `gpt-6.1-sol` |
 
 Codex model ids are unverified per account. Choose "no change" to omit `model` and inherit the session model.

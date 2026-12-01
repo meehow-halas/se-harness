@@ -111,7 +111,7 @@ implement MT-01 and MT-02
 *Answered by `/_doit`.*
 
 - **Claude Code desktop app**: one new session per task, working at the same time. Each one runs exactly as "Implement one task" above. This session shows a table with a link to each one.
-- **Cursor, OpenCode, Codex**: this session prints one request per task. You paste each one into a new session.
+- **Cursor, OpenCode, OMP, Codex**: this session prints one request per task. You paste each one into a new session.
 - **Git disabled**: both run here, one after another (see section 5).
 
 If `MT-02` depends on `MT-01`, `MT-02` waits until `MT-01` is `done`, which means reviewed and accepted. So with `/_doit` alone a dependent task ends `BLOCKED`: review the first one with `/_checkit` before you implement the second.
@@ -202,7 +202,7 @@ take MT-01 and MT-02 from start to PR
 
 Same as above, but each session asks its own questions and waits for your "accept". You answer in that task's session; this session does not pass answers along. While a session waits for you it still counts as running, and this session shows an interim table.
 
-### On Cursor, OpenCode or Codex
+### On Cursor, OpenCode, OMP or Codex
 
 ```text
 take MT-01 and MT-02 from start to PR, don't ask me

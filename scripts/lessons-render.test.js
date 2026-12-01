@@ -113,6 +113,29 @@ describe("lessons-render", () => {
     });
   });
 
+  test("an OMP-like row renders .mdc lessons into its rules dir: general always on, scoped with globs", () => {
+    withTempDir((dir) => {
+      const omp = { id: "omp-like", rulesDir: ".omp/rules", rulesExt: ".mdc" };
+      project(dir, { hosts: [omp] });
+      const result = render(dir);
+      assertOk(result);
+
+      assert.equal(
+        read(dir, ".omp/rules/lesson-csharp-async-calls.mdc"),
+        `---\ndescription: "Async calls"\nglobs: ${GLOB_A},${GLOB_B}\nalwaysApply: false\n---\n\n${SCOPED_BODY}`
+      );
+      assert.equal(
+        read(dir, ".omp/rules/lesson-general-commit-language.mdc"),
+        `---\ndescription: "Commit: language"\nalwaysApply: true\n---\n\n${GENERAL_BODY}`
+      );
+      assert.deepEqual(
+        fs.readdirSync(path.join(dir, ".omp/rules")).sort(),
+        ["lesson-csharp-async-calls.mdc", "lesson-general-commit-language.mdc"]
+      );
+      assert.equal(exists(dir, "AGENTS.md"), false);
+    });
+  });
+
   test("a second run is UNCHANGED and touches no file", () => {
     withTempDir((dir) => {
       project(dir);
