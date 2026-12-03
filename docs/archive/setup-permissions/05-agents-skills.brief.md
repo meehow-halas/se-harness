@@ -35,7 +35,7 @@ In:
 - `shipit`: `BLOCKED: /<prefix>shipit needs worktree, commit, push and pr enabled — change them in /<prefix>setit-se`. No keys: `status` OFF → scan local spec frontmatter; `status` ON → `BLOCKED:` name the keys.
 - `CHANGELOG.md` `[2.0.0]` lines.
 
-Out: scripts, `setit-se`. The `depends` merge gate (`docs/backlog/depends-gate-requires-merge.md`).
+Out: scripts, `setit-se`. The `depends` merge gate (`docs/backlog/001-depends-gate-requires-merge.md`).
 
 ## Decisions
 
