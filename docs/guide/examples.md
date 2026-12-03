@@ -357,4 +357,4 @@ Every stop is one line, `BLOCKED: <what> — <what to do>`. Common ones:
 | `conventions file write did not persist for docs/designs/ux-conventions.md` | `/_designit` "learn conventions" could not save the file (checked after a retry) | Check the folder is writable, ask again |
 | `generated files do not match the installed templates` | The SE Harness package was updated but the project was not | Ask for setup again (`/_setit-se`) |
 
-A question (`Q<n>`) is not a stop in interactive mode: answer it in that session and the run continues.
+A question (`Q<n>`) pauses its own task, not the others: answer it in that session and that task continues.

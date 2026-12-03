@@ -191,4 +191,4 @@ write a spec for password reset and also copy the spec to PROJ-12
 
 ## Language
 
-Replies follow the conversation language. Spec, prompt, log, changelog, and PR text follow `agents.contentLanguage` from config. Status strings stay as configured; do not translate them from the conversation.
+Replies follow the language of your latest message. Spec, prompt, log, changelog, and PR text follow `agents.contentLanguage` from config. Status strings stay as configured; do not translate them from the conversation.
