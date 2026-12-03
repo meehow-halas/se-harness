@@ -168,6 +168,21 @@ take MT-01 from start to PR, don't ask me
 
 If the Architect finds that `MT-01` needs another task that is not `done` yet, the run stops right after the spec: `BLOCKED: depends on MT-02 — rerun /_runit MT-01 after MT-02 is merged`. The spec stays, so the rerun starts at the Implementer, in a fresh worktree that already contains the merged `MT-02` code.
 
+### A documentation task
+
+```text
+write a how-to for running the import script, from start to PR
+```
+
+*Answered by `/_runit`, in a [docs-as-code project](setup.md#docs-as-code-projects).*
+
+1. The Architect writes a `type: feature` spec that names the audience, the document type (how-to) and the source of truth (for example the script itself). A content change is `ui: false`, so the Designer does not run.
+2. The Implementer writes the page in phases and runs your docs checks (for example `mkdocs build --strict` or `docusaurus build`). No new automated test is needed.
+3. The Consultant compares each phase with the source of truth.
+4. The Reviewer checks the page against the spec. After you accept, it opens the PR.
+
+Why: in a docs task the pages are the product, so "broken" means a failing build, a dead link or a statement the source does not support.
+
 ## 3. Several tasks at once, you merge
 
 `/_runit` with several keys starts one session per task. Each session does what section 2 describes. `/_runit` does **not** order the tasks by dependencies here: when something needs another task first, that task stops with `BLOCKED` and you rerun it later. For automatic ordering use `/_shipit` (section 4).
@@ -246,8 +261,8 @@ ship MT-01, MT-02 and MT-03, don't ask me
    - finished tasks will be **merged into the base branch**.
 3. After your yes it starts one session for `MT-01` and one for `MT-03`. Each runs `/_runit` in `autonomous` mode with auto-merge.
 4. In each session the Reviewer opens the PR and merges it itself.
-   - If the base branch moved and the PR conflicts (often just `CHANGELOG.md`), it merges the base in, resolves the conflict, runs the project's tests, and tries again, up to 3 times.
-   - Red tests after resolving stop that task with `BLOCKED`: nothing broken is merged.
+   - If the base branch moved and the PR conflicts (often just `CHANGELOG.md`), it merges the base in, resolves the conflict, runs the project's tests and docs checks, and tries again, up to 3 times.
+   - A failing check after resolving stops that task with `BLOCKED`: nothing broken is merged.
 5. When `MT-01` is merged, `MT-02` starts. Its worktree is cut from the updated base, so it already contains `MT-01`'s code.
 6. At the end `/_shipit` writes a run report to `docs/run-reports/<date>-shipit.md`. It holds what was merged, what stopped and why, the decisions agents took, open warnings, and the next steps for you. It shows a short table in chat and asks nothing.
 

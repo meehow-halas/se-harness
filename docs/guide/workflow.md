@@ -103,7 +103,7 @@ flowchart LR
   implementer --> nextPhase[Next phase or debt]
 ```
 
-Consultant reads the **phase diff**, touched files, generated rules, and tests for those files. It returns a structured report: `must-fix` can block the phase; `should-fix` never blocks (Implementer may apply or skip; skipped items get one log line); `notes` never block.
+Consultant reads the **phase diff**, touched files, generated rules, and tests for those files. It returns a structured report: `must-fix` can block the phase; `should-fix` never blocks (Implementer may apply or skip; skipped items get one log line); `notes` never block. In a [docs task](setup.md#docs-as-code-projects) it also gets the source of truth and the output of the docs checks; a broken docs build or link check, or a statement, command or code sample that does not match the source of truth, is `must-fix`. It judges samples by reading and does not execute them.
 
 Consultant never talks to the user. In interactive mode, if `must-fix` is still open after pass 2, the **Implementer** asks whether to grant one extra pass or accept debt. Caps, stale findings, and the full report shape: [`docs/prd.md`](../prd.md) (Agents / Consultant).
 
