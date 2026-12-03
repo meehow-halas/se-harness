@@ -7,7 +7,7 @@ description: Run the Designer once to design UX/UI before the spec and write a d
 
 UX/UI design only, before the spec. Launch the Designer once. It writes one design file, `docs/designs/<slug>.design.md`, in the repo. Do not touch the tracker, write a spec, prompt, or log, or use git. Do not launch Architect, Implementer, Consultant, or Reviewer. When it finishes, offer `/{{prefix}}planit` with the file; do not start it. Exception: the conventions mode (see **Learn conventions**) writes `docs/designs/ux-conventions.md` and offers nothing.
 
-Read `harness.config.json` at run time. Do not guess `agents.designer.enabled`, content language, or the product line. Do not invent CLI commands.
+Do not guess `agents.designer.enabled`. Do not invent CLI commands.
 
 Stops (not questions) are one line:
 
@@ -19,43 +19,19 @@ Shape: `.seh/references/BLOCKED.md`.
 
 ## Guard
 
-Before any work. Compare `.seh/VERSION` and `seh.generatedFrom` after trimming whitespace.
+Before any work, R8 applies (`.seh/references/orchestration.md`): the four checks in that order; the first failing check stops the run.
 
-1. If `.seh/` or `.seh/VERSION` is missing:
-
-```text
-BLOCKED: seh install has not been run here — run seh install (npx se-harness install or npx github:meehow-halas/se-harness install), then /{{prefix}}setit-se
-```
-
-2. If `harness.config.json` is missing:
-
-```text
-BLOCKED: setup is incomplete — run /{{prefix}}setit-se
-```
-
-3. If `.seh/VERSION` does not match `seh.generatedFrom` in `harness.config.json`:
-
-```text
-BLOCKED: generated files do not match the installed templates — run /{{prefix}}setit-se
-```
-
-4. If `agents.designer.enabled` is not `true`:
+This skill also checks, after the VERSION checks and before the live-agent check: if `agents.designer.enabled` is not `true`:
 
 ```text
 BLOCKED: the Designer is disabled — enable it in /{{prefix}}setit-se
 ```
 
-If the live Designer file is missing from **this host’s** `agentsDir` in `.seh/references/hosts.json`:
-
-```text
-BLOCKED: live agents are missing — run /{{prefix}}setit-se
-```
+Orchestration: follow `.seh/references/orchestration.md` (R1–R9, X1–X4). The rules below add to it.
 
 ## Mode
 
-From **intent**, not a required slash flag. A launch may name `interactive`, `critical`, or `autonomous`. If the user asked, in any language, for the work to be done on its own without questions (for example "don't ask me", "autonomous"), use `autonomous`; never fall back to `interactive` then. Otherwise default `interactive`. Pass that mode to the Designer. Definitions: PRD Modes (also in the Designer file).
-
-Reply in the language of the user’s latest message, whatever that language is, every message (progress messages too), including the final report and any end-of-turn summary the host shows. If the launch names `Conversation language: <name>`, that name decides. Never switch to another language. The design file is written in `agents.contentLanguage` (the Designer’s job).
+R1 and R2 apply. Definitions: PRD Modes (also in the Designer file). The design file is written in `agents.contentLanguage` (the Designer’s job).
 
 ## Learn conventions
 
@@ -72,19 +48,13 @@ Several requests in one call: design the first, tell the user to run the skill a
 
 ## Launch Designer once
 
-Follow the live Designer file for this host (`<agentsDir>/designer.md`). Do not duplicate it. Pass at least:
+Follow R4 for the live Designer file (`<agentsDir>/designer.md`) and pass the R3 payload: `Design file: docs/designs/<slug>.design.md`, `Mode:`, the user request (a sentence, or the existing file to iterate on), and `Conversation language:` always. `User approval:` goes in only under X2.
 
-- `Design file: docs/designs/<slug>.design.md`
-- `Mode: <mode>`
-- The user request (a sentence, or the existing file to iterate on)
-- `Conversation language: <name>` always: the language of the user’s message in this session. Never omit it.
-- When the user approved the file the Designer showed in this session, `User approval: <the user's own words, verbatim>`. Never paraphrase or infer approval.
-
-The Designer works in the launch checkout, with no git and no worktree. If it stops with a `BLOCKED:` line or a question (`Q<n>`), report that and stop.
+The Designer works in the launch checkout, with no git and no worktree. R5 applies.
 
 ## After the Designer finishes
 
-Report the path, the `status` (`draft` or `ready`), the number of `D<n>` decisions and `UX:` criteria, and any open questions. State that no tracker was read or written.
+Read the path and the `status` (`draft` or `ready`) from the file the Designer wrote (R6), then report them with the number of `D<n>` decisions and `UX:` criteria, and any open questions. State that no tracker was read or written.
 
 Offer the next step. Do **not** start it:
 

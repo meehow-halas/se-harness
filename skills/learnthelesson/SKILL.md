@@ -7,7 +7,7 @@ description: Turns what the conversation taught into project lessons so agents d
 
 Turn what this conversation taught into project lessons, stored where they work best for their purpose. Nothing is written without the user's acceptance.
 
-Talk to the user in the language of their latest message. Write lesson files, the index, and every rule line you add elsewhere in **English**, whatever `agents.contentLanguage` says.
+Talk to the user per R1 in `.seh/references/orchestration.md` (the language of their latest message). Write lesson files, the index, and every rule line you add elsewhere in **English**, whatever `agents.contentLanguage` says.
 
 Read `harness.config.json` at run time. Do not invent CLI commands. Never commit, push, or run any other git write. Never write outside the project: no home directory, no host memory, no machine-wide rules.
 

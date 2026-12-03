@@ -16,7 +16,7 @@ Published product sources live in this repo at the package root. Do not invent a
 | `packs/` | Framework rule packs (JS/TS, React Native, Angular, Next.js, Python, Django, FastAPI, C#, ASP.NET Core, EF Core) and the `ux-a11y` pack for UI files. |
 | `skills/` | Skill templates, including `/<prefix>setit-se`. |
 | `brainstorm/` | Round templates: member, persona output format, facilitator (collect only), report, app-context skeleton. Not product agents and not in `agents/`. |
-| `references/` | Extra file templates (spec / prompt / log shapes, config skeleton, `BLOCKED` format, the consumer `AGENTS.md` template, `hosts.json`, and the like). `hosts.json` rows are data: besides the path fields they carry `modelSuggest` (per role, including `designer`, which equals the row's `implementer` value), and also `agentFormat` (agent file adapter, e.g. `codex-toml` or `omp-md`), `hooksShape` (e.g. `omp-extension`), optional `skillDedupe` (`omp-settings`: setup suppresses OMP aliases of seh skills read from other hosts’ directories, see **Runtime config and generated files**), and optional `hooksMatcher` (session-start matcher string, e.g. Codex `startup\|resume`), `invokePrefix` (`$` for Codex, `/` for the others) and `skillHide` (how a work skill is hidden from auto-invocation: `frontmatter` for Cursor, OpenCode and OMP, or `openai-yaml` for Codex), `rulesIndex` (`agents-md`: rules are not loaded from `rulesDir`, so setup keeps a seh-managed pointer section in `AGENTS.md`). Code reads these fields; it does not branch on a host `id`. |
+| `references/` | Extra file templates (spec / prompt / log shapes, config skeleton, `BLOCKED` format, the consumer `AGENTS.md` template, `hosts.json`, and the like). `hosts.json` rows are data: besides the path fields they carry `modelSuggest` (per role, including `designer`, which equals the row's `implementer` value), and also `agentFormat` (agent file adapter, e.g. `codex-toml` or `omp-md`), `hooksShape` (e.g. `omp-extension`), optional `skillDedupe` (`omp-settings`: setup suppresses OMP aliases of seh skills read from other hosts’ directories, see **Runtime config and generated files**), and optional `hooksMatcher` (session-start matcher string, e.g. Codex `startup\|resume`), `invokePrefix` (`$` for Codex, `/` for the others) and `skillHide` (how a work skill is hidden from auto-invocation: `frontmatter` for Cursor, OpenCode and OMP, or `openai-yaml` for Codex), `rulesIndex` (`agents-md`: rules are not loaded from `rulesDir`, so setup keeps a seh-managed pointer section in `AGENTS.md`). Code reads these fields; it does not branch on a host `id`. `orchestration.md` is the orchestration contract of the session that runs a work skill (launch payload, mode and language passing, stop on `BLOCKED:` / `Q<n>`, store read after an agent, guard, fan-out child line); see **Modes**. |
 | `scripts/` | POSIX `sh` helpers (git/`gh` allowlist, session update check, fan-out planner `fanout-plan`). Copied into `.seh/scripts/`. Not the `seh` CLI. |
 | `src/` | CLI (`install` / `uninstall` only). Not copied into `.seh/`. |
 
@@ -396,6 +396,8 @@ From **intent**, not a required slash flag. A launch may name the mode so every 
 
 The Designer uses the same three modes as the Architect (the launching skill passes the same mode).
 
+The session that runs a work skill follows the orchestration contract, `references/orchestration.md`: reply and `Conversation language:` (R1), mode from intent and the same `Mode:` for every agent (R2), the launch payload per agent (R3), the live agent file (R4), stopping on `BLOCKED:` / `Q<n>` (R5), reading state from the store after an agent finishes (R6), explicit user request (R7), guard (R8), and the fan-out child line (R9). The contract holds the wording; this PRD holds the norm.
+
 A clear misspelling in a name the request gives (function, file, key, field) that nothing existing uses is not critical: in critical/autonomous the Architect uses the correct spelling and records `Q<n>: <original> → <corrected>`. Interactive asks it with the correction as the recommendation.
 
 A decision is **critical** when the request contradicts itself or an existing spec and the two readings ship different behaviour; the work needs a new dependency or external service; it would delete or overwrite user data or be hard to undo in production; or a missing fact would ship two different behaviours.
@@ -463,7 +465,7 @@ Conditional: runs only when the spec has `ui: true` **and** `agents.designer.ena
 
 Consultant exists so cheap, frequent quality feedback happens **during** implementation, while Reviewer stays spec-only. It is not optional in v1.
 
-**Not a user skill.** The session that runs the Implementer launches it as a subagent. The Implementer itself runs inline in that session, not as a subagent, because subagents cannot launch subagents.
+**Not a user skill.** The Implementer runs inline in the session that runs `/<prefix>doit` or `/<prefix>runit`, not as a subagent, because subagents cannot launch subagents. That session launches Consultant after each phase (`references/orchestration.md`, R4).
 
 **May:** read the phase diff, the touched files, the generated rules, tests for those files, and `docs/designs/ux-conventions.md` (only its **Deviations from ux-a11y** section matters; see Pack `ux-a11y`). Return a structured report.
 

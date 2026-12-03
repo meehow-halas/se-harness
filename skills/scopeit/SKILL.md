@@ -9,7 +9,7 @@ Create the project PRD, or update the one that exists. The PRD path comes from `
 
 Read `harness.config.json` at run time. Do not guess `agents.contentLanguage`, `agents.docs`, or the product line. Do not invent CLI commands. Do not commit.
 
-Ask **one question at a time**. Wait for the answer. Do not dump a questionnaire. Reply in the language of the user's latest message. Write the PRD in `agents.contentLanguage` (`conversation` = the conversation language); the template headings may stay in English.
+Ask **one question at a time**. Wait for the answer. Do not dump a questionnaire. Reply language: R1 in `.seh/references/orchestration.md`. Write the PRD in `agents.contentLanguage` (`conversation` = the conversation language); the template headings may stay in English.
 
 Stops (not questions) are one line:
 
