@@ -440,11 +440,32 @@ Detect frameworks from the repo. Generate from `.seh/packs/`. Monorepo: pack onl
 | `csharp` | `*.csproj`, `*.sln` / `*.slnx`, `global.json`, `Directory.Build.props`, or `.cs` sources |
 | `aspnetcore` | a `.csproj` with `Sdk="Microsoft.NET.Sdk.Web"` / `Microsoft.NET.Sdk.Razor` / `Microsoft.NET.Sdk.BlazorWebAssembly`, a `FrameworkReference` to `Microsoft.AspNetCore.App`, or a `Microsoft.AspNetCore.*` package reference (also via `Directory.Packages.props`) |
 | `efcore` | a `Microsoft.EntityFrameworkCore*` package reference (in a `.csproj` or `Directory.Packages.props`) |
+| `mkdocs` | `mkdocs.yml` or `mkdocs.yaml` |
+| `docusaurus` | `docusaurus.config.{js,ts,mjs,cjs}` or `@docusaurus/core` in the manifest |
+| `docs` | `mkdocs` or `docusaurus` matched (generator-neutral; see **Docs packs**) |
 | `ux-a11y` | UI stack detected: `react-native`, `angular`, or `nextjs` matched; React, Vue, or Svelte in the manifest; Django templates (`templates/` with `.html`); or Razor or Blazor in an ASP.NET Core tree (`.razor` or `.cshtml` files). It is generated together with the stack packs and is the only pack scoped to UI files (`**/*.tsx`, `**/*.jsx`, `**/*.vue`, `**/*.svelte`, `**/*.html`, `**/*.razor`, `**/*.cshtml`) |
 
 **UI stack detected** (the condition of the `ux-a11y` row, also the Designer switch recommendation): `react-native`, `angular`, or `nextjs` matched; React, Vue, or Svelte in the manifest; Django templates (`templates/` with `.html`); or Razor or Blazor in an ASP.NET Core tree (`.razor` or `.cshtml` files). State the result so the user can object.
 
 A tree may match more than one pack (e.g. TypeScript + Next.js). State the set so the user can object.
+
+**Docs packs.** `docs` is generated whenever `mkdocs` or `docusaurus` matched, never alone. A docs generator alone is not a UI stack (Docusaurus gets `ux-a11y` through React in the manifest).
+
+Scope: rewrite the `paths:` of `docs`, `mkdocs` and `docusaurus` to the detected docs directory, relative to the repo root (monorepo: under the tree that holds the generator).
+
+- MkDocs: `docs_dir` from `mkdocs.yml` (default `docs`). The `mkdocs` pack keeps the `mkdocs.yml` (or `mkdocs.yaml`) entry.
+- Docusaurus: the `path` of the docs plugin or preset in `docusaurus.config.*` (default `docs`), plus the blog directory (`blog`, or the blog `path`) when it exists. Both the `docs` and the `docusaurus` rules get `<blog dir>/**/*.md` and `<blog dir>/**/*.mdx`: the `docs` pack source has no such entries, so add them. Without a blog directory neither has them. The `docusaurus` pack also keeps the `sidebars.*` and config file entries.
+- Both generators in one tree: `docs` covers both directories.
+- Never widen to `**/*.md`. When the directory cannot be read (dynamic config), use the generator default and say so.
+
+State which docs packs, which directories, and the docs check commands found (`package.json` scripts, `Makefile`, CI workflow, `vale` / `markdownlint` config), so the user can object. When the project has no check command of any kind, say that agents will log `no project checks`.
+
+**seh files inside the docs directory.** When a detected docs directory is also where seh keeps its files (typically `docs/`: `features/`, `prompt/`, `feature-log/`, `designs/`, `brainstorm/`, `lessons/`, `run-reports/`, `prd.md`), the generator would publish them and they can break the docs build. On the first run, and when a later run generates a docs pack for the first time, show the exact config change that excludes them and ask once whether to apply it:
+
+- MkDocs (1.5+): `exclude_docs` in `mkdocs.yml`, gitignore-style, relative to `docs_dir` (`/features/`, `/prd.md`, …). Add lines to an existing block.
+- Docusaurus: `exclude` of the docs plugin or preset, relative to its `path` (`features/**`, `prd.md`, …). Setting it replaces the plugin default, so keep the existing entries, or when there are none the defaults `**/_*.{js,jsx,ts,tsx,md,mdx}`, `**/_*/**`, `**/*.test.{js,jsx,ts,tsx}`, `**/__tests__/**`.
+
+Leave out a path the site already publishes on purpose (for example a PRD listed in the navigation) and anything already excluded; when nothing is left, ask nothing. Change the config only after a yes. On no, or a config you cannot edit safely, change nothing and say the files stay in the site. This is not a `harness.config.json` key.
 
 Write live rules under **each** `rulesDir` as `seh-<packId>-<basename><rulesExt>`. Same markdown body. Frontmatter from `rulesExt`:
 

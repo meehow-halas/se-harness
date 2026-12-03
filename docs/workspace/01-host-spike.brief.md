@@ -71,4 +71,4 @@ Where a host cannot be run locally, use its docs and mark the row `docs only`. A
 
 ## Depends on
 
-`docs/docs-as-code/` released (plan order, not a technical dependency).
+`docs/archive/docs-as-code/` released (plan order, not a technical dependency).

@@ -4,7 +4,7 @@ Goal: seh installed once in a workspace directory that holds only seh and subdir
 
 Planning: complete
 
-Source: conversation 2026-12-03 (after the docs-as-code plan; `docs/docs-as-code/` goes first)
+Source: conversation 2026-12-03 (after the docs-as-code plan; `docs/archive/docs-as-code/` goes first)
 
 ## Findings
 
@@ -29,7 +29,7 @@ Source: conversation 2026-12-03 (after the docs-as-code plan; `docs/docs-as-code
 | 05 | [Work skills and agents](05-skills-agents.md) | agent | planned | `npm test`; fresh-context review (single-project unchanged) |
 | 06 | [Release, guide, manual test](06-release-manual-test.md) | mixed | planned | `npm test`; user confirms a two-repo workspace run and a single-project regression |
 
-Order: after `docs/docs-as-code/` is released. Stage 05 also waits for `docs/orchestration-contract/` (same skill files).
+Order: after `docs/archive/docs-as-code/` is released. Stage 05 also waits for `docs/orchestration-contract/` (same skill files).
 
 ## Decisions
 

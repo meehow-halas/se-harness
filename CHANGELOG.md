@@ -2,6 +2,18 @@
 
 All notable changes to `se-harness` (`seh`). Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions: [Semantic Versioning](https://semver.org/).
 
+## [2.8.0] - 2026-12-03
+
+### Added
+
+- Docs-as-code projects (Markdown in git, built by MkDocs or Docusaurus) are a supported project kind. New rule packs `docs`, `mkdocs`, `docusaurus`.
+- `/<prefix>setit-se` detects MkDocs and Docusaurus, scopes the docs packs to the detected docs directories (never `**/*.md`) and states the docs check commands it found. When seh’s own files sit in a docs directory, it shows the generator config change that excludes them from the site and applies it only after a yes. No new config key.
+
+### Changed
+
+- Implementer, Consultant, Architect and Reviewer handle docs tasks (a task that changes only documentation pages): docs phases, docs checks (build, prose lint, link check), docs `must-fix` findings, audience / document type / source of truth in the spec, `type` `feature` or `bug`, and `ui: false` for content and navigation changes.
+- Any project, with code too: when it has no check command at all, the Implementer logs `no project checks` and continues.
+
 ## [2.7.1] - 2026-12-03
 
 ### Added

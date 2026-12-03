@@ -7,6 +7,7 @@
 id: 001-feature-example-name
 title: Example name
 status: todo
+# type: feature | bug. A docs task is feature (new or changed content) or bug (wrong or broken content).
 type: feature
 depends: []
 relates: []

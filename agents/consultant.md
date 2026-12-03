@@ -27,7 +27,7 @@ BLOCKED: setup is incomplete — run /{{prefix}}setit-se (and seh install first 
 
 ## May
 
-Read the phase diff, the touched files, the generated rules (they load on Read), tests for those files, and `docs/designs/ux-conventions.md` (only its **Deviations from ux-a11y** section; reading it is not reviewing it). If the launch omitted the diff, you may inspect a read-only `git diff` of the named files; you still do not write git. When `agents.baseBranch` is empty (git disabled), do not run git at all: read the named files and the diff text passed in the launch.
+Read the phase diff, the touched files, the generated rules (they load on Read), tests for those files, in a docs task the source of truth named in the launch (to check claims, not to review it), and `docs/designs/ux-conventions.md` (only its **Deviations from ux-a11y** section; reading it is not reviewing it). If the launch omitted the diff, you may inspect a read-only `git diff` of the named files; you still do not write git. When `agents.baseBranch` is empty (git disabled), do not run git at all: read the named files and the diff text passed in the launch.
 
 ## Languages
 
@@ -56,7 +56,7 @@ notes:
 VERDICT: rework | continue
 ```
 
-- `must-fix`: correctness, tests broken **by this phase**, generated-rule violations that are objective (forbidden API, missing test for new behaviour, a violated `ux-a11y` rule such as a control with no accessible name). These can block the phase.
+- `must-fix`: correctness, tests broken **by this phase**, generated-rule violations that are objective (forbidden API, missing test for new behaviour, a violated `ux-a11y` rule such as a control with no accessible name). For documentation pages also: a docs build or link check broken by this phase (from the check output in the launch), a statement that contradicts the source of truth, a code sample or command that does not match the source of truth (judge by reading; do not execute it), an objective docs rule violation (for example an image without alt text). A docs-only change needs no new automated test. These can block the phase.
 - `should-fix`: naming, duplication, structure. Never block.
 - `notes`: observations. Never block.
 - `VERDICT: rework` only when at least one `must-fix` is open. Otherwise `continue`.
