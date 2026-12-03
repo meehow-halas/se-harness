@@ -7,7 +7,7 @@ description: CRUD brainstorm members, build app context, and run a consult round
 
 Members, app context, and a consult. Orchestrate the round. Do **not** role-play personae or the facilitator. Do not put a facilitator in `agents/`. Do not invent CLI commands. `/{{prefix}}setit-se` does not edit members.
 
-Read `harness.config.json` at run time. Do not guess `agents.baseBranch`, status strings, tracker maps, `fetchFields`, content language, or the product line.
+Orchestration: follow `.seh/references/orchestration.md` (R1–R9, X1–X4). The rules below add to it.
 
 Stops (not questions) are one line:
 
@@ -17,31 +17,15 @@ BLOCKED: <what stopped> — <what the user or another skill must do>
 
 Shape: `.seh/references/BLOCKED.md`.
 
+Reply language: R1 in `.seh/references/orchestration.md` applies.
+
 Templates live under `.seh/brainstorm/` (package `brainstorm/`): `member.md`, `persona-output-format.md`, `facilitator.md`, `report-template.md`, `app-context.md`. Live member files and app context go under **every** `brainstormDir` in `.seh/references/hosts.json`. Config is the source of truth; regenerate those files from config. Do not keep live members under `.seh/` (install replaces that tree).
 
 ---
 
 ## Guard
 
-Before any work. Compare `.seh/VERSION` and `seh.generatedFrom` after trimming whitespace.
-
-1. If `.seh/` or `.seh/VERSION` is missing:
-
-```text
-BLOCKED: seh install has not been run here — run seh install (npx se-harness install or npx github:meehow-halas/se-harness install), then /{{prefix}}setit-se
-```
-
-2. If `harness.config.json` is missing:
-
-```text
-BLOCKED: setup is incomplete — run /{{prefix}}setit-se
-```
-
-3. If `.seh/VERSION` does not match `seh.generatedFrom` in `harness.config.json`:
-
-```text
-BLOCKED: generated files do not match the installed templates — run /{{prefix}}setit-se
-```
+Before any work, R8 applies (`.seh/references/orchestration.md`): the four checks in that order; the first failing check stops the run. This skill launches the Architect, so check 4 applies.
 
 ---
 
@@ -57,7 +41,7 @@ BLOCKED: this skill is not in a hosts.json skillsDir — run /{{prefix}}setit-se
 
 ## Intent
 
-From the user message. Ask **one question** if it is unclear. Do not dump a menu.
+From the user message. Ask **one question** if it is unclear. Do not dump a menu. Mode for the Architect: R2 (`autonomous` when the user asked for work without questions, in any language).
 
 | Intent | Do |
 |--------|----|
@@ -179,9 +163,9 @@ material (spec or question)
 ```
 
 1. Ready app context (or stop and finish it).
-2. **Persona turns.** Isolated one-shot per member. Parallel when the runtime allows. Launch prompt = this host’s member file (`<brainstormDir>/members/<id>.md`) + `.seh/brainstorm/persona-output-format.md` + this host’s app context + material. Name `Conversation language: <name>` when you know it. Model: `agents.brainstorm.model[<host.id>]` for this host (see **This host**), passed as the model of that subagent launch (the launch’s model parameter, in this host’s id format). On a `codex-toml` row the Codex docs name no per-launch model parameter; they say a model can be requested in the launch prompt, so open the launch prompt with `Use model <id>.` and say in your reply that the choice is a request the runtime may not honour (unconfirmed). Persona members are brainstorm files, not agent files, so an agent file `model` does not apply to them. Elsewhere, do not rely on the launching session’s model. If that key is missing, stop with the brainstorm-model `BLOCKED:` above. Tools: Read only. No git. No spec edits. Personae do not see each other, Architect notes, `Q<n>` leanings, or a “corrected” spec.
+2. **Persona turns.** Isolated one-shot per member. Parallel when the runtime allows. Launch prompt = this host’s member file (`<brainstormDir>/members/<id>.md`) + `.seh/brainstorm/persona-output-format.md` + this host’s app context + material. Pass `Conversation language: <name>` always (R1; personae are launched like agents). Model: `agents.brainstorm.model[<host.id>]` for this host (see **This host**), passed as the model of that subagent launch (the launch’s model parameter, in this host’s id format). On a `codex-toml` row the Codex docs name no per-launch model parameter; they say a model can be requested in the launch prompt, so open the launch prompt with `Use model <id>.` and say in your reply that the choice is a request the runtime may not honour (unconfirmed). Persona members are brainstorm files, not agent files, so an agent file `model` does not apply to them. Elsewhere, do not rely on the launching session’s model. If that key is missing, stop with the brainstorm-model `BLOCKED:` above. Tools: Read only. No git. No spec edits. Personae do not see each other, Architect notes, `Q<n>` leanings, or a “corrected” spec.
 3. **Facilitator** when two or more members were asked: isolated one-shot from `.seh/brainstorm/facilitator.md`. Input = persona replies + `.seh/brainstorm/report-template.md`. Same model (`agents.brainstorm.model[<host.id>]`). Read only. Do not write a file. Do not read the spec to correct anyone. One member → that reply **is** PART A; skip the facilitator.
-4. **Architect** with **PART A only** plus the material. Follow the live Architect file for this host (`<agentsDir>/architect.md` from `.seh/references/hosts.json`). Do not pass persona transcripts. Pass `Mode:` from intent (default `interactive`). Architect decides on every blocker, conflict, and gap. Agreement among personae is not required and is not proof. A persona opinion is not user approval.
+4. **Architect** with **PART A only** plus the material. Follow R4 for the live Architect file (`<agentsDir>/architect.md`). Do not pass persona transcripts. Pass the R3 payload: `Mode:` from intent (R2; default `interactive`) and `Conversation language:` always. R5 applies if it stops. Architect decides on every blocker, conflict, and gap. Agreement among personae is not required and is not proof. A persona opinion is not user approval.
 5. Show the Architect’s decisions. The user resolves leftover conflicts. Do **not** hide a blocker the Architect rejected.
 6. **Interactive:** write `docs/brainstorm/<slug>-<YYYY-MM-DD>.md` only after the user confirms the round. Use the settled-record section of the report template. Leave out persona replies and PART A. **Critical/autonomous:** Architect consumes PART A; do **not** write that file.
 7. One round unless the user asks for another, and then only for what changed.

@@ -9,7 +9,7 @@ Fan-out run for **specced** tasks. For each task the parent starts one session t
 
 Missing spec or prompt: `shipit` never runs Architect. Use `/{{prefix}}planit <KEY>`. A specced task with `ui: true`, the Designer enabled, and no **UX/UI decisions** section is not blocked here: its `/{{prefix}}runit` child starts at the first missing stage, the Designer (the parent never runs it).
 
-Read `harness.config.json` at run time. Do not guess `agents.baseBranch`, status strings, tracker maps, content language, or the product line. Do not invent CLI commands.
+Orchestration: follow `.seh/references/orchestration.md` (R1–R9, X1–X4). The rules below add to it. Do not invent CLI commands.
 
 Stops (not questions) are one line:
 
@@ -17,35 +17,11 @@ Stops (not questions) are one line:
 BLOCKED: <what stopped> — <what the user or another skill must do>
 ```
 
-Shape: `.seh/references/BLOCKED.md`. If a `.seh/scripts/` helper refuses, copy its `BLOCKED:` line, stop that path, and do not work around it with raw `git` or `gh`.
+Shape: `.seh/references/BLOCKED.md`. X3 applies to helper refusals.
 
 ## Guard
 
-Before any work. Compare `.seh/VERSION` and `seh.generatedFrom` after trimming whitespace.
-
-1. If `.seh/` or `.seh/VERSION` is missing:
-
-```text
-BLOCKED: seh install has not been run here — run seh install (npx se-harness install or npx github:meehow-halas/se-harness install), then /{{prefix}}setit-se
-```
-
-2. If `harness.config.json` is missing:
-
-```text
-BLOCKED: setup is incomplete — run /{{prefix}}setit-se
-```
-
-3. If `.seh/VERSION` does not match `seh.generatedFrom` in `harness.config.json`:
-
-```text
-BLOCKED: generated files do not match the installed templates — run /{{prefix}}setit-se
-```
-
-If a live agent the children need is missing from **this host's** `agentsDir` in `.seh/references/hosts.json` (`architect.md`, `implementer.md`, `reviewer.md`):
-
-```text
-BLOCKED: live agents are missing — run /{{prefix}}setit-se
-```
+Before any work, R8 applies (`.seh/references/orchestration.md`): the four checks in that order; the first failing check stops the run.
 
 Git disabled (`agents.baseBranch` empty or `null`): there are no PRs to merge.
 
@@ -63,9 +39,7 @@ An explicit user request does not satisfy this requirement. A disabled tracker a
 
 ## Mode
 
-From **intent**, as for `/{{prefix}}runit`. If the user asked, in any language, for the work to be done on its own without questions (for example "don't ask me", "autonomous"), `autonomous`. If the user named `critical` or asked to be asked only about critical decisions, `critical`. Otherwise `interactive`. The same `Mode:` goes to every child. In any mode the merge happens after acceptance (interactive: after the user accepts in that child's session; `critical` / `autonomous`: a clean Reviewer run is acceptance).
-
-Reply in the language of the user's latest message, every message. Pass that language to children as `Conversation language: <name>` (a German message gives `German`).
+R1 and R2 apply, as for `/{{prefix}}runit`. The same `Mode:` goes to every child. In any mode the merge happens after acceptance (interactive: after the user accepts in that child's session; `critical` / `autonomous`: a clean Reviewer run is acceptance).
 
 ## Target branch
 

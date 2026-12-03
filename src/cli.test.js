@@ -279,6 +279,18 @@ describe("seh install", () => {
     });
   });
 
+  test("copies the orchestration contract with the prefix rendered", () => {
+    withTempDir((project) => {
+      const result = runCli(["install"], { cwd: project, packageRoot: REPO_ROOT });
+      assert.equal(result.status, 0, result.stderr);
+      const installed = path.join(project, ".seh", "references", "orchestration.md");
+      assert.equal(exists(installed), true);
+      const source = read(path.join(REPO_ROOT, "references", "orchestration.md"));
+      assert.ok(source.includes("{{prefix}}"));
+      assert.equal(read(installed), source.replaceAll("{{prefix}}", "_"));
+    });
+  });
+
   test("installs the Designer agent and ships hosts.json designer suggestions equal to the implementer's", () => {
     withTempDir((project) => {
       const result = runCli(["install"], { cwd: project, packageRoot: REPO_ROOT });

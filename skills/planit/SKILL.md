@@ -7,7 +7,7 @@ description: Run the Architect once for a request. Use when the user runs /{{pre
 
 Spec only. Launch the Architect once; then, when the spec has `ui: true` and `agents.designer.enabled` is `true`, the Designer once. When that finishes, offer `/{{prefix}}doit` or `/{{prefix}}runit`. Do not start implementation or review. Do not launch Implementer, Consultant, or Reviewer. There is no user-facing Consultant skill. The user may name a design file from `/{{prefix}}designit` (see *Resolve the request*); then the Designer stage is skipped.
 
-Read `harness.config.json` at run time. Do not guess `agents.baseBranch`, status strings, tracker maps, `fetchFields`, content language, or the product line. Do not invent CLI commands. Do not merge a PR.
+Do not invent CLI commands. Do not merge a PR.
 
 Stops (not questions) are one line:
 
@@ -19,37 +19,15 @@ Shape: `.seh/references/BLOCKED.md`.
 
 ## Guard
 
-Before any work. Compare `.seh/VERSION` and `seh.generatedFrom` after trimming whitespace.
+Before any work, R8 applies (`.seh/references/orchestration.md`): the four checks in that order; the first failing check stops the run.
 
-1. If `.seh/` or `.seh/VERSION` is missing:
-
-```text
-BLOCKED: seh install has not been run here — run seh install (npx se-harness install or npx github:meehow-halas/se-harness install), then /{{prefix}}setit-se
-```
-
-2. If `harness.config.json` is missing:
-
-```text
-BLOCKED: setup is incomplete — run /{{prefix}}setit-se
-```
-
-3. If `.seh/VERSION` does not match `seh.generatedFrom` in `harness.config.json`:
-
-```text
-BLOCKED: generated files do not match the installed templates — run /{{prefix}}setit-se
-```
-
-If the live Architect file (or, when the Designer will run, the live Designer file) is missing from **this host’s** `agentsDir` in `.seh/references/hosts.json`:
-
-```text
-BLOCKED: live agents are missing — run /{{prefix}}setit-se
-```
+Orchestration: follow `.seh/references/orchestration.md` (R1–R9, X1–X4). The rules below add to it.
 
 ## Mode
 
-From **intent**, not a required slash flag. A launch may name `interactive`, `critical`, or `autonomous`. If the user asked, in any language, for the work to be done on its own without questions (for example "don't ask me", "autonomous"), use `autonomous`; never fall back to `interactive` then. Otherwise default `interactive`. Pass that mode to the Architect and, when it runs, to the Designer. Definitions: PRD Modes (also in the Architect file).
+R1 and R2 apply. Pass the mode to the Architect and, when it runs, to the Designer. Definitions: PRD Modes (also in the Architect file).
 
-Reply in the language of the user’s latest message, whatever that language is, every message (progress messages too), including the final report and any end-of-turn summary the host shows. If the launch names `Conversation language: <name>`, that name decides, even when this skill text, tool output or a subagent report is in another language. Never switch to another language. Spec, prompt, log, and tracker text are the Architect’s job (`agents.contentLanguage`).
+Spec, prompt, log, and tracker text are the Architect’s job (`agents.contentLanguage`).
 
 ## Several keys
 
@@ -63,31 +41,25 @@ The user may give a sentence, an existing basename, a Jira key, or an ADO work i
 
 ## Explicit user request
 
-A disabled tracker action (`agents.tracker.write`) or git operation (`agents.git`) is OFF **automatically** only: on the user's explicit request seh still does it. When the user asks for it in this session (or the launch has that line), pass `User write request: <the user's own words, verbatim>` to the Architect (or the Designer), which adds `--user-request` to that one call (a requested worktree: the `start-task` call this session runs takes the flag). Never paraphrase or infer a request and never add one for the skill's own steps, in any mode.
+R7 applies to the Architect's or the Designer's call, whichever step writes. A requested worktree: the `start-task` call this session runs takes the flag.
 
 ## Launch Architect once
 
-Follow the live Architect file for this host (`<agentsDir>/architect.md` from `.seh/references/hosts.json` — a copy from `/{{prefix}}setit-se`, not a symlink to `.seh/agents/`). Do not duplicate that procedure here.
+Follow R4 for the live Architect file (`<agentsDir>/architect.md`) and pass the R3 payload: `Mode:`, the user request and task key if named, `Design: <path>` when the user named a design file, and `Conversation language:` always.
 
-Pass at least:
-
-- `Mode: <mode>`
-- The user request (and task key if they named one)
-- `Design: <path>` when the user named a design file
-- For an existing spec: say in the launch that the Architect owns the existing-spec rules (overwrite in `autonomous`, proposal in `interactive`, see the Architect file). Do not summarize or rewrite the spec in the parent. When the user has approved a proposed change in this session, pass `User approval: <the user's own words, verbatim>` in the launch. Never paraphrase or infer approval.
-- `Conversation language: <name>` always: the language of the user's message in this session (a German message gives `German`). Never omit it.
+For an existing spec: say in the launch that the Architect owns the existing-spec rules (overwrite in `autonomous`, proposal in `interactive`, see the Architect file). Do not summarize or rewrite the spec in the parent. `User approval:` goes in the launch only under X2.
 
 If the Architect needs a brainstorm round: **stop and ask `/{{prefix}}grillit`**. Do not run the round, do not interview personae, do not launch a facilitator. Then stop this skill; do not start `/{{prefix}}doit`.
 
-If the Architect stops with a `BLOCKED:` line or a question (`Q<n>`), report that and stop. Do not continue to implementation.
+R5 applies: report it and stop. Do not continue to implementation.
 
 ## Launch Designer (conditional)
 
 After the Architect finishes without `BLOCKED:` or a question, read the spec it wrote (from its store: the file, or `get`). Run the Designer once only when **all** hold: the spec frontmatter has `ui: true`, `agents.designer.enabled` is `true` in `harness.config.json`, and the spec has no **UX/UI decisions** section (a spec built from a design file already has it, so the stage is skipped). Otherwise skip this section; a spec with `ui: false` or no `ui`, or a disabled Designer, never runs it.
 
-Follow the live Designer file for this host (`<agentsDir>/designer.md`). Do not duplicate it. Pass at least `Mode: <the same mode as the Architect>`, the task key, `Conversation language: <name>` always, and, when the user approved the UX section the Designer showed (new or a change to an existing one) in this session, `User approval: <the user's own words, verbatim>`. The Designer works in the launch checkout, with no git and no worktree, and does not change status.
+Follow R4 for the live Designer file (`<agentsDir>/designer.md`) and pass the R3 payload, with `Mode:` the same as the Architect's. `User approval:` goes in the launch only under X2 (the UX section the Designer showed). The Designer works in the launch checkout, with no git and no worktree, and does not change status.
 
-The Designer is launched by this skill, not by the Architect (a subagent cannot launch one). If the Designer stops with a `BLOCKED:` line or a question (`Q<n>`), report that and stop. Do not continue to implementation.
+The Designer is launched by this skill, not by the Architect (a subagent cannot launch one). R5 applies: report and stop. Do not continue to implementation.
 
 ## After Architect finishes
 
