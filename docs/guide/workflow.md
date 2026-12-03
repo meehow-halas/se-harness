@@ -121,6 +121,8 @@ Two axes. Do not mix them.
 
 From **intent**, not a required slash flag. Default: `interactive`. Architect, Implementer, and Reviewer take `Mode:` on launch. `/_planit`, `/_doit`, and `/_checkit` pass that mode to the role they launch. You may name the mode in the request so every agent in a `/_runit` or `/_shipit` run shares it; you do not assemble it like a CLI flag. Consultant does not take `Mode:`.
 
+The session that runs a work skill follows the orchestration contract, `references/orchestration.md` (installed as `.seh/references/orchestration.md`). It sets the reply and conversation language, the mode for every agent in a run, what each launch carries, how to stop on `BLOCKED:` or `Q<n>`, that state is read from the store after an agent finishes, the guard, and the fan-out child line. Each skill names only what is specific to it. The PRD wins.
+
 | Mode | Ask the user |
 |------|----------------|
 | `interactive` | One `Q<n>` at a time, when it is reached. Architect confirms title, then spec+prompt, before write. Reviewer waits for explicit acceptance before changelog, commit, or PR. |

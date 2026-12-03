@@ -2,6 +2,30 @@
 
 All notable changes to `se-harness` (`seh`). Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions: [Semantic Versioning](https://semver.org/).
 
+## [2.7.1] - 2026-12-03
+
+### Added
+
+- `references/orchestration.md`: one contract for the session that runs a work skill (reply and conversation language, mode, launch payload, live agent files, stops on `BLOCKED:` / `Q<n>`, state read from the store after an agent, explicit user request, guard, fan-out child line). Installed as `.seh/references/orchestration.md`. No config key.
+
+### Changed
+
+- Work skills `runit`, `doit`, `checkit`, `shipit`, `planit`, `designit`, `grillit` read the contract instead of repeating its rules. Behaviour changes:
+  - `runit`, `doit`, `checkit`, `planit`, `designit`: a user who asks, in words, for `critical` decisions gets `critical` (before: `interactive`).
+  - `grillit`: "don't ask me" and similar give the Architect `autonomous`; the Architect launch carries `Conversation language:`; persona launches carry it always (was "when known").
+  - `grillit`: reply in the language of the user's latest message (it had no such rule).
+  - `grillit`: the Architect's `BLOCKED:` or `Q<n>` stops the round; a missing live Architect file stops with `BLOCKED: live agents are missing`.
+  - `runit`: the Architect and Reviewer launches carry the user's `User approval:` and `User acceptance:` words verbatim when given.
+  - `runit`, `checkit`, `designit`: the status or result is read from its store after the agent finishes, not taken from the agent's report alone.
+- The guard text moved from each work skill to the contract (R8). Messages unchanged.
+- `scopeit` and `learnthelesson`: the reply-language rule points to the contract. No other change.
+- `docs/prd.md`: names the contract; states the Implementer runs inline and the other agents as subagents. Docs only.
+
+### Fixed
+
+- `doit`: an Implementer `Q<n>` stops that task; before, the session had no stop rule for it.
+- `runit`: an Architect launch for an existing spec no longer drops the user's approval words.
+
 ## [2.7.0] - 2026-11-30
 
 ### Added

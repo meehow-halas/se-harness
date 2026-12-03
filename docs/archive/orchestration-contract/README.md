@@ -10,10 +10,12 @@ Source: conversation 2026-12-03 (orchestrator role for the main agent)
 
 | NN | Stage | Executor | Status | Verification |
 |----|-------|----------|--------|--------------|
-| 01 | [Audit](01-audit.md) | mixed | planned | `git status` scope; spot-check `path:line`; user approves wordings and version level |
-| 02 | [Contract file and PRD](02-contract-prd.md) | agent | planned | `node --test src/cli.test.js`; `npm test`; PRD diff review |
-| 03 | [Skills use the contract](03-skills.md) | agent | planned | `npm test`; `git diff --stat`; fresh-context rule-loss review |
-| 04 | [Release](04-release.md) | agent | planned | `npm test`; changelog vs Findings review |
+| 01 | [Audit](01-audit.md) | mixed | done (2026-12-03) | `git status` scope; spot-check `path:line`; user approves wordings and version level |
+| 02 | [Contract file and PRD](02-contract-prd.md) | agent | done (2026-12-03) | `node --test src/cli.test.js`; `npm test`; PRD diff review |
+| 03 | [Skills use the contract](03-skills.md) | agent | done (2026-12-03; R8 expanded and grillit moved to the full contract, approved by user) | `npm test`; `git diff --stat`; fresh-context rule-loss review (self-review only) |
+| 04 | [Release](04-release.md) | agent | done (2026-12-03: version 2.7.1, CHANGELOG, guide; `npm test` 739/739) | `npm test`; changelog vs Findings review |
+
+Scope of the release: patch 2.7.1. The tag is for the user, after merge to `main`.
 
 ## Decisions
 
