@@ -53,7 +53,7 @@ Edit the PRD in place, OMP additions only (do not reword unrelated text):
 ## Files
 
 - `docs/prd.md`
-- Input: `docs/omp-support/README.md` (Findings, Decisions), `docs/backlog/omp-host-support.md`.
+- Input: `docs/omp-support/README.md` (Findings, Decisions), `docs/backlog/omp-host-support.md` (removed; in git history).
 - No version bump in this stage (docs only; `docs/` is not a shipped directory).
 
 ## Depends on

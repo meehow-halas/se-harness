@@ -4,11 +4,11 @@ Goal: add OMP (oh-my-pi, `omp`) as a fifth host: a row in `references/hosts.json
 
 Planning: complete
 
-Source: docs/backlog/omp-host-support.md
+Source: docs/backlog/omp-host-support.md (removed; in git history)
 
 ## Findings
 
-OMP docs read 2026-12-01; spike on omp 19.4.0 the same day (probe repo after a real `seh install` 2.7.0, files a generated OMP setup would hold added by hand). Details and sources: `docs/backlog/omp-host-support.md`.
+OMP docs read 2026-12-01; spike on omp 19.4.0 the same day (probe repo after a real `seh install` 2.7.0, files a generated OMP setup would hold added by hand). Details and sources: `docs/backlog/omp-host-support.md` (removed; in git history).
 
 | # | Area | OMP | Impact |
 |---|------|-----|--------|
