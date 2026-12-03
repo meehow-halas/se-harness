@@ -362,6 +362,32 @@ describe("seh install", () => {
     });
   });
 
+  test("installs the docs packs: every rule file scoped to docs paths, never repo-wide markdown", () => {
+    const expected = {
+      docs: ["content.md", "structure.md"],
+      mkdocs: ["site.md"],
+      docusaurus: ["site.md"],
+    };
+    withTempDir((project) => {
+      const result = runCli(["install"], { cwd: project, packageRoot: REPO_ROOT });
+      assert.equal(result.status, 0, result.stderr);
+      for (const [pack, list] of Object.entries(expected)) {
+        const dir = path.join(project, ".seh", "packs", pack);
+        const files = fs.readdirSync(dir).sort();
+        assert.deepEqual(files, list, pack);
+        for (const f of files) {
+          const body = read(path.join(dir, f));
+          const head = body.match(/^---\npaths:\n((?:  - ".+"\n)+)---\n\n# .+\n/);
+          assert.ok(head, `${pack}/${f}`);
+          for (const glob of head[1].match(/"[^"]+"/g)) {
+            assert.doesNotMatch(glob, /^"(\*|[^"]*\{)/, `${pack}/${f}: ${glob}`);
+          }
+          assert.equal(body, read(path.join(REPO_ROOT, "packs", pack, f)), `${pack}/${f}`);
+        }
+      }
+    });
+  });
+
   test("install prints a confirmation naming the project folder and the next step", () => {
     withTempDir((project) => {
       const result = runCli(["install"], { cwd: project, packageRoot: REPO_ROOT });

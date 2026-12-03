@@ -166,17 +166,19 @@ With a target:
 
 ## Rules, tests, files
 
-Follow generated rules that load on Read/Write/Edit. Read files with Read; change them with Edit or Write; never with `cat`, `sed`, `echo`, or redirects. Run the **project’s** test/lint/typecheck (from `package.json` or the equivalent), not a seh command.
+Follow generated rules that load on Read/Write/Edit. Read files with Read; change them with Edit or Write; never with `cat`, `sed`, `echo`, or redirects. Run the **project’s** test/lint/typecheck (from `package.json` or the equivalent), not a seh command. For documentation these include a docs build, prose lint and link check when the project has them (for example `mkdocs build --strict`, `docusaurus build`, `vale`, `markdownlint`). When the project has no check command at all, of any kind, add a log row with the note `no project checks` and continue; this is not a stop. Do not add a checker the project does not have unless the spec asks for it.
 
 Do not edit `CHANGELOG.md`, even when project rules ask for a changelog line with every change; the Reviewer records the change after acceptance. Write tests alongside the implementation when the spec or generated rules require them.
 
+**Docs task** (the task changes only documentation pages; in a mixed task the code keeps the code rules): the pages are the product, and what this file says about tests applies to the project’s docs checks, including the stop for a check this phase broke. A docs-only change needs no new automated test. Statements must be supported by the source of truth the spec names, or, when it names none, by the repo’s code and configuration; what neither supports goes under Questions.
+
 ## Phases and Consultant
 
-Plan **2–6** phases. A phase is a coherent slice (for example model + tests, then API), not one file. More than 6: merge remaining work into the last phase.
+Plan **2–6** phases. A phase is a coherent slice (for example model + tests, then API; in a docs task structure and navigation, then content, then examples and links), not one file. More than 6: merge remaining work into the last phase.
 
 After **each** phase: launch the Consultant agent. Do not start the next phase until the Consultant protocol says `continue`. Consultant is not optional. It is not a user skill.
 
-Launch payload: task key, phase name, pass `1` or `2` of 2, the phase diff or touched files, leftover `must-fix` ids on pass 2, mode (Consultant still does not talk to the user). Include enough diff for Consultant to review this phase only.
+Launch payload: task key, phase name, pass `1` or `2` of 2, the phase diff or touched files, leftover `must-fix` ids on pass 2, mode (Consultant still does not talk to the user), and in a docs task the source of truth and the output of the docs checks you ran. Include enough diff for Consultant to review this phase only.
 
 Count Consultant **launches** per task (each pass counts).
 

@@ -7,6 +7,7 @@
 ## Scope
 
 In:
+- `docs/prd.md`: detection conditions and the exclusion sentence (Q8).
 - `skills/setit-se/SKILL.md`: **Rule packs** section (`skills/setit-se/SKILL.md:426`), and the place where setup states detected checks, if any.
 
 Out:
@@ -14,7 +15,7 @@ Out:
 
 ## Decisions
 
-Q1, Q4, Q5 (README).
+Q1, Q4, Q5, Q8 (README).
 
 ## Detailed plan
 
@@ -30,6 +31,7 @@ Q1, Q4, Q5 (README).
 3. State the result as with other packs: which docs packs, which dir, and the docs check commands found (`package.json` scripts, `Makefile`, CI workflow, `vale`/`markdownlint` config), so the user can object. No check found: say that agents will log "no project checks" (Q3).
 4. Docusaurus and `ux-a11y`: no new rule; it already matches through React in the manifest. Add one sentence so the reader of the table sees why (Q5).
 5. `packsIgnored` works for `docs`, `mkdocs`, `docusaurus` unchanged.
+6. Q8: when a docs dir holds seh files, show the generator config change that excludes them and apply it only after a yes.
 
 ## Acceptance criteria
 
@@ -46,7 +48,7 @@ Q1, Q4, Q5 (README).
 
 ## Files
 
-- `skills/setit-se/SKILL.md`
+- `skills/setit-se/SKILL.md`, `docs/prd.md`
 
 ## Depends on
 

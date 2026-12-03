@@ -140,7 +140,16 @@ Removes `.seh/` and the install-owned `/_setit-se` skill from every `skillsDir`.
 | `csharp` | `.csproj` / `.sln` / `.slnx`, `global.json`, `Directory.Build.props`, or `.cs` sources |
 | `aspnetcore` | ASP.NET Core (Web / Razor / Blazor SDK, `Microsoft.AspNetCore.*` reference) |
 | `efcore` | `Microsoft.EntityFrameworkCore*` package reference |
+| `mkdocs` | `mkdocs.yml` / `mkdocs.yaml` |
+| `docusaurus` | `docusaurus.config.*` or `@docusaurus/core` |
+| `docs` | together with `mkdocs` or `docusaurus` |
 | `ux-a11y` | UI stack (React Native, Angular, Next.js; React, Vue or Svelte; Django templates; Razor or Blazor). Accessibility, UI states, touch and i18n; scoped to UI files. A rule listed under **Deviations from ux-a11y** in a `ready` `docs/designs/ux-conventions.md` is not a Consultant finding |
+
+### Docs-as-code projects
+
+Documentation kept as code and built by MkDocs or Docusaurus, alone or inside an application repo, uses the same flow. The docs packs apply only to the detected docs directories (plus the generator’s config files), and setup names the docs check commands it found. The generator’s default directory is `docs/`, where SE Harness also keeps specs, logs and lessons: setup then shows the config change that keeps them out of the site (`exclude_docs`, or the Docusaurus docs `exclude`) and applies it only if you say yes.
+
+A task that changes only documentation pages is `type: feature` (new or changed content) or `bug` (wrong or broken content). Its spec names the audience, the document type and the source of truth. The checks are your own (for example `mkdocs build --strict`, `docusaurus build`, `vale`, `markdownlint`); SE Harness ships none. A project with no check command at all gets `no project checks` in the log, and the Consultant review is then the only quality gate during implementation.
 
 ## Git and language
 
