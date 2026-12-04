@@ -12,7 +12,7 @@ Mode from intent: `autonomous` if the user asked, in any language, for work with
 
 ## R3 Launch payload
 
-One list for every agent launch: `Mode:`; task key; `Conversation language: <name>` (always); `Worktree: <abs>` (Implementer and Reviewer only); `Target branch: <branch>` (only with a target); `Design: <path>` (Architect, only when the user named one); `User approval: <words>` (Architect for an existing-spec overwrite, Designer); `User acceptance: <words>` (Reviewer); `User write request: <words>` (only under R7). Nothing else.
+One list for every agent launch: `Mode:`; task key; `Conversation language: <name>` (always); `Worktree: <abs>` (Implementer and Reviewer only); `Target branch: <branch>` (only with a target); `Design: <path>` (Architect, only when the user named one); `User approval: <words>` (Architect for an existing-spec overwrite, Designer); `User acceptance: <words>` (Reviewer); `User write request: <words>` (only under R7). Nothing else. The Consultant launch is not in this list: its payload is in the Implementer file (*Phases and Consultant*).
 
 ## R4 Follow the live agent file
 

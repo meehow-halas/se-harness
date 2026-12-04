@@ -325,6 +325,8 @@ Keep it short. If the request is several products, the Architect splits it and r
 
 Paths may appear as constraints (“do not change X”), never as a step list.
 
+**Bug tasks** (`type: bug`): under **Requirements** the spec states the steps to reproduce, the expected behaviour, the actual behaviour and the environment. A fact nobody gave is written as `unknown`, never invented. No extra section heading.
+
 ### Design (`*.design.md`)
 
 Written by `/<prefix>designit` (see Designer). Path: `docs/designs/<slug>.design.md`, always in the repo, whatever `agents.tracker` is (also with Jira or Azure DevOps connected). Template: `references/design.design.md`. No config key. The same directory holds the project's UX conventions file, `docs/designs/ux-conventions.md` (not a design; see Designer, third entry).
@@ -360,7 +362,7 @@ In a log file, a table `date | agent | action | note`. On a tracker each row is 
 <note>
 ```
 
-`<entry kind>` is the row’s action; `Q<n>:`, `D<n>:`, `C<id>:`, `design:` and `target:` start the note, and a “log row” on a tracker is that entry (entries written before 2.7.0 may hold it as a table row and are still read). A log mapped to a field appends entries separated by a blank line. A log file moved on binding is written row by row (dates dropped) and deleted after the last write succeeds. Quoted text with a table goes inside a code fence. User decisions: `Q<n>: …`. Designer decisions: `D<n>: …` (for a design file they live in that file, not in a log). A spec built from a design file has a row `design: <path>`. A task that works against a target branch (see **Target branch**) has a row `target: <branch>` (agent `implementer`, action `target`), written once by the Implementer, in the store where the log lives. Later runs (Reviewer, `/<prefix>checkit`, a `/<prefix>runit` resume) read it. A launch target that differs from the logged one is `BLOCKED: <task> targets <logged> — rerun with that branch or without a branch`. A launch target for a task with no such row whose status is past `todo` is `BLOCKED: <task> has work started without a target — rerun without a branch` (its branch may come from the base); at `todo` the row is written and the run continues. The Implementer therefore writes the row on any start with a target and no row, before it sets `in progress`. Consultant items: `C<phase>.<n>: …`. No second approvals file.
+`<entry kind>` is the row’s action; `Q<n>:`, `D<n>:`, `C<id>:`, `design:`, `target:` and `repro:` start the note, and a “log row” on a tracker is that entry (entries written before 2.7.0 may hold it as a table row and are still read). A log mapped to a field appends entries separated by a blank line. A log file moved on binding is written row by row (dates dropped) and deleted after the last write succeeds. Quoted text with a table goes inside a code fence. User decisions: `Q<n>: …`. Designer decisions: `D<n>: …` (for a design file they live in that file, not in a log). A spec built from a design file has a row `design: <path>`. A task that works against a target branch (see **Target branch**) has a row `target: <branch>` (agent `implementer`, action `target`), written once by the Implementer, in the store where the log lives. Later runs (Reviewer, `/<prefix>checkit`, a `/<prefix>runit` resume) read it. A launch target that differs from the logged one is `BLOCKED: <task> targets <logged> — rerun with that branch or without a branch`. A launch target for a task with no such row whose status is past `todo` is `BLOCKED: <task> has work started without a target — rerun without a branch` (its branch may come from the base); at `todo` the row is written and the run continues. The Implementer therefore writes the row on any start with a target and no row, before it sets `in progress`. Consultant items: `C<phase>.<n>: …`. A `type: bug` task has `repro:` rows (agent `implementer`, action `reproduction`; see **Reproduction before the fix**). No second approvals file.
 
 ---
 
@@ -406,6 +408,8 @@ A decision is **critical** when the request contradicts itself or an existing sp
 
 A UX decision is **critical** when it contradicts the project's existing design system or an existing screen's pattern and the two readings ship different behaviour; it changes navigation or information architecture in a way that is hard to undo for users; or a missing fact would ship two different behaviours. Other UX choices the Designer decides, records as `D<n>`, and continues.
 
+A defect that cannot be reproduced in a `type: bug` task is handled per mode by the table in **Reproduction before the fix** (see Implementer): in `critical` it is a critical decision.
+
 Questions use stable ids `Q<n>` and one recommended answer.
 
 Consultant never talks to the user; the Implementer does, if the debt protocol requires it.
@@ -422,7 +426,7 @@ Exactly five agents. No others.
 | Designer | same as Implementer on every host | Only for specs with `ui: true`: UX/UI decisions section and UX acceptance criteria in the spec; or, through `/<prefix>designit`, a UX design file. Read-only on application code. No git writes. Status unchanged. |
 | Implementer | sonnet | Implements the task (feature or bug). Own phase plan. After each phase, runs Consultant. Tests with the code. |
 | Consultant | haiku | Code **quality** on the phase diff. Does not edit product code. Does not judge spec compliance. |
-| Reviewer | sonnet | Spec compliance (requirements + AC) only. Not style. Runs the enabled git operations (commit, push, PR, return to base), sets `done`. |
+| Reviewer | sonnet | Spec compliance (requirements + AC) only, plus the reproduction evidence in a `type: bug` task. Not style. Runs the enabled git operations (commit, push, PR, return to base), sets `done`. |
 
 Brainstorm members are not agents and are not `@`-addressable.
 
@@ -431,6 +435,7 @@ Brainstorm members are not agents and are not `@`-addressable.
 - Input: a sentence, or existing files / the active external tracker. Optionally `Design: <path>` (a design file the user named in `/<prefix>planit` or `/<prefix>runit`; the Architect never looks in `docs/designs/` on its own).
 - Output: spec + prompt + first log row, each in one store: the active tracker, or repo files for an action that is OFF (see **Tracker write actions**). Names and binds the task (see **Binding**). Links items only with `create` ON. Status stays `todo`.
 - With `Design: <path>`: the spec gets `ui: true`; the Architect copies the design's decisions into **UX/UI decisions** and its `UX:` criteria into **Acceptance criteria**. A conflict with the requirements is a `Q<n>` for the user. The log has a row `design: <path>`. A missing file is `BLOCKED`. A file with `status: draft`: interactive asks (recommendation: finish it in `/<prefix>designit`); critical ends with `BLOCKED: design <path> is draft — finish it in /<prefix>designit or rerun interactive`; autonomous records a `Q<n>` and continues. The Architect never edits the design file. When it overwrites such a spec, it takes the UX again from the path in the log; the Designer is not run.
+- `type: bug`: writes the bug facts under **Requirements** (see **Spec**). Whether an `unknown` fact becomes a `Q<n>` follows the mode rules. The Architect does not reproduce the defect (read-only on application code, no worktree).
 - Does not create or switch branches. Calls no git script except `next-task` (new files basename; no git writes). Does not use worktrees.
 - Interactive: confirm title, then spec+prompt, before write. Critical/autonomous: write once Questions is satisfied. Approval for an overwrite of an existing spec counts when the user says it in this session or the launch passes `User approval: <the user's own words>` verbatim; the same rule as the Reviewer acceptance.
 
@@ -451,11 +456,12 @@ Conditional: runs only when the spec has `ui: true` **and** `agents.designer.ena
 
 ### Implementer
 
-- Implements whatever the Architect specified, including tasks with `type: bug`. There is no separate bug agent.
+- Implements whatever the Architect specified, including tasks with `type: bug`. There is no separate bug agent. A bug task is reproduced first (below).
 - Git disabled (empty `agents.baseBranch`): skip `start-task`; work in the launch checkout; no branch or worktree.
 - `worktree` operation disabled: `start-task` answers `UNCHANGED` with the launch checkout; work there, as with git disabled.
 - Before work: run `.seh/scripts/start-task` with the task basename (see Git). That script reads `agents.baseBranch` from `harness.config.json`, creates the branch named as the basename from that base (with a target branch, `--target <branch>`: from the target) in a git worktree, and does not commit, push, or switch the caller’s checkout. A launch may name `Worktree: <abs>`; all file edits, project tests, and `.seh/scripts/` calls happen there. Do not guess `main`, `master`, or the current checkout. Do not compose that git yourself.
 - Set status `in progress`.
+- `type: bug`: **Reproduction before the fix** (below), before phase 1.
 - Plan 2–6 phases. A phase is a coherent slice (e.g. model + tests, then API), not one file.
 - After **each** phase: launch Consultant (see below). Do not start the next phase until the Consultant protocol says `continue`.
 - Do not edit `CHANGELOG.md`, even when project rules ask for a changelog line with every change; the Reviewer records the change after acceptance.
@@ -463,9 +469,34 @@ Conditional: runs only when the spec has `ui: true` **and** `agents.designer.ena
 - If the **project** test/lint command fails on code they did not touch: stop and tell the user. Do not label it unrelated and continue.
 - When all phases have `continue`, set status `implemented`. The Reviewer moves it to `in review` when it starts.
 
+#### Reproduction before the fix
+
+`type: bug` only; `feature` tasks are unchanged. No new agent, skill, script, CLI command or config key. The step runs after status `in progress` and before phase 1. It is not a phase: it does not count in the 2–6 and launches no Consultant. No production code changes before the defect is reproduced, or before one of the paths under **Not reproduced** allows the fix.
+
+- **The project has a test command** (`package.json` or equivalent): write a test that **fails with the reported symptom**. A failure from setup, import or syntax is not a reproduction.
+- **No test command, or the defect cannot sensibly be tested** (visual, environment, timing): substitute evidence (a script or command with its output, a log excerpt, or manual steps with the observed result) plus the reason there is no test. Do not add a test framework the project does not have.
+- **Docs bug:** the evidence is the contradiction between the page (`path:line`) and the source of truth; no test.
+- **Log** (note starts `repro:`, plain text, no markdown table): the command or steps, the observed failure, and the root cause as `path:line` with why it produces the symptom.
+- **After the fix** the same test or evidence passes: log `repro: fixed — <command or steps>, <result>`. The assertions of the reproducing test are not weakened to get there.
+- **Expected failure.** The reproducing test is expected to fail until the phase that fixes the defect. Until then it is not a test broken by a phase (Consultant, debt protocol) and not a project check failing on untouched code. After that phase it is an ordinary test.
+- A root cause that contradicts the spec’s **Architectural decisions** follows Questions.
+- Temporary reproduction scripts are not part of the change.
+
+**Not reproduced**
+
+| Mode | Behaviour |
+|------|-----------|
+| `interactive` | One question: provide the missing data, or consent to a fix based on a stated hypothesis. Record `Q<n>`. With consent, log `repro: not reproduced — <attempts>; hypothesis: <path:line, why>`. Without data or consent, no production change. |
+| `critical` | The same question, once, then stop. A later run with the recorded answer follows it as in `interactive`. |
+| `autonomous` | Fix only when the cause can be shown from the code: log `repro: not reproduced — <attempts>; cause: <path:line, why>`. Otherwise `BLOCKED: <task> could not be reproduced — add steps or data to the spec`. |
+
+On a stop the status stays `in progress`. On an allowed not-reproduced fix there is no `repro: fixed` row; the project checks still run.
+
 ### Consultant (quality loop)
 
-Consultant exists so cheap, frequent quality feedback happens **during** implementation, while Reviewer stays spec-only. It is not optional in v1.
+Consultant exists so cheap, frequent quality feedback happens **during** implementation, while Reviewer stays spec-only (plus the reproduction evidence of a bug task). It is not optional in v1.
+
+In a `type: bug` task the Consultant launch names the reproducing test, when there is one, and whether it is expected to fail in this phase. An expected failure is not a `must-fix`.
 
 **Not a user skill.** The Implementer runs inline in the session that runs `/<prefix>doit` or `/<prefix>runit`, not as a subagent, because subagents cannot launch subagents. That session launches Consultant after each phase (`references/orchestration.md`, R4).
 
@@ -524,14 +555,24 @@ phase work → Consultant pass 1
 
 - Log `C<id>: accepted — <reason>`.
 - `interactive`: one question, list the remaining must-fix. Options: grant one extra pass for this phase, or accept debt and continue. No lists of other topics.
-- `critical`: if tests **this phase changed or added** still fail → stop (not taste; the phase is broken). Otherwise accept debt, record, continue.
+- `critical`: if tests **this phase changed or added** still fail → stop (not taste; the phase is broken). The reproducing test of a bug task does not count while it is expected to fail (see **Reproduction before the fix**). Otherwise accept debt, record, continue.
 - `autonomous`: same as critical.
 
 Reviewer **does not** turn leftover `should-fix` into ❌. Reviewer **may** ❌ leftover `must-fix` when it actually misses an acceptance criterion. Quality leftovers that are not AC stay in the log.
 
 ### Reviewer
 
-Checks the finished implementation against the spec. Not formatting, not Consultant’s `should-fix` list.
+Checks the finished implementation against the spec, and in a `type: bug` task also the reproduction evidence. Not formatting, not Consultant’s `should-fix` list.
+
+**Reproduction evidence** (`type: bug`):
+
+- ❌ when: there is no `repro:` log entry; it names no root cause with `path:line`; there is no `repro: fixed` result; the reproducing test does not match the reported symptom; its assertion no longer checks what the logged failure showed; or the test fails on the task branch.
+- The Reviewer runs the reproducing test on the task branch. It does not run it against the base.
+- Substitute evidence with its stated reason is acceptable; the test criteria then apply to that evidence.
+- An allowed not-reproduced fix (consent in `interactive` or `critical`, cause shown from the code in `autonomous`) is ⚠️, not ❌; it needs no `repro: fixed` row, and a stated hypothesis stands in for the proven root cause.
+- Fix round for missing evidence: the Implementer may undo the fix by editing files to observe the failure, restore it, and log both. No git operations. A new `repro:` entry counts as a change for the “same ❌ with no code change” rule.
+
+**Gate and rounds** (every task):
 
 - Gate: status `implemented` (first round, or after a fix) or `in review` (later round with no fix between). Set `in review` before the review. ❌ → set `in progress`.
 - ❌ → back to Implementer with only those items (Consultant runs again only on phases those fixes belong to, still under the same caps). ⚠️ do not start a round.
@@ -942,7 +983,7 @@ Examples: `seh install` missing, `/<prefix>setit-se` not run yet, `.seh/VERSION`
 3. **The binding user flow is the only adoption path:** `seh install` (npm or GitHub) → `/<prefix>setit-se` → work skills. Reverse of install is `seh uninstall` with the same source. No extra CLI for setup or config, no global install, no skip of `/<prefix>setit-se`.
 4. **CLI is only install/uninstall, always in the current project.** Install writes `.seh/` (including `scripts/` and `.seh/VERSION`), `/<prefix>setit-se` into every supported host `skillsDir`, and the session-start hook command into every host `hooksFile`. It does not generate live agents, work skills, or rule packs. Generation of those is `/<prefix>setit-se`. Verify is the project’s script. Git/`gh` on the allowlist and the session update check are invoked by `.seh/scripts/`.
 5. **Consultant is in the default pipeline** — haiku, per phase, structured verdict, 2-pass cap, debt protocol. That is the finite loop (see the table under Consultant).
-6. **Reviewer stays spec-only** — split of duties: Consultant = how the code is written; Reviewer = whether it matches the spec.
+6. **Reviewer stays spec-only** — split of duties: Consultant = how the code is written; Reviewer = whether it matches the spec (for a bug task also whether the reproduction evidence holds, Decision 33).
 7. **Mode names** — `interactive` / `critical` / `autonomous` (same meaning as default / semi-standalone / standalone).
 8. **Five statuses** — drop `backlog` / `reviewReady` / `reviewDone` as duplicate labels.
 9. **Git allowlist via `.seh/scripts/`, not a `seh` wrapper CLI** (when git is enabled; empty `agents.baseBranch` disables it, `agents.git` switches single operations) — Implementer calls `start-task` only. Reviewer calls `commit-task` / `push-task` / `open-pr` / `update-from-base` / `return-to-base`. Scripts read `agents.baseBranch` from `harness.config.json`. Agents do not compose those git/`gh` commands. Merge of the PR is human unless the run was launched by `/<prefix>shipit` (`Auto-merge: yes` on a fan-out child); then the Reviewer merges through `merge-pr`. `start-task` always uses a worktree and does not switch the caller.
@@ -969,6 +1010,7 @@ Examples: `seh install` missing, `/<prefix>setit-se` not run yet, `.seh/VERSION`
 30. **A target branch is opt-in and never reaches the base by itself.** It serves projects that do not allow automatic merges into the main branch (see **Target branch**). The task log remembers it, not the config or the spec.
 31. **OMP is the fifth host: a row plus adapters.** Verified 2026-12-01 against omp 19.4.0 (spike and docs; see `docs/archive/omp-support/README.md`). (a) Skills go to `.omp/skills`. OMP also reads `.claude/skills`, `.opencode/skills`, `.codex/skills` and `.agents/skills`; setup suppresses the resulting aliases (`claude/<name>`, `agents/<name>`) with `skills.ignoredSkills` in `.omp/settings.json` (`skillDedupe: "omp-settings"`, Q1). Uninstall leaves those entries. (b) Commands go to `.omp/commands/`, which beats `.opencode/commands` and `.claude/commands`; `invokePrefix` is `/`. Work skills are hidden with `skillHide: "frontmatter"` (Q2). (c) Agents use `agentFormat: "omp-md"` into `.omp/agents`; `tools` are the template list mapped to lowercase OMP names; Consultant read-only is instruction text, not a field (Q3). The seh `reviewer` overrides OMP’s bundled `reviewer` in a seh repo (Q5). (d) Rules go to `.omp/rules/*.mdc` (`rulesExt: ".mdc"`); `alwaysApply: true` is injected, `globs` is advisory. (e) The update check is the extension `.omp/extensions/seh-check-update.js` (`hooksShape: "omp-extension"`): `session_start`, `ctx.ui.notify`, no trust prompt; no build step. (f) `modelSuggest` equals OpenCode’s: architect `anthropic/claude-opus-5-5`, consultant `anthropic/claude-haiku-5-5`, implementer, designer, reviewer and brainstorm `anthropic/claude-sonnet-5-5` (Q4). (g) OMP’s bundled `reviewer` clash is accepted and stated here, in the guide and in the setit-se notice (Q5).
 32. **Docs-as-code is a project kind, not a second product.** Same flow and agents; no new agent, skill, CLI command or config key. (a) Support is rule packs plus detection: `docs`, `mkdocs`, `docusaurus`. (b) Docs packs apply only inside the generator’s docs directories, so markdown elsewhere in the repo is not hit; where seh’s own files sit inside a docs directory, the packs exempt them and setup offers to exclude them from the site build. (c) A project with no check command is allowed: logged as `no project checks`, Consultant is the only quality gate during implementation. (d) Docs tasks are `type` `feature` or `bug`. (e) Out: other generators, non-file outputs (Google Docs, Confluence, Notion), seh-shipped linters or link checkers, translation workflows.
+33. **A bug is reproduced before it is fixed.** For `type: bug` the Implementer reproduces the defect and logs its root cause before changing production code: a failing test first when the project has tests, otherwise substitute evidence; what happens when it cannot be reproduced depends on the mode. The Reviewer checks that evidence and runs the test on the task branch only, so no new git script is needed. Rejected: full test-first for features; always `BLOCKED` without a reproduction; fixing with only a note; a red run against the base.
 
 ## Deferred
 

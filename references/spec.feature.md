@@ -29,6 +29,8 @@ What, why, and for whom (2–5 sentences).
 
 ## Requirements
 
+<!-- type: bug — state steps to reproduce, expected behaviour, actual behaviour, environment; a fact nobody gave is `unknown`. Remove this comment. -->
+
 -
 
 ## Acceptance criteria
