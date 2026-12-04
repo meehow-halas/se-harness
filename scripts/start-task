@@ -11,6 +11,8 @@
 # Invoked as .seh/scripts/start-task after seh install.
 
 . "$(dirname "$0")/lib.sh"
+SEH_TASK_POS=1
+. "$(dirname "$0")/lib-project.sh"
 
 git_gate "worktree: $(project_root)"
 require_git

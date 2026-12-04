@@ -5,6 +5,8 @@
 # Invoked as .seh/scripts/open-target-pr after seh install.
 
 . "$(dirname "$0")/lib.sh"
+SEH_TASK_POS=0
+. "$(dirname "$0")/lib-project.sh"
 
 git_gate
 require_git

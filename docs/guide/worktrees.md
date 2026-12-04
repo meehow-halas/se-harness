@@ -8,6 +8,8 @@ Git disabled (empty `agents.baseBranch`) or the `worktree` [operation](setup.md#
 
 `$(git rev-parse --git-common-dir)/seh-worktrees/<task>`. For `~/projects/my-app` and task `001-login` that is `~/projects/my-app/.git/seh-worktrees/001-login`. The branch is named after the task key.
 
+In a [workspace](setup.md#workspace-several-projects) each project keeps its task worktrees in its own repo, for example `shop/api/.git/seh-worktrees/001-endpoint`. Scripts run from the root with `--project <name>`, and from a task worktree also with `--worktree <path>`.
+
 ## Lifecycle
 
 | Step | Who | What happens |

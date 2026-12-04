@@ -47,6 +47,22 @@ project_root() {
   pwd
 }
 
+# Print the workspace root of the current directory: the nearest directory,
+# itself included, that holds seh.workspace.json and is not a git repo.
+seh_find_workspace() {
+  _d=$(pwd -P)
+  while :; do
+    if [ -f "$_d/seh.workspace.json" ] && [ ! -e "$_d/.git" ]; then
+      printf '%s\n' "$_d"
+      return 0
+    fi
+    if [ "$_d" = "/" ] || [ -z "$_d" ]; then
+      return 1
+    fi
+    _d=$(dirname "$_d")
+  done
+}
+
 abs_git_common_dir() {
   _g=$(git rev-parse --git-common-dir)
   CDPATH= cd -- "$_g" && pwd

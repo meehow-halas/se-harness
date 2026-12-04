@@ -23,6 +23,14 @@ Shape: `.seh/references/BLOCKED.md`.
 
 Before any work. Check in the order below; the first failing check stops the run. Compare `.seh/VERSION` and `seh.generatedFrom` after trimming whitespace.
 
+In a workspace root (`seh.workspace.json` here) select the project first and run the guard for it: R10 in `.seh/references/orchestration.md`. Then:
+
+- Each lesson belongs to one project: its `docs/lessons/`, `harness.config.json` role rules and `docs/designs/`; "outside the project" in this skill means outside that project, apart from what the script renders in the root. A lesson for several projects is one row and one file per project; the acceptance table names the project.
+- **Check what already exists** also reads the root `seh-*` rules.
+- The root is not a repo, so `gh` gets the repository explicitly: owner and repo from the pull request URL, else from `git -C <project dir> remote get-url origin`; `gh pr view <n> -R <owner>/<repo> --comments` and `gh api repos/<owner>/<repo>/pulls/<n>/comments`.
+- **Render** runs `.seh/scripts/lessons-render` in the root, once, without `--project`; never inside a project.
+- A proactive offer names the project. **Disabled lessons** is read per project.
+
 1. If `.seh/` or `.seh/VERSION` is missing:
 
 ```text
