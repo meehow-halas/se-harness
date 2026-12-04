@@ -20,6 +20,7 @@ Source: conversation 2026-12-04
 - Q3: the Reviewer checks the `repro:` log entries and the test, and runs the test on the task branch; no run against the base, no new git script. (rejected: red run on base; log only)
 - Q4: two stages: PRD first, then shipped files and release. No manual test stage. (rejected: one stage; manual test stage)
 - Q5: version 2.9.0 (minor, approved). (rejected: major)
+- Q6: Q5 superseded (2026-12-04, user decision): no bump in this change; the entry sits under `[Unreleased]` and the version is chosen at the `dev` → `main` PR. Mentions of 2.9.0 in the stage files are history.
 
 ## Assumptions
 

@@ -31,17 +31,18 @@ Run with `npm test`. Keep `*.test.js` next to the unit. `seh install` must not c
 
 ## Versioning
 
-The version is `version` in `package.json` (SemVer). `seh install` writes it to `.seh/VERSION`, and `/<prefix>setit-se` regenerates installed agents, skills, and packs only when that value changes. So every change to a shipped directory (`agents/`, `packs/`, `skills/`, `brainstorm/`, `references/`, `scripts/`, `src/`) needs a version bump in the same change.
+The version is `version` in `package.json` (SemVer). `seh install` writes it to `.seh/VERSION`, and `/<prefix>setit-se` regenerates installed agents, skills, and packs only when that value changes.
 
-- **Patch** (fix, wording, no new or removed behaviour or config key): bump without asking.
-- **Minor** (new behaviour or config key, backward compatible) and **major** (removed or changed behaviour or config key, a breaking install or config change): propose the level and wait for the user's approval.
-- One bump per unreleased change set: if `CHANGELOG.md` already has an entry for the current version that is not yet tagged, add to it instead of bumping again.
-- Every bump adds or extends the matching `CHANGELOG.md` entry (Keep a Changelog: Added / Changed / Fixed / Removed).
-- A PR to `main` releases a new version: after the merge, tag the merge commit on `main` `v<version>` with the current `version` from `package.json`. PRs to `dev` are not tagged.
+**Only a PR from `dev` to `main` bumps the version.** Feature branches, commits and PRs to `dev` never change `version`.
+
+- Every change to a shipped directory (`agents/`, `packs/`, `skills/`, `brainstorm/`, `references/`, `scripts/`, `src/`) adds its line to `CHANGELOG.md` under `## [Unreleased]` (Keep a Changelog: Added / Changed / Fixed / Removed).
+- The level is decided when the `dev` → `main` PR is created, from everything under `[Unreleased]`: **patch** (fix, wording, no new or removed behaviour or config key), **minor** (new behaviour or config key, backward compatible), **major** (removed or changed behaviour or config key, a breaking install or config change). Propose the level and wait for the user's approval.
+- Then, on `dev` and before opening that PR: set `version` and rename `[Unreleased]` to `[<version>] - <date>`.
+- After the merge, tag the merge commit on `main` `v<version>`. PRs to `dev` are not tagged.
 
 ## Commands
 
 - Tests: `npm test`. See **Tests**.
-- Before you finish a change to a shipped directory, update `CHANGELOG.md` under the current version (see **Versioning**). A change without a changelog line is not done.
+- Before you finish a change to a shipped directory, update `CHANGELOG.md` under `[Unreleased]` (see **Versioning**). A change without a changelog line is not done.
 - Do not commit unless the user asks.
 - Do not edit, “improve”, or sync `README.md` with the PRD, the plan, or the code unless the user explicitly asks to change the README.

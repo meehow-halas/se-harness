@@ -2,7 +2,7 @@
 
 All notable changes to `se-harness` (`seh`). Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions: [Semantic Versioning](https://semver.org/).
 
-## [2.9.0] - 2026-12-04
+## [Unreleased]
 
 ### Added
 
