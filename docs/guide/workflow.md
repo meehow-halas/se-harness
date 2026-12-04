@@ -71,9 +71,9 @@ Exactly five product agents. Brainstorm members are not agents and are not `@`-a
 |-------|-----|----------|
 | **Architect** | Spec + prompt + first log row, each on the tracker or in repo files per [write action](trackers.md#write-actions). Status stays `todo`. Read-only on application code. No worktrees. | Write app code; git; a file-by-file recipe |
 | **Designer** | Only for a spec with `ui: true` when `agents.designer.enabled` is `true`. Adds the **UX/UI decisions** section and `UX:` acceptance criteria to the spec, plus `D<n>` log rows. Same modes as the Architect. Through `/_designit`: writes one design file `docs/designs/<slug>.design.md` instead, with no tracker. Reads `docs/designs/ux-conventions.md` when it exists: it wins over the generic WCAG / HIG baseline in what it describes. `/_designit` "learn conventions" writes that file (about 50 rules with `path:line` evidence; `draft` → `ready`; deviations from `ux-a11y` only after you accept them). Read-only on application code; status unchanged. | Change requirements or Architect decisions; write app code; git |
-| **Implementer** | Implements the spec (`feature` or `bug`). Own 2–6 phase plan. After each phase, launches Consultant. Calls `.seh/scripts/start-task` (worktree; does not switch your checkout; skipped with `worktree` off). Works under `Worktree:`. | Edit `CHANGELOG.md`; open the PR; invent architecture past Questions |
+| **Implementer** | Implements the spec (`feature` or `bug`; a bug is reproduced before the fix). Own 2–6 phase plan. After each phase, launches Consultant. Calls `.seh/scripts/start-task` (worktree; does not switch your checkout; skipped with `worktree` off). Works under `Worktree:`. | Edit `CHANGELOG.md`; open the PR; invent architecture past Questions |
 | **Consultant** | Code **quality** on the **phase diff**. Structured `CONSULT` report. Not a user skill. | Edit product code; talk to the user; judge spec compliance |
-| **Reviewer** | Spec compliance (requirements + acceptance criteria) only. After acceptance: [change record](setup.md#change-record) when on, then the enabled [git operations](setup.md#git-operations) (commit, push, PR) from the worktree. `return-to-base` **removes** that worktree; it does not switch your primary checkout. In a `/_shipit` session only: merges the PR through `merge-pr`. | Merge the PR outside `/_shipit`; treat Consultant `should-fix` as ❌ |
+| **Reviewer** | Spec compliance (requirements + acceptance criteria) only, plus the reproduction evidence of a bug. After acceptance: [change record](setup.md#change-record) when on, then the enabled [git operations](setup.md#git-operations) (commit, push, PR) from the worktree. `return-to-base` **removes** that worktree; it does not switch your primary checkout. In a `/_shipit` session only: merges the PR through `merge-pr`. | Merge the PR outside `/_shipit`; treat Consultant `should-fix` as ❌ |
 
 ### Architect
 
@@ -107,9 +107,15 @@ Consultant reads the **phase diff**, touched files, generated rules, and tests f
 
 Consultant never talks to the user. In interactive mode, if `must-fix` is still open after pass 2, the **Implementer** asks whether to grant one extra pass or accept debt. Caps, stale findings, and the full report shape: [`docs/prd.md`](../prd.md) (Agents / Consultant).
 
+#### Bugs: reproduce first
+
+For `type: bug` the Implementer reproduces the defect before changing production code. With a test command in the project it writes a test that fails with the reported symptom; otherwise it records substitute evidence (command output, log excerpt, manual steps) and why there is no test. The task log gets `repro:` entries with the root cause (`path:line`) and, after the fix, the passing result. The Architect puts steps to reproduce, expected and actual behaviour and environment under the spec's Requirements.
+
+When the defect cannot be reproduced: `interactive` asks for data or your consent to a fix based on a hypothesis; `critical` asks that once and stops; `autonomous` fixes only when the cause can be shown from the code, otherwise `BLOCKED:`.
+
 ### Reviewer
 
-A different axis from Consultant: **does this match the spec** (requirements + acceptance criteria), not how the code is written. Leftover Consultant `should-fix` is not ❌. Leftover `must-fix` may be ❌ only when it actually misses an acceptance criterion.
+A different axis from Consultant: **does this match the spec** (requirements + acceptance criteria), not how the code is written. Leftover Consultant `should-fix` is not ❌. Leftover `must-fix` may be ❌ only when it actually misses an acceptance criterion. For a bug it also checks the `repro:` entries and runs the reproducing test on the task branch; missing or unconvincing evidence is ❌, an allowed not-reproduced fix is ⚠️.
 
 The Reviewer starts from `implemented` (or from `in review` on a later round without a fix in between) and sets `in review`. ❌ sets `in progress` and sends those items back to the Implementer, who sets `implemented` again. After acceptance: changelog (when on), `done`, then commit, push, PR from the worktree (those [enabled](setup.md#git-operations); with `status` on, the tracker moves to `done` after them); `return-to-base` removes that worktree. You merge on GitHub, except in `/_shipit`, where the Reviewer merges; on a conflict it merges the base in, resolves it, runs the project's checks, and retries (at most 3 attempts). Max three Reviewer rounds.
 

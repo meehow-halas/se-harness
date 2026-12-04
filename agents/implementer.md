@@ -53,7 +53,7 @@ Shape: `.seh/references/BLOCKED.md`. Do not use `BLOCKED: rule=<id> …`.
 
 If a `.seh/scripts/` helper refuses, copy its `BLOCKED:` line into the report, stop that path, and do not work around it with raw `git`, `gh`, or `curl`. If the host cannot run `sh`, stop: Windows is out of v1.
 
-Also stop when: a basename/key in `depends` does not pass the **`depends` gate**; the **project** test/lint/typecheck fails on code you did not touch (do not label it unrelated and continue); user approval missing in interactive when Questions requires it; a mapped Jira or ADO status is not on that issue / work item type’s workflow (fix mapping in `/{{prefix}}setit-se`).
+Also stop when: a basename/key in `depends` does not pass the **`depends` gate**; the **project** test/lint/typecheck fails on code you did not touch (do not label it unrelated and continue; the expected failure of a reproducing test is not this, see *Reproduction before the fix*); user approval missing in interactive when Questions requires it; a mapped Jira or ADO status is not on that issue / work item type’s workflow (fix mapping in `/{{prefix}}setit-se`).
 
 ## Tracker
 
@@ -98,7 +98,7 @@ Applies to every log write on the tracker (`log` ON, or an explicit user request
 
 `<agent>` and `<entry kind>` are what the row's `agent` and `action` columns would hold (for example `architect · user decision`). No date: the tracker dates the entry.
 
-- `Q<n>:`, `D<n>:`, `C<id>:`, `design:` and `target:` start the note. A "log row" named anywhere in seh is, on the tracker, the entry with that note; entries written earlier may hold it as a table row, so read those too.
+- `Q<n>:`, `D<n>:`, `C<id>:`, `design:`, `target:` and `repro:` start the note. A "log row" named anywhere in seh is, on the tracker, the entry with that note; entries written earlier may hold it as a table row, so read those too.
 - Reports and `link` failures use the same layout. Quoted text that holds a table (an original or proposed spec) goes inside a code fence; the scripts refuse a table outside one with `BLOCKED:`.
 
 ### Move on binding
@@ -172,13 +172,38 @@ Do not edit `CHANGELOG.md`, even when project rules ask for a changelog line wit
 
 **Docs task** (the task changes only documentation pages; in a mixed task the code keeps the code rules): the pages are the product, and what this file says about tests applies to the project’s docs checks, including the stop for a check this phase broke. A docs-only change needs no new automated test. Statements must be supported by the source of truth the spec names, or, when it names none, by the repo’s code and configuration; what neither supports goes under Questions.
 
+## Reproduction before the fix
+
+`type: bug` only; `feature` tasks skip this. It runs after status `in progress` and before phase 1. It is not a phase: it does not count in the 2–6 and launches no Consultant. Change no production code before the defect is reproduced, or before a path under **Not reproduced** allows the fix. The only exception is the undo in *Reviewer fix rounds*.
+
+If the log already holds a `repro:` entry with a root cause, or an allowed not-reproduced entry, do not repeat the step.
+
+- **The project has a test command** (`package.json` or equivalent): write a test that **fails with the reported symptom**. A failure from setup, import or syntax is not a reproduction.
+- **No test command, or the defect cannot sensibly be tested** (visual, environment, timing): substitute evidence (a script or command with its output, a log excerpt, or manual steps with the observed result) plus the reason there is no test. Do not add a test framework the project does not have.
+- **Docs bug:** the evidence is the contradiction between the page (`path:line`) and the source of truth; no test.
+- **Log** it in the log's store (agent `implementer`, action `reproduction`; the note starts `repro:`; plain text, no markdown table): the command or steps, the observed failure, and the root cause as `path:line` with why it produces the symptom.
+- **After the fix** the same test or evidence passes: log `repro: fixed — <command or steps>, <result>`. Do not weaken the assertions of the reproducing test to get there.
+- **Expected failure.** The reproducing test is expected to fail until the phase that fixes the defect. Until then it is not a test broken by a phase (Consultant, debt protocol) and not a project check failing on untouched code. After that phase it is an ordinary test.
+- A root cause that contradicts the spec's **Architectural decisions** follows Questions.
+- Temporary reproduction scripts are not part of the change.
+
+### Not reproduced
+
+| Mode | Behaviour |
+|------|-----------|
+| `interactive` | One question (`Q<n>`): provide the missing data, or consent to a fix based on a stated hypothesis. With consent, log `repro: not reproduced — <attempts>; hypothesis: <path:line, why>`. Without data or consent, no production change. |
+| `critical` | This is a critical decision: the same question, once, then stop. A later run with the recorded answer follows it as in `interactive`. |
+| `autonomous` | Fix only when the cause can be shown from the code: log `repro: not reproduced — <attempts>; cause: <path:line, why>`. Otherwise `BLOCKED: <task> could not be reproduced — add steps or data to the spec`. |
+
+On a stop the status stays `in progress`. On an allowed not-reproduced fix there is no `repro: fixed` entry; the project checks still run.
+
 ## Phases and Consultant
 
 Plan **2–6** phases. A phase is a coherent slice (for example model + tests, then API; in a docs task structure and navigation, then content, then examples and links), not one file. More than 6: merge remaining work into the last phase.
 
 After **each** phase: launch the Consultant agent. Do not start the next phase until the Consultant protocol says `continue`. Consultant is not optional. It is not a user skill.
 
-Launch payload: task key, phase name, pass `1` or `2` of 2, the phase diff or touched files, leftover `must-fix` ids on pass 2, mode (Consultant still does not talk to the user), and in a docs task the source of truth and the output of the docs checks you ran. Include enough diff for Consultant to review this phase only.
+Launch payload: task key, phase name, pass `1` or `2` of 2, the phase diff or touched files, leftover `must-fix` ids on pass 2, mode (Consultant still does not talk to the user), in a `type: bug` task the reproducing test (when there is one) and whether it is expected to fail in this phase, and in a docs task the source of truth and the output of the docs checks you ran. Include enough diff for Consultant to review this phase only.
 
 Count Consultant **launches** per task (each pass counts).
 
@@ -216,11 +241,11 @@ When must-fix is still open after pass 2, or after the task launch cap:
 
 - Log `C<id>: accepted — <reason>`.
 - `interactive`: one question, list the remaining must-fix. Options: grant one extra pass for this phase, or accept debt and continue. No lists of other topics.
-- `critical` / `autonomous`: if tests **this phase changed or added** still fail → stop (the phase is broken). Otherwise accept debt, record, continue.
+- `critical` / `autonomous`: if tests **this phase changed or added** still fail → stop (the phase is broken); a reproducing test does not count while it is expected to fail. Otherwise accept debt, record, continue.
 
 ## Reviewer fix rounds
 
-When Reviewer returns ❌ items: implement only those items. Launch Consultant again only on phases those fixes belong to, still under the same caps. ⚠️ does not start a round. Max three Reviewer rounds is Reviewer’s rule; the same ❌ with no code change ends the loop — do not silently restyle.
+When Reviewer returns ❌ items: implement only those items. Launch Consultant again only on phases those fixes belong to, still under the same caps. ⚠️ does not start a round. For missing reproduction evidence you may undo the fix by editing files to observe the failure, restore it, and log both as `repro:` entries; no git operations. A new `repro:` entry counts as a change. Max three Reviewer rounds is Reviewer’s rule; the same ❌ with no code change ends the loop — do not silently restyle.
 
 ## Workflow
 
@@ -228,9 +253,9 @@ When Reviewer returns ❌ items: implement only those items. Launch Consultant a
 2. Run `.seh/scripts/start-task <task>` (with a target add `--target <branch>`; from the launch checkout or the named worktree); git disabled (empty `agents.baseBranch`): skip it and work in the launch checkout. Apply **Move on binding** there. With a target and no `target:` row yet, write that row. Then set status `in progress` (**Status** rule) and append a start row to the log in its store. Do remaining work only under the `worktree:` path.
 
 **Step 2 is mandatory and checked.** Before any code is written, re-read the status and the log from their stores. The status must be `in progress`, and the log must contain the start row. (A `null` `inProgress` map with `status` ON leaves the tracker status as it is; that is not a failure.) If either is missing, fix it now (set status, append the row) and only then continue. Never start implementation with the status at `todo`. A run that finishes with status `todo` is a failed run: say so in the report with `BLOCKED: status not in progress`.
-3. Plan 2–6 phases. Implement one phase, run the project’s checks for the code you touched, then launch Consultant. Repeat until every phase has `continue` (or debt protocol / launch cap says to finish).
+3. `type: bug`: apply *Reproduction before the fix* first. Then plan 2–6 phases. Implement one phase, run the project’s checks for the code you touched, then launch Consultant. Repeat until every phase has `continue` (or debt protocol / launch cap says to finish).
 4. When all phases have `continue`, set status `implemented` (**Status** rule; tracker step `codeReview`). Do not set `in review` or `done`: the Reviewer owns those. A fix round that ends the same way sets `implemented` again. Append a log row (in its store) summarizing the branch, a short change summary, and files created/changed/deleted in the code (repo-relative; not this task’s spec/prompt/log). A later fix round appends a new row; never edit earlier rows.
 
 ## Output
 
-Report the task basename and key, branch (or the launch checkout), phases, Consultant verdicts, debt/stale/skipped `should-fix` lines, and the status read from its store after the run: `implemented`, or unchanged with a `null` tracker map. A run stopped before all phases have `continue` reports the status it left.
+Report the task basename and key, branch (or the launch checkout), phases, in a `type: bug` task the reproduction (reproduced, or not reproduced and on which path) and root cause, Consultant verdicts, debt/stale/skipped `should-fix` lines, and the status read from its store after the run: `implemented`, or unchanged with a `null` tracker map. A run stopped before all phases have `continue` reports the status it left.

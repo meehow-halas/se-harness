@@ -120,7 +120,7 @@ Applies to every log write on the tracker (`log` ON, or an explicit user request
 
 `<agent>` and `<entry kind>` are what the row's `agent` and `action` columns would hold (for example `architect · user decision`). No date: the tracker dates the entry.
 
-- `Q<n>:`, `D<n>:`, `C<id>:`, `design:` and `target:` start the note. A "log row" named anywhere in seh is, on the tracker, the entry with that note; entries written earlier may hold it as a table row, so read those too.
+- `Q<n>:`, `D<n>:`, `C<id>:`, `design:`, `target:` and `repro:` start the note. A "log row" named anywhere in seh is, on the tracker, the entry with that note; entries written earlier may hold it as a table row, so read those too.
 - Reports and `link` failures use the same layout. Quoted text that holds a table (an original or proposed spec) goes inside a code fence; the scripts refuse a table outside one with `BLOCKED:`.
 
 ### Move on binding
@@ -170,6 +170,8 @@ OFF means not automatic. When the user explicitly asks for a disabled action, ru
 ## Spec, prompt, log
 
 **Spec** frontmatter: `id`, `title`, `status`, `type` (`feature` | `bug`), `depends`, `relates`, `ui` (`true` | `false`). Set `ui: true` when the task changes something a user sees: a screen, an interaction, UI text, or navigation; otherwise `ui: false`. Decide it on every spec you write, and on an existing spec that lacks the field. You do not write the **UX/UI decisions** section or `UX:` criteria (except from a `Design:` file, see *Design file*) and you do not launch the Designer: when `ui: true` and `agents.designer.enabled` is `true`, the launching skill runs the Designer after you. Body: Abstract (what, why, for whom, 2–5 sentences); Requirements; Acceptance criteria; Architectural decisions (choices and why, not a tutorial). Keep it short. Paths are constraints (“do not change X”), never a step list. Do not write a file-by-file or line-level implementation recipe.
+
+**Bug task** (`type: bug`): under **Requirements** state the steps to reproduce, the expected behaviour, the actual behaviour and the environment. Write a fact nobody gave as `unknown`; never invent it. Whether it becomes a `Q<n>` follows Questions. You do not reproduce the defect. No extra section heading.
 
 **Docs task** (the task changes only documentation pages): Requirements name the audience, the document type (tutorial, how-to, reference or explanation) and the source of truth the content must match (code paths, an OpenAPI file, CLI `--help`). `type` is `feature` for new or changed content and `bug` for wrong or broken content. The pages count as application code: you do not edit them. Content and navigation-entry changes are `ui: false`; `ui: true` only when the task changes the site’s components, theme or interaction.
 

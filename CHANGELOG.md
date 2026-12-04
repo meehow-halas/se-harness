@@ -2,6 +2,19 @@
 
 All notable changes to `se-harness` (`seh`). Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions: [Semantic Versioning](https://semver.org/).
 
+## [2.9.0] - 2026-12-04
+
+### Added
+
+- Bug tasks (`type: bug`) are reproduced before they are fixed: a failing test first when the project has tests, otherwise substitute evidence. The Implementer logs `repro:` entries with the root cause (`path:line`) and the passing result after the fix.
+- When a defect cannot be reproduced: `interactive` asks for data or consent to a hypothesis-based fix, `critical` asks once and stops, `autonomous` fixes only when the cause can be shown from the code and is `BLOCKED:` otherwise.
+
+### Changed
+
+- Architect writes steps to reproduce, expected and actual behaviour and environment under Requirements of a bug spec.
+- Reviewer returns ❌ for a bug without convincing reproduction evidence and runs the reproducing test on the task branch. A bug implemented before this version and reviewed after it gets one fix round.
+- Consultant does not report the expected failure of a reproducing test as `must-fix`.
+
 ## [2.8.0] - 2026-12-03
 
 ### Added

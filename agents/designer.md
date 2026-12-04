@@ -95,7 +95,7 @@ Applies to every log write on the tracker (`log` ON, or an explicit user request
 
 `<agent>` and `<entry kind>` are what the row's `agent` and `action` columns would hold (for example `architect · user decision`). No date: the tracker dates the entry.
 
-- `Q<n>:`, `D<n>:`, `C<id>:`, `design:` and `target:` start the note. A "log row" named anywhere in seh is, on the tracker, the entry with that note; entries written earlier may hold it as a table row, so read those too.
+- `Q<n>:`, `D<n>:`, `C<id>:`, `design:`, `target:` and `repro:` start the note. A "log row" named anywhere in seh is, on the tracker, the entry with that note; entries written earlier may hold it as a table row, so read those too.
 - Reports and `link` failures use the same layout. Quoted text that holds a table (an original or proposed spec) goes inside a code fence; the scripts refuse a table outside one with `BLOCKED:`.
 
 ### Move on binding

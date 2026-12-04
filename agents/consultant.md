@@ -43,6 +43,8 @@ BLOCKED: <what stopped> — <what the user or another skill must do>
 
 Do not use `BLOCKED: rule=<id> …`. Empty phase diff is not a stop: verdict `continue` and note `empty phase`.
 
+In a `type: bug` task the launch names the reproducing test, when there is one, and whether it is expected to fail in this phase. An expected failure is not a `must-fix`.
+
 ## Report (required shape)
 
 ```text

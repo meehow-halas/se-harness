@@ -146,7 +146,7 @@ R5 applies to Reviewer (including interactive acceptance): stop the pipeline and
 
 ### 4. Open ❌ → Implementer (those items only), then Reviewer again
 
-Max **three** Reviewer rounds total for this task (count Reviewer reports in the log plus this run). The same ❌ with no code change ends the loop: report and stop.
+Max **three** Reviewer rounds total for this task (count Reviewer reports in the log plus this run). The same ❌ with no code change ends the loop: report and stop. In a `type: bug` task a new `repro:` log entry counts as a change.
 
 Apply the Implementer procedure inline in this session with **only** the open ❌ items. Consultant runs again only on phases those fixes belong to (Implementer’s caps). Then Reviewer again.
 
