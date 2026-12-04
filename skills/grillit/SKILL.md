@@ -7,7 +7,7 @@ description: CRUD brainstorm members, build app context, and run a consult round
 
 Members, app context, and a consult. Orchestrate the round. Do **not** role-play personae or the facilitator. Do not put a facilitator in `agents/`. Do not invent CLI commands. `/{{prefix}}setit-se` does not edit members.
 
-Orchestration: follow `.seh/references/orchestration.md` (R1–R9, X1–X4). The rules below add to it.
+Orchestration: follow `.seh/references/orchestration.md` (R1–R10, X1–X4). The rules below add to it.
 
 Stops (not questions) are one line:
 
@@ -26,6 +26,14 @@ Templates live under `.seh/brainstorm/` (package `brainstorm/`): `member.md`, `p
 ## Guard
 
 Before any work, R8 applies (`.seh/references/orchestration.md`): the four checks in that order; the first failing check stops the run. This skill launches the Architect, so check 4 applies.
+
+In a workspace root (`seh.workspace.json` here) select the project first and run the guard for it: R10 in `.seh/references/orchestration.md`. This skill works on **one** project per call (**Workspace**).
+
+---
+
+## Workspace
+
+Only in a workspace root (R10). One project per call: its `harness.config.json`, `docs/` and `agents.brainstorm`. Live files are kept apart per project: members in `<brainstormDir>/members/<project>/<id>.md` and app context in `<brainstormDir>/app-context/<project>.md`; use these paths wherever this skill names the single-project ones, and never read or delete another project's files. Settled records go to the project's `docs/brainstorm/`. `agents.brainstorm.model` is shared: write a confirmed change into **every** project's config. `consult` and `members` stay per project. The Architect launch carries `Project:` and `Project dir:`.
 
 ---
 

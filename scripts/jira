@@ -4,6 +4,9 @@
 # They do not compose curl. Token stays in harness.credentials.local.json.
 
 . "$(dirname "$0")/lib-jira.sh"
+# jira|ado <verb> <key>: the task is the second argument.
+SEH_TASK_POS=2
+. "$(dirname "$0")/lib-project.sh"
 
 usage() {
   blocked "unexpected arguments" "usage: jira meta|get|create|set|comment|transition|link ..."

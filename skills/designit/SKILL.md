@@ -21,13 +21,15 @@ Shape: `.seh/references/BLOCKED.md`.
 
 Before any work, R8 applies (`.seh/references/orchestration.md`): the four checks in that order; the first failing check stops the run.
 
+In a workspace root (`seh.workspace.json` here) select the project first and run the guard for it: R10 in `.seh/references/orchestration.md`. The design file belongs to one project: `docs/designs/` and a `Design:` path are in its directory. A request for several projects is several requests. In the offered commands write the file as `<project dir>/docs/designs/<slug>.design.md`: that path selects the project; `Design:` in a launch stays relative to the project.
+
 This skill also checks, after the VERSION checks and before the live-agent check: if `agents.designer.enabled` is not `true`:
 
 ```text
 BLOCKED: the Designer is disabled — enable it in /{{prefix}}setit-se
 ```
 
-Orchestration: follow `.seh/references/orchestration.md` (R1–R9, X1–X4). The rules below add to it.
+Orchestration: follow `.seh/references/orchestration.md` (R1–R10, X1–X4). The rules below add to it.
 
 ## Mode
 

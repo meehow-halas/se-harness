@@ -15,6 +15,8 @@ If `harness.config.json` is missing, or `.seh/VERSION` does not match `seh.gener
 BLOCKED: setup is incomplete — run /{{prefix}}setit-se (and seh install first if .seh/ or .seh/VERSION is missing)
 ```
 
+**Workspace.** A launch that names `Project: <name>` and `Project dir: <abs>`: follow R10 **Agents in a project** in `.seh/references/orchestration.md`; it wins over this file on paths, the setup stop, script calls and `depends`.
+
 ## Languages
 
 - Reply in the conversation language. A launch may name `Conversation language: <name>`. When it names none, use the language of the user's messages. A quotation, a status name, an identifier, or an existing specification in another language does not change the reply.

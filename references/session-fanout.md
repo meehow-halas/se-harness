@@ -71,6 +71,18 @@ Stop the whole fan-out and report when `ready` is empty and no session is runnin
 
 One table: key, session link (`[title](#local_<id>)`), state (done, `BLOCKED: ...`, `Q<n>`, waiting, queued). Do not relay `Q<n>` answers: the user answers in that session. In `autonomous` mode the report asks nothing: no follow-up question, no choice buttons.
 
+## 7. Workspace
+
+Applies only with `seh.workspace.json` in the root (orchestration R10). Sections 1–6 hold, with these differences. Keys are `<project>/<key>` and may span projects.
+
+- **Resolve** each key in its project, with that project's config. A key of a project with git or `worktree` disabled needs no refusal here: the planner places it.
+- **Target branch:** one name for the run; `.seh/scripts/start-target --project <name> <branch>` once per project with a key (git and `worktree` enabled), before its first `start-task` or child. A generated name is taken when `start-target --project <name> <branch> --check` prints `exists: yes` in **any** of those projects: check all of them before choosing.
+- **Plan:** pass qualified keys to `fanout-plan` (no `--project`) in `--keys`, `--depends`, `--done` and `--running`; an unqualified dependency is in the key's project. A dependency outside the invocation passes when the gate for it does (`dep-state`, orchestration R10); then pass it in `--done`. `runit`: pass `--depends` for sibling dependencies when a key's project has git or `worktree` disabled; otherwise a key with an unfinished sibling dependency is not started, as in section 2.
+- **Mixed plan:** besides `ready` (sessions, or printed commands on a `manual` host) the planner may print `sequential:` (projects whose keys cannot have sessions) and `ready_parent:` (the one such key to run in this session now). Run that key here, as the `sequential` bullet of section 2 says, then plan again; start the `ready` sessions first. `mode: sequential` means every project is sequential: run `ready` here one at a time.
+- **Parent worktrees** (`doit`, `checkit`): `.seh/scripts/start-task --project <name> <task>` (with `--existing` or `--target` as above); `Worktree:` is the path it prints.
+- **Child prompt:** the same lines; the invocation carries the qualified key (`/{{prefix}}runit api/<KEY>`) and no `Project:` line is added. `title`: `<skill> <project>/<KEY>`. `background` names the project and its directory. The child starts in the root.
+- **Between waves:** `pr-state --project <name> <task>`; the base branch it is compared with is that project's `agents.baseBranch`.
+
 ## Rules
 
 - Children never spawn children. A session whose prompt has the line `Fan-out child: yes` runs exactly its one key in place: it never runs this procedure and never calls `start_session`. Subagents (Architect, Designer, Implementer, Consultant, Reviewer, brainstorm personae launched as subagents) are not sessions and are allowed inside a child, as in a normal single-key run.

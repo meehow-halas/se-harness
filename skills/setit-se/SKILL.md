@@ -39,6 +39,8 @@ These are the only two reasons for that stop. Check each with its own plain comm
 
 Git is optional. A project that is not a git repository is normal (git disabled, `agents.baseBranch` empty), never a `BLOCKED`. When a later step needs to know, probe git alone with `git rev-parse --is-inside-work-tree 2>/dev/null || echo no-git` and treat `no-git` as “git not detected”.
 
+**Workspace check (before step 3).** One seh install can serve several projects. If `seh.workspace.json` exists here → **Workspace** → **Later run**. If it is missing, `harness.config.json` is missing, this directory is not a git repository and at least one first-level subdirectory is a git repository → **Workspace** → **Detection**. Otherwise, and when the user declines the workspace, continue with step 3: nothing in **Workspace** applies.
+
 3. If `harness.config.json` is **missing** → **First run**. If it is **present** → **Later run**.
 
 Do not overwrite keys the user did not confirm. Do not regenerate generated files as a silent first-run repeat. A later-run template mismatch (`.seh/VERSION` ≠ `seh.generatedFrom`) is not a first-run repeat: finish incomplete role `model` maps first, then regenerate live agents, work skills, and rules, then continue the later-run path.
@@ -514,6 +516,75 @@ When the table has a row with `agentFormat` `codex-toml` or a `hooksMatcher`, sa
 ### OMP notice
 
 When the table has a row with `hooksShape` `omp-extension`, say once, after generation: the update check runs at the next `omp` start (the extension `.omp/extensions/seh-check-update.js` shows its notice with `ctx.ui.notify`). Work skills are invoked as `/<prefix><name>`, and also as `/skill:<prefix><name>`. In this repo the seh `reviewer` agent overrides OMP's bundled `reviewer`. Skill aliases from `.claude/skills` and `.agents/skills` are hidden through `.omp/settings.json` (`skills.ignoredSkills`), so the same skill is not listed twice.
+
+---
+
+## Workspace
+
+Reached only from **Entry** → **Workspace check**. The **workspace root** is the current directory: not a git repository, holding `.seh/`, the host files, `seh.workspace.json`, a root `AGENTS.md` / `CLAUDE.md` and the **projects** as subdirectories. The root is never a project: write no `harness.config.json`, task files, PRD, `CHANGELOG.md` or lessons there. The other sections of this skill apply as written, with the differences below.
+
+### Detection
+
+1. For each first-level subdirectory (skip hidden ones), probe on its own: it is a candidate when `git -C <dir> rev-parse --show-toplevel 2>/dev/null` is that directory. Never `cd <dir> && git`.
+2. Leave a candidate with its own `.seh/` out of the list and warn, one line each: `<dir> has its own seh install — it is not a workspace project`. If no candidate is left, say that no workspace can be made here and continue with the single-project flow.
+3. One question: show the list as `name → directory` (name = directory name) and offer the workspace. The user may accept, drop entries, rename a project, add a deeper repository by its path, or decline. Declined: go back to **Entry** step 3.
+4. Check every entry: the name has only letters, digits, `.`, `_`, `-`, starts with a letter or digit and is unique (a directory name that breaks this: ask for a name); the directory is relative to the root without `..`, unique, the top level of its own git repository and has no `.seh/`. Refuse an entry that breaks a rule, say which, and ask again.
+5. Write `seh.workspace.json` from `.seh/references/seh.workspace.json`, for example `{ "projects": { "api": "api", "web": "apps/web" } }`. Then run `node .seh/scripts/workspace.cjs projects .`; a failure names the entry: fix it with the user before going on.
+6. Continue with **First run**.
+
+### First run
+
+Nothing is generated until every project's config is written.
+
+**Role models, once.** Ask **per-host confirm** (**Role model maps**) before the first project. The live agent files are shared, so write the same `agents.roles.<role>.model` into **every** project's config. The same holds for `agents.brainstorm.model`: setup does not ask it here, but a value one project has is written into all. Existing configs that disagree on either: show the values, ask once which holds, write it to all. Other `agents.roles.<role>` keys (`rules`, `checklist`) stay per project.
+
+**Projects, one by one**, in registry order. Name the project in every question. For each, with its directory in the place of the project root:
+
+- **First run** steps 1 and 2.
+- **First run** step 3 without the role models: Designer switch, content language, base branch (probe with `git -C <dir>`), git operations, change record (check `<dir>/CHANGELOG.md`), project rule, packs. From the second project on, offer the previous project's answer with each question: a clear `same` or yes takes it, anything else is a new answer, an empty or unclear reply is asked again. State what this repo suggests when it differs. Nothing is written for a project without the user's reply.
+- Write `<dir>/harness.config.json` from the skeleton, `seh.generatedFrom` = the trimmed root `.seh/VERSION`. No config is shared or inherited.
+- Ensure `<dir>/.gitignore` has the line `harness.credentials.local.json` (create the file when missing; change no other line).
+
+A listed project that already has a `harness.config.json`: do not repeat its first run. Keep its values, complete it as in **Later run** (migrations and missing keys), and set `seh.generatedFrom`.
+
+**Root generation, once** (**Root generation** below), after the last config.
+
+**Root `AGENTS.md` / `CLAUDE.md`.** **First run** step 5 on the root files. The proposed `AGENTS.md` also gets `.seh/references/AGENTS.workspace.md`, with `{{projects}}` replaced by one table row per project (`| name | directory |`), and, on a `rulesIndex` `agents-md` row, the seh-managed rules section, whose entries include the pointer rules.
+
+**Then per project**, in order:
+
+1. **First run** step 5 on that project's files, with `.seh/references/AGENTS.project.md` (`{{name}}` replaced) appended to the proposed body and without the seh-managed rules section. Every project gets `CLAUDE.md` → `AGENTS.md` (symlink, else an independent file with the same body), whether or not it had `.claude/` or `CLAUDE.md`.
+2. **Tracker offer** (step 6). Config and `harness.credentials.local.json` are the project's, and `meta` runs from the root: `.seh/scripts/jira meta --project <name>` or `.seh/scripts/ado meta --project <name>`. From the second project on, offer the previous tracker kind, connection keys, actions and mappings as defaults; check mappings against this project's `meta`. Never read or copy a token from another project: the user pastes it into this project's file.
+3. **Project PRD (create)** (step 7) when that project has none: `/{{prefix}}scopeit` **Create** mode with every path and its config guard in the project directory. Hold its `/{{prefix}}planit` question and ask it once after the last project.
+
+Commit nothing in any repository.
+
+### Root generation
+
+**Generation** into the **root** host trees, with these differences. Run its commands from the root.
+
+- **Live agents, work skills, hooks and host commands**: once. Role models come from any project's config (they are equal). An old prefix is every `seh.generatedPrefix` in a project config that differs from `.seh/PREFIX`: clean up each. Afterwards write `seh.generatedFrom` and `seh.generatedPrefix` into **every** project's config.
+- **Rule packs**: detect each project on its own and state the set per project. One rule file per pack, for the projects that use it: for each such project put its directory in front of every `paths:` glob of the pack (`**/*.ts` → `apps/web/**/*.ts`; a docs or monorepo tree goes after the project directory; a pack without `paths:` gets `<dir>/**`). A project's `packsIgnored` removes only that project; a pack no project uses gets no file. Under the frontmatter of every `seh-*` pack rule add the line ``Applies only to these projects: `api` (`api/`), `web` (`apps/web/`).`` with the projects of that file: scope is advisory or absent on some hosts. The docs directory exclusion question is asked per project and changes that project's file.
+- **Pointer rules**: on every row with `projectPointer` `true`, one file per project, `<rulesDir>/seh-project-<name><rulesExt>`, from `.seh/references/project-pointer.md` with `{{name}}` and `{{dir}}` replaced. Frontmatter by `rulesExt` as for packs (`.mdc`: `description`, `globs`, `alwaysApply: false`). On a `rulesIndex` `agents-md` row pass these files to `rules-section` with the pack rules, so each is an entry in the root `AGENTS.md` section. They are `seh-*` files: a regenerate rewrites them. Do not copy a project's instructions into the rule.
+- **Lesson rules**: run `.seh/scripts/lessons-render` in the root, once, after the rules. It renders the lessons of every project. Never run it inside a project.
+- `rulesIndex` `agents-md` and OpenCode `instructions` act on the root `AGENTS.md` and `.opencode/opencode.json`.
+
+### Later run
+
+First run `node .seh/scripts/workspace.cjs projects .`. On failure: say what it printed and fix `seh.workspace.json` with the user before anything else.
+
+1. A listed project without `harness.config.json` (added by hand, or setup was interrupted): run the **First run** parts for it (its questions with another project's answers as defaults, role models copied from the existing configs; then its agents files, tracker offer and PRD), then **Root generation**. When no project has a config, run the whole **First run**.
+2. Incomplete role `model` maps, or projects that disagree on a role or brainstorm model: finish or ask which value holds, once, and write it to **every** project. A changed role model rewrites that live agent in the root.
+3. If **any** project's `seh.generatedFrom` ≠ the root `.seh/VERSION`, or its `seh.generatedPrefix` ≠ `.seh/PREFIX`: **Root generation** and update **every** project's config. For a version change give the rename message of **Later run** and mention that no `AGENTS.md` was rewritten.
+4. **Missing generated files (repair)**: check the root host trees, also the pointer rule of every project on every `projectPointer` row.
+5. Status migration, tracker write migration, unanswered tracker actions and missing keys: per project, naming it.
+6. `CLAUDE.md` missing in the root (with `.claude/` present) or in any project: create it as on a later run.
+
+Then **one change at a time**, as in **Later run**. A parameter change first asks which project (skip the question when the user named it). Shared values are not per project: role models and `agents.brainstorm.model` are written to every config. A tracker change runs `meta` with `--project <name>`. A change of `packsIgnored` or of a project's frameworks reruns **Root generation** for rules.
+
+- **Add a project**: when the user asks. If the root holds git repositories that the registry does not list, name them in one line; do not nag. Check the entry (**Detection** step 4), write the registry, then step 1 above, and update the project table in the root `AGENTS.md`.
+- **Remove a project**: confirm, drop it from `seh.workspace.json`, run **Root generation** (its rules, pointer rules and lessons go away) and update the project table. Leave every file in its repository. The last project cannot be removed; to end the workspace use `seh uninstall`.
+- Updating the project table is the only edit of an existing `AGENTS.md` besides the seh-managed rules section: show the changed `## Workspace` section and write it after acceptance.
 
 ---
 

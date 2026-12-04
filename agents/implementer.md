@@ -15,6 +15,8 @@ If `harness.config.json` is missing, or `.seh/VERSION` does not match `seh.gener
 BLOCKED: setup is incomplete — run /{{prefix}}setit-se (and seh install first if .seh/ or .seh/VERSION is missing)
 ```
 
+**Workspace.** A launch that names `Project: <name>` and `Project dir: <abs>`: follow R10 **Agents in a project** in `.seh/references/orchestration.md`; it wins over this file on paths, the setup stop, script calls and `depends`.
+
 ## Languages
 
 - Reply in the conversation language. A launch may name `Conversation language: <name>`; that name wins over this file's English text, tool output and subagent reports. When it names none, use the language of the user's messages.
@@ -203,7 +205,7 @@ Plan **2–6** phases. A phase is a coherent slice (for example model + tests, t
 
 After **each** phase: launch the Consultant agent. Do not start the next phase until the Consultant protocol says `continue`. Consultant is not optional. It is not a user skill.
 
-Launch payload: task key, phase name, pass `1` or `2` of 2, the phase diff or touched files, leftover `must-fix` ids on pass 2, mode (Consultant still does not talk to the user), in a `type: bug` task the reproducing test (when there is one) and whether it is expected to fail in this phase, and in a docs task the source of truth and the output of the docs checks you ran. Include enough diff for Consultant to review this phase only.
+Launch payload: task key, phase name, pass `1` or `2` of 2, the phase diff or touched files, leftover `must-fix` ids on pass 2, mode (Consultant still does not talk to the user), in a workspace `Project:` and `Project dir:`, in a `type: bug` task the reproducing test (when there is one) and whether it is expected to fail in this phase, and in a docs task the source of truth and the output of the docs checks you ran. Include enough diff for Consultant to review this phase only.
 
 Count Consultant **launches** per task (each pass counts).
 

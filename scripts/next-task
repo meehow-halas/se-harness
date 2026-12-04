@@ -7,6 +7,8 @@
 # work tree: the task directories only, nothing written.
 
 . "$(dirname "$0")/lib.sh"
+SEH_TASK_POS=0
+. "$(dirname "$0")/lib-project.sh"
 
 if [ $# -gt 0 ]; then
   blocked "next-task takes no arguments" "usage: next-task"

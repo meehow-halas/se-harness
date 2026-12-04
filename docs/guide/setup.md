@@ -112,6 +112,52 @@ Then ask the assistant, in the project, to set it up (`/_setit-se`). This one sk
 2. In `harness.config.json`, set `seh.generatedFrom` to `""`.
 3. Ask for setup again (`/_setit-se`). It sees the mismatch and regenerates live agents, work skills, and rule packs in every host tree. Your config values, including role models, are kept.
 
+## Workspace: several projects
+
+One install for several projects. The **workspace root** is a directory that is not a git repo; each project below it is its own git repo with its own `origin`, base branch, worktrees and PRs.
+
+```text
+shop/                      workspace root: .seh/, host files, seh.workspace.json, AGENTS.md
+├── api/                   git repo: harness.config.json, docs/, CHANGELOG.md
+└── apps/web/              git repo: harness.config.json, docs/, CHANGELOG.md
+```
+
+Run `seh install` in the root, open the assistant on the root, and run `/_setit-se`:
+
+1. It lists the first-level git repos and offers the workspace. You accept, drop entries, rename a project or add a deeper repo. A subdirectory with its own `.seh/` is left out: seh is installed only in the root. If you decline, the normal single-project setup runs.
+2. It writes the registry:
+
+   ```json
+   { "projects": { "api": "api", "web": "apps/web" } }
+   ```
+
+3. Role models are asked once. The other questions are asked per project, with the previous project's answer offered. Each project gets its own `harness.config.json`, tracker connection and credentials file. Nothing is inherited.
+4. Agents, skills, rule packs and lessons are generated once, in the root. Rules are scoped to the projects that use them. Each `AGENTS.md` (root and projects) is shown before it is written. Nothing is committed in any repo.
+
+Later runs of `/_setit-se` in the root: a change asks which project; add a project when you want it; removing one drops it from the registry and the generated rules and leaves its files. After a package update, one run regenerates the root files for all projects.
+
+How to work in it: [Workspace](workflow.md#workspace). `seh uninstall` runs in the root and removes nothing inside projects.
+
+### Limits per host
+
+Checked 2026-12-04 with headless runs; Codex from its documentation only, never run. Details: [PRD](../prd.md), **Hosts in a workspace root**.
+
+| Host | What to expect |
+|------|----------------|
+| Claude Code | A project's instructions load through its `CLAUDE.md`. `cd <dir> && git` asks for approval even with allow rules; seh uses `git -C <dir>`. Edits in task worktrees prompt, as in a single project. |
+| Cursor Agent | Project `AGENTS.md` is reached through the pointer rule only. Rules attach on file reads, not shell reads. Commands outside your allowlist are rejected in print mode; no seh script was seen running from inside a project. `.seh/` shows up in search. |
+| OpenCode | All project rules are always loaded. `.seh/` shows up in search. The session-start update notice was not observed under `opencode run` (also in a single project). |
+| OMP | Project `AGENTS.md` is reached through the pointer rule only; rule scope is advisory. |
+| Codex | Trust the root and review the hook in `/hooks`. No path-scoped rules. Writes to a project's `.git` (task worktrees) are unverified. |
+
+On Claude Code, allow rules that keep a workspace run from stopping on every script and git call (adjust to your policy; not verified as a complete set):
+
+```json
+{ "permissions": { "allow": ["Bash(.seh/scripts/*)", "Bash(git -C:*)"] } }
+```
+
+`Bash(git -C:*)` allows every git command in any directory. Leave it out if you want to approve git yourself.
+
 ## Uninstall
 
 Same source as install:

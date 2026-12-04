@@ -9,7 +9,7 @@ Fan-out run for **specced** tasks. For each task the parent starts one session t
 
 Missing spec or prompt: `shipit` never runs Architect. Use `/{{prefix}}planit <KEY>`. A specced task with `ui: true`, the Designer enabled, and no **UX/UI decisions** section is not blocked here: its `/{{prefix}}runit` child starts at the first missing stage, the Designer (the parent never runs it).
 
-Orchestration: follow `.seh/references/orchestration.md` (R1–R9, X1–X4). The rules below add to it. Do not invent CLI commands.
+Orchestration: follow `.seh/references/orchestration.md` (R1–R10, X1–X4). The rules below add to it. Do not invent CLI commands.
 
 Stops (not questions) are one line:
 
@@ -36,6 +36,18 @@ BLOCKED: /{{prefix}}shipit needs worktree, commit, push and pr enabled — chang
 ```
 
 An explicit user request does not satisfy this requirement. A disabled tracker action or git operation is off automatically only: a child does it on the user's explicit request made in that child's session (agent files, `--user-request`). The parent never adds `--user-request` and adds no line to the child prompt for it.
+
+## Workspace
+
+Only in a workspace root (R10). Keys are `<project>/<key>` and may span projects; the rules below hold per project, with that project's config, and scripts take `--project <name>` (`fanout-plan` takes qualified keys instead). Differences:
+
+- **Guard:** select the keys first. Every project with a key in the run must pass the guard and have git with all four operations; the `BLOCKED:` line names the project. A project without a key needs neither.
+- **Key selection** without keys: every `todo` task with spec and prompt of **all** projects. A project whose tracker has `status` ON needs keys: `BLOCKED: /{{prefix}}shipit needs keys for project <name> — name the keys`.
+- **`depends`:** cross-project edges are `--depends p1/K1:p2/K2`. A dependency outside the invocation is judged in its own project: **Resolve** as written, with that `--project`; with a target, `--target` only when that project has a key in the run. When that project has git or the `pr` operation off, there is no pull request to read: judge it with `.seh/scripts/dep-state <project>/<key>` without `--target` (`satisfied: yes`).
+- **Target branch:** the same name in every project with a key (a generated one must be free in all of them, section 7); `start-target` once per such project, before any session. A final pull request, when asked, is one per such project.
+- **Go-ahead:** show each project's base branch. Record base and target commits per project (`git -C <dir> rev-parse origin/<base>`).
+- **Run report:** one in `docs/run-reports/` of **each** project with a key, covering its tasks and naming the cross-project edges; commits and branches in it are that project's. The end report lists every report path.
+- Children start in the root with the qualified key (`.seh/references/session-fanout.md`, section 7).
 
 ## Mode
 

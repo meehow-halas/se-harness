@@ -23,6 +23,8 @@ Shape: `.seh/references/BLOCKED.md`.
 
 Before any work. Check in the order below; the first failing check stops the run. Compare `.seh/VERSION` and `seh.generatedFrom` after trimming whitespace.
 
+In a workspace root (`seh.workspace.json` here) select the project first and run the guard for it: R10 in `.seh/references/orchestration.md`. The PRD, `agents.docs` and the repo you read are that project's; one project per call. Called from `/{{prefix}}setit-se`, the project is the one it names.
+
 1. If `.seh/` or `.seh/VERSION` is missing:
 
 ```text

@@ -12,7 +12,7 @@ Mode from intent: `autonomous` if the user asked, in any language, for work with
 
 ## R3 Launch payload
 
-One list for every agent launch: `Mode:`; task key; `Conversation language: <name>` (always); `Worktree: <abs>` (Implementer and Reviewer only); `Target branch: <branch>` (only with a target); `Design: <path>` (Architect, only when the user named one); `User approval: <words>` (Architect for an existing-spec overwrite, Designer); `User acceptance: <words>` (Reviewer); `User write request: <words>` (only under R7). Nothing else. The Consultant launch is not in this list: its payload is in the Implementer file (*Phases and Consultant*).
+One list for every agent launch: `Mode:`; task key; `Conversation language: <name>` (always); `Worktree: <abs>` (Implementer and Reviewer only); `Target branch: <branch>` (only with a target); `Design: <path>` (Architect, only when the user named one); `User approval: <words>` (Architect for an existing-spec overwrite, Designer); `User acceptance: <words>` (Reviewer); `User write request: <words>` (only under R7); `Project: <name>` and `Project dir: <abs>` (only in a workspace, R10). Nothing else. The Consultant launch is not in this list: its payload is in the Implementer file (*Phases and Consultant*).
 
 ## R4 Follow the live agent file
 
@@ -61,6 +61,40 @@ BLOCKED: live agents are missing — run /{{prefix}}setit-se
 ## R9 Fan-out child line
 
 If the prompt has `Fan-out child: yes`, run only the one key here and skip the multi-key procedure, including `start-task` and `start_session` for other keys. Otherwise follow `references/session-fanout.md`.
+
+## R10 Workspace
+
+Applies only when the session's directory holds `seh.workspace.json`: the **workspace root**, one seh install for several projects, each a separate git repo. Without that file nothing in R10 applies. In a workspace R10 wins over what skills and agents say about paths, the guard and script calls.
+
+**Registry.** Run `node .seh/scripts/workspace.cjs projects .` first. On failure stop: `BLOCKED: seh.workspace.json: <what it printed> — run /{{prefix}}setit-se`.
+
+**Project selection**, before the guard. In this order: `<project>/<key>` names it; else the request names a project, names a path under one project directory, or its content points to exactly one; else a bare key that exactly one project holds (spec basename, `tracker:` line or task worktree). Otherwise ask one question listing the project names; `autonomous`: `BLOCKED: project is ambiguous — name it as <project>/<key> or by name (<names>)`. A request that needs several projects selects each project the user named; ask before adding another (`autonomous`: leave it out and say so). Never guess. An unknown name is `BLOCKED:` with the project names.
+
+**Guard.** R8 runs for each selected project: `.seh/VERSION` and live agents in the root; `harness.config.json` and `seh.generatedFrom` in the project directory. The fix is always `/{{prefix}}setit-se` in the root. A stop for one project does not stop the keys of others.
+
+**Paths.** After selection, every project path a skill or agent names (`harness.config.json`, `harness.credentials.local.json`, `AGENTS.md`, `CLAUDE.md`, `CHANGELOG.md`, `docs/…`, application code, "the launch checkout", "the repo") is in that project's directory, or in the task worktree. `.seh/`, `seh.workspace.json` and the host directories stay in the root. Read the project's `AGENTS.md` before working there: not every host loads it. Search hits under `.seh/` are not project code. Scoped rules may not attach to a shell read: read files with the file tool.
+
+**Task names.** `<project>/<basename>` (or `<project>/<issue key>`) in what the user and reports see and in `depends` across projects. Branch, worktree, file names and `Worktree:` use the basename. Numbers are per project.
+
+**Scripts and git.** Call `.seh/scripts/` from the root with `--project <name>` right after the script name (`.seh/scripts/start-task --project api <task>`). Where the step runs from a task worktree, also `--worktree <abs>` (`.seh/scripts/return-to-base --project api --worktree <abs>`); relative path arguments then resolve there. This covers `jira` and `ado`. Not scoped: `check-update`, `fanout-plan` (qualified keys) and `lessons-render` (no arguments, in the root). Address git as `git -C <dir>`, never `cd <dir> && git`. A task worktree is under the project's git common dir (`git -C <project dir> rev-parse --path-format=absolute --git-common-dir`, then `seh-worktrees/<task>`). Project tests and checks run in the project directory or its worktree, in a subshell (`(cd <dir> && <check>)`): the session's shell stays in the root, where `.seh/scripts/` resolves.
+
+**`depends`**, for skills and agents alike. An unqualified entry, or one prefixed with the task's own project, is in that project: the **`depends` gate** of the agent files as written, on the unprefixed key. An entry `<project>/<key>` of another project: run `.seh/scripts/dep-state <project>/<key>`; it passes only on `satisfied: yes`. With a target branch, first run `.seh/scripts/start-target --project <project> <branch> --check`: only on `exists: yes` add `--target <branch>` to `dep-state`; any other answer (`exists: no`, git disabled, `BLOCKED:`) means no `--target`. A `BLOCKED:` from `dep-state` or an unknown project is a stop.
+
+**Launch.** Every agent launch, Consultant included, adds `Project: <name>` and `Project dir: <abs>`; an inline Implementer takes the same two values. One pair per launch, except an Architect launch for a cross-project request: one pair per selected project.
+
+**Cross-project work.** The Architect splits it into one task per selected project, with `depends: <project>/<basename>` across them. `/{{prefix}}planit` runs the Designer for each of those specs that needs it. `/{{prefix}}runit` runs one task: when the Architect wrote more than one, stop after it, report the tasks and their `depends`, and offer `/{{prefix}}shipit` with the qualified keys, or `/{{prefix}}runit <project>/<key>` one by one in dependency order.
+
+**Several keys** may span projects and always follow `.seh/references/session-fanout.md`, section 7, which decides per project from that project's git settings and replaces the skill's own enabled / disabled test. Commands printed for the user carry qualified keys.
+
+### Agents in a project
+
+For an agent whose launch names `Project: <name>` and `Project dir: <abs>`:
+
+- **Paths**, **Task names** and **Scripts and git** above apply. Read `harness.config.json` and `AGENTS.md` in the project directory (or the task worktree); its setup stop compares `seh.generatedFrom` there with the root `.seh/VERSION`. The config of one project says nothing about another.
+- **`depends`** above applies.
+- **Architect.** Write each task into its own project, with that project's config, tracker, `next-task` and content language. With several pairs, split into one task per project, record cross-project order in `depends` as `<project>/<basename>`, and `link` only tasks of one project. Never write into a project no pair names: when the work needs one, that is a `Q<n>` (`autonomous`: record in the log and the report that the project needs a task; write nothing there).
+
+A launch in a workspace root without those two lines: `BLOCKED: the launch names no project — relaunch with Project: and Project dir:`.
 
 ## X1 Offer the next step
 

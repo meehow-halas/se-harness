@@ -5,6 +5,8 @@
 # user's explicit request.
 
 . "$(dirname "$0")/lib.sh"
+SEH_TASK_POS=1
+. "$(dirname "$0")/lib-project.sh"
 
 git_gate
 require_git

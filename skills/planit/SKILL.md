@@ -21,7 +21,9 @@ Shape: `.seh/references/BLOCKED.md`.
 
 Before any work, R8 applies (`.seh/references/orchestration.md`): the four checks in that order; the first failing check stops the run.
 
-Orchestration: follow `.seh/references/orchestration.md` (R1–R9, X1–X4). The rules below add to it.
+In a workspace root (`seh.workspace.json` here) select the project first and run the guard for it: R10 in `.seh/references/orchestration.md`. A cross-project request: one Architect launch with a `Project:` / `Project dir:` pair per selected project; then **Launch Designer** applies to each spec written, and the offer names the qualified keys (R10 **Cross-project work**).
+
+Orchestration: follow `.seh/references/orchestration.md` (R1–R10, X1–X4). The rules below add to it.
 
 ## Mode
 

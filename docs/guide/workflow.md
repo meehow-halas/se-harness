@@ -63,6 +63,20 @@ For a project that does not allow automatic merges into its main branch, a run c
 | `<KEY> targets <logged> — rerun /_shipit naming that branch` | `/_shipit` without a branch, for a task that has one logged |
 | `<task> has a PR into <other>, not into <branch> — …` | The task's PR goes into a branch this run does not work against |
 
+## Workspace
+
+In a [workspace](setup.md#workspace-several-projects), open the assistant on the root.
+
+- **Choosing a project.** Name it or the task: "add a health endpoint in api", `/_doit web/003-banner`. A skill takes the project from your words and the registry. Unclear: it asks once; with "don't ask me" it stops with `BLOCKED: project is ambiguous`.
+- **Task names** are `<project>/<basename>`. Numbers are per project, so `api/001-…` and `web/001-…` are different tasks.
+- **A request across projects.** "Add endpoint X in api and show it in web" gives one task per project; the `web` spec has `depends: [api/<basename>]`. `/_runit` stops after the specs and offers `/_shipit` or one `/_runit` per task.
+- **Several keys** may span projects: `/_runit api/001-endpoint web/001-show`. A project with git or `worktree` off runs its tasks one at a time in your session.
+- **`/_shipit`** needs all four git operations in every project with a task in the run. A `web` task starts after the `api` task it depends on is merged. The run report is written into each of those projects. A [target branch](#target-branch) has the same name in all of them.
+- **`/_grillit`**, **`/_scopeit`**, **`/_learnthelesson`** work on one project: its members, PRD and lessons.
+- **Scripts** by hand, from the root: `.seh/scripts/next-task --project api`.
+
+Known limit: with a target branch, an old branch of the same name in a project outside the run can keep a dependency on that project from passing. Use a new branch name or delete the old branch.
+
 ## Agents
 
 Exactly five product agents. Brainstorm members are not agents and are not `@`-addressable. Interview defaults depend on the host (see [Models per host](hosts.md#models-per-host)); config stores a map, not one string per role.

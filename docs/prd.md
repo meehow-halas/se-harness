@@ -30,6 +30,8 @@ This sequence is the product contract. Templates, CLI, and skills must implement
 
 The user is in **their** project directory. The assistant is open on that project. Nothing is installed on the machine.
 
+**Second layout: workspace.** The same flow (steps 1–4) is also run in a **workspace**: a directory that is not a git repo and holds git repos, each a project. `seh install` and `/<prefix>setit-se` run in that root. Everything that differs is in **Workspace**; without a workspace this document reads as written.
+
 ### 1. Bootstrap
 
 Exactly one of:
@@ -124,6 +126,76 @@ On host session start, `.seh/scripts/check-update` compares `.seh/VERSION` to th
 Agents run the **project’s own** test/lint/typecheck scripts (from `package.json` or the equivalent). For documentation these include a docs build, prose lint and link check when the project has them (e.g. `mkdocs build --strict`, `docusaurus build`, `vale`, `markdownlint`). A project with no check command at all, of any kind: the Implementer records `no project checks` in the log and continues; the Consultant is then the only quality gate during implementation. seh ships no checker of its own.
 
 **Docs-as-code.** In a docs task (one that changes only documentation pages; in a mixed task the code keeps the code rules) the documentation pages are the product: what this PRD says about application or product code applies to them (read-only for the Architect and Designer), and what it says about tests applies to the project’s docs checks. A docs-only change needs no new automated test. Content and navigation-entry changes are `ui: false`; `ui: true` only when the task changes the site’s components, theme or interaction.
+
+## Workspace
+
+One seh install for several projects. Without `seh.workspace.json` nothing in this section applies.
+
+### Layout
+
+- The **workspace root** is not a git repo. It holds `.seh/`, the host files (skills, agents, rules, hooks, commands), `seh.workspace.json`, a root `AGENTS.md` / `CLAUDE.md`, and the projects as subdirectories. The root is never a project: no `harness.config.json`, task files, PRD, `CHANGELOG.md` or lessons there.
+- Each **project** is a separate git repo with its own `origin`, base branch, worktrees and PRs. Its `harness.config.json`, `harness.credentials.local.json`, `docs/features/`, `docs/prompt/`, `docs/feature-log/`, `docs/designs/`, `docs/brainstorm/`, `docs/run-reports/`, PRD, `CHANGELOG.md` and `docs/lessons/` stay in that repo, as in a single project.
+- The assistant is opened on the workspace root. A project works with seh only through the workspace: a subdirectory with its own `.seh/` is not a workspace project.
+- `seh install` and `seh uninstall` are unchanged and run in the root; uninstall removes the root install-owned set and nothing inside projects.
+
+### Registry (`seh.workspace.json`)
+
+Written in the root by `/<prefix>setit-se` after the user accepts the list; changed only by a later `/<prefix>setit-se`.
+
+```json
+{ "projects": { "api": "api", "web": "apps/web" } }
+```
+
+- Key = **project name**: letters, digits, `.`, `_`, `-`, starting with a letter or digit; unique. Default: the directory name.
+- Value = **project directory**: relative to the root, without `..`; unique; an existing directory that is the top level of its own git repo, with no `.seh/` of its own. Setup lists first-level repos; a deeper one only when the user names it.
+- Unreadable JSON, an empty `projects` map or an entry that breaks a rule: `BLOCKED:` naming the file and the entry — run `/<prefix>setit-se`.
+
+### Setup
+
+- **Detection.** A root without `harness.config.json` that is not a git repo and has first-level subdirectories that are git repos: `/<prefix>setit-se` lists them and offers the workspace. A subdirectory with its own `.seh/` is left out of the list with a warning. Declined: the single-project flow runs unchanged.
+- **Projects, one by one**, in list order: the single-project first-run questions for that repo (project PRD, content language, base branch, git operations, change record, Designer switch, project rule, tracker, and the closing `/<prefix>scopeit` step when it has no PRD), with the previous project’s answers offered as defaults. Each project gets its own `harness.config.json` with `seh.generatedFrom` = the root `.seh/VERSION`, and its `.gitignore` ensures `harness.credentials.local.json`. There is no shared or inherited config.
+- **Role models** are asked once, because the live agent files are shared, and written with the same values (`agents.roles.<role>.model`) into every project’s config; so is `agents.brainstorm.model`. Configs that disagree: a later setup asks which value holds and writes it to all. Other `agents.roles.<role>` keys (`rules`, `checklist`) stay per project and are read at run time.
+- **Generation, once, into the root host trees**: agents, work skills, hooks and host commands (all rows, as in **Runtime config and generated files**). Rule packs are detected per project: one file per pack, scoped to `<project dir>/**` (plus the pack’s own narrowing) of the projects that use it, each project’s `packsIgnored` removing only that project. Every generated rule names its projects in its body, because scope is advisory or absent on some hosts.
+- **Lessons** of every project render into the root rule dirs as `lesson-<project>-<group>-<topic><rulesExt>`, scoped inside that project’s directory; a `general` lesson is scoped to `<project dir>/**`, not always loaded. In a workspace `lessons-render` runs in the root and renders all projects; run inside a project: `BLOCKED:` run it in the workspace root. OpenCode and Codex settings it keeps are the root ones.
+- **Agents files.** The root `AGENTS.md` (the seh template plus the list of projects) and each project’s `AGENTS.md` follow the first-run merge and accept-before-write rule; the root gets `CLAUDE.md` by the same rule as a single project. Every project also gets `CLAUDE.md` → `AGENTS.md` (symlink, else an independent file with the same body), whether or not it had `.claude/`, because the Claude Code host files are generated.
+- **Pointer rules.** For hosts that do not load a project’s `AGENTS.md` by themselves (Cursor, OMP, Codex; a `hosts.json` row field, not an `id` branch), setup writes one rule per project, `seh-project-<name><rulesExt>`, scoped `<project dir>/**`: read `<project dir>/AGENTS.md` before working there. On Codex it is an entry in the seh-managed section of the root `AGENTS.md`. The content stays in the project.
+- **Later run.** Adding a project runs its questions; removing one drops it from the registry and the generated rules and leaves its repo files. A parameter change first asks which project. When any project’s `seh.generatedFrom` ≠ the root `.seh/VERSION`, the root files are regenerated and every project’s `seh.generatedFrom` is updated. Setup commits nothing in any repo.
+
+### Work
+
+- **Guard.** For each project a run touches: listed in the registry, `harness.config.json` present, `seh.generatedFrom` = root `.seh/VERSION`; otherwise the usual stop (run `/<prefix>setit-se` in the root). A work skill reads all project values from that project’s config.
+- **Project selection.** A work skill takes the project from the request (its name or content) and the registry. Ambiguous: one question; `autonomous`: `BLOCKED:`. An existing task is named `<project>/<basename>` (or `<project>/<issue key>`). Branch, worktree and file names use the basename only; numbers are per project, so equal basenames in two projects are two tasks.
+- **Launch.** Agents get `Project: <name>` and `Project dir: <abs>`. Task files are read and written in that repo (or its task worktree), checks are that project’s own and run there, and git is addressed as `git -C <dir>`, never `cd <dir> && git`. Search hits under `.seh/` are not project code.
+- **Cross-project work.** The Architect splits it into one task per project; it writes into no project the user did not name or accept. `depends` accepts `<project>/<key>`; an unqualified key means the same project. The gate for a qualified key reads the dependency from **its** project’s store and config (`dep-state`); an unknown project is `BLOCKED:`.
+- **Target branch.** The same name is used in every repo of the run (`start-target` once per project). A dependency in a project outside the run is judged without a target.
+- **Many tasks.** Keys may span projects. `fanout-plan` orders them by `depends`, across projects too, and decides parallel or sequential per project from that project’s config: keys of a project with git or `worktree` off run one after another in the parent. A fan-out child starts in the root with the qualified key (`/<prefix>runit api/<KEY>`).
+- **`/<prefix>shipit`** needs git with all four operations in every project that has a key in the run. Without keys it takes every `todo` task of all projects; a project that needs keys (tracker `status` ON) makes it `BLOCKED:` naming that project. `pr-state` and merges happen in each task’s repo. The run report is written to `docs/run-reports/` of each project with a key, covering its tasks and naming the cross-project edges.
+- **Brainstorm.** `/<prefix>grillit` works on one project’s members and records; generated member files are kept apart per project (`<brainstormDir>/members/<project>/<id>.md`).
+
+### Scripts
+
+- A project is still the git top level of the directory a script acts in. From the workspace root a project-scoped script takes `--project <name>`: `.seh/scripts/start-task --project api <task>`. It then behaves as if run in that project’s primary checkout. Where the single-project procedure runs a script from a task worktree, `--worktree <abs>` accompanies it and the script acts there; a path that is not a worktree of that project is `BLOCKED:`. Relative path arguments resolve against the directory acted in. The script path is the same as in a single project.
+- Inside a project or its worktree `--project` is not needed; when given, it must name that project, else `BLOCKED:`. `--project` or `--worktree` without a workspace: `BLOCKED:`.
+- Run in the workspace root without `--project`, a project-scoped script is `BLOCKED:` with the project names. No script guesses a project. Unknown name: `BLOCKED:`.
+- A task argument may be `<project>/<key>`; a project that differs from the acting one is `BLOCKED:`. In the root it selects the project like `--project`.
+- Not project-scoped: `check-update` (root), `fanout-plan` (takes qualified keys across projects) and `lessons-render` (all projects).
+- `dep-state <project>/<key> [--target <branch>]` (workspace only, read-only): `OK` with `status:` and `satisfied: yes|no` by the **`depends` gate** (with `--target`, by **Target branch**), read in that project: in its primary checkout and, when that does not pass or holds no spec, on its base branch as fetched from `origin` (a merge does not move the checkout; refs are updated, the checkout is not). Unknown project or unreadable store: `BLOCKED:`.
+
+### Hosts in a workspace root
+
+Observed 2026-12-04 with Claude Code 2.1.335, Cursor Agent 2026.12.02-5c6ebdc, OpenCode 2.3.0 and OMP 19.4.0, headless runs only; Codex from its documentation, not run. Details: `docs/workspace/spike.md`. seh promises no more than this.
+
+| Topic | Claude Code | Cursor Agent | OpenCode | OMP | Codex (documented) |
+|-------|-------------|--------------|----------|-----|--------------------|
+| Root skills, agents, `AGENTS.md` | load | load | load | load | project layers need a trusted root; loading without git is not stated |
+| Rules scoped to a project | on file read / write and `cat` | on file-tool reads, not shell reads | always loaded | listed, advisory | no path scoping |
+| Project `AGENTS.md` | through the project’s `CLAUDE.md`, on access | not loaded | on access | not loaded | not loaded below the start directory |
+| Shell in a project | `cd <dir> && git` needs approval even with allow rules | commands outside the user’s allowlist are rejected in print mode; no seh script was seen running from a project | works | works | writable inside the root once trusted |
+| Edits in a task worktree under `.git/` | prompt, as in a single project | allowed | allowed | allowed | not stated for a project’s `.git` |
+| Session-start hook | runs | runs | not observed under `opencode run` (also not in a single project); TUI unchecked | runs | trusted project and `/hooks` review |
+| Search from the root | `.seh/` not matched | `.seh/` matched | `.seh/` matched | `.seh/` not matched | not stated |
+
+---
 
 ## Goals
 
@@ -622,6 +694,8 @@ Allowlisted git/`gh` operations run through POSIX `sh` scripts in `.seh/scripts/
 
 The scripts are the **how**. Agent markdown is the **when**. A script name is stable across package versions so a later `seh install` can replace the script body without renaming the call.
 
+In a workspace, project-scoped scripts also take `--project <name>` (and `--worktree <abs>`), and `dep-state` exists only there (see **Workspace**, **Scripts**). This applies to every row of the script tables below, `next-task` included.
+
 **Contract.** Success prints `OK` or `UNCHANGED` and `key: value` lines. Refusal ends with a `BLOCKED:` line (see Stops). The agent copies that line into its report, stops that path, and does not work around it with raw git, `gh`, or `curl`.
 
 The base git branch is `agents.baseBranch` (set on first `/<prefix>setit-se`, changeable later). Scripts cut task branches from it, open PRs against it, and merge it into a task branch on an auto-merge conflict. Changing that key in config does not require regenerating agents. A run with a target branch uses that branch in its place for these operations.
@@ -704,6 +778,8 @@ A refused write verb (action OFF, see **Tracker write actions**) is decided befo
 `agents.lessons.enabled` (boolean, runtime key) switches lesson recording. Missing = `true`. The first `/<prefix>setit-se` neither asks about it nor writes it; a later run changes it only when the user asks; changing it regenerates nothing. `false`: agents make no proactive offer, recording is `BLOCKED: lessons are disabled — enable them in /<prefix>setit-se`, existing lessons stay loaded, listing and removal still work.
 
 `.seh/scripts/` are install-owned. A later `seh install` replaces them immediately. Live agents, work skills, and rules stay until `/<prefix>setit-se` regenerates them.
+
+In a workspace the live files above are written once into the root host trees, rules are scoped per project, and `harness.config.json` and `docs/lessons/` are per project (see **Workspace**).
 
 ---
 
@@ -1011,6 +1087,7 @@ Examples: `seh install` missing, `/<prefix>setit-se` not run yet, `.seh/VERSION`
 31. **OMP is the fifth host: a row plus adapters.** Verified 2026-12-01 against omp 19.4.0 (spike and docs; see `docs/archive/omp-support/README.md`). (a) Skills go to `.omp/skills`. OMP also reads `.claude/skills`, `.opencode/skills`, `.codex/skills` and `.agents/skills`; setup suppresses the resulting aliases (`claude/<name>`, `agents/<name>`) with `skills.ignoredSkills` in `.omp/settings.json` (`skillDedupe: "omp-settings"`, Q1). Uninstall leaves those entries. (b) Commands go to `.omp/commands/`, which beats `.opencode/commands` and `.claude/commands`; `invokePrefix` is `/`. Work skills are hidden with `skillHide: "frontmatter"` (Q2). (c) Agents use `agentFormat: "omp-md"` into `.omp/agents`; `tools` are the template list mapped to lowercase OMP names; Consultant read-only is instruction text, not a field (Q3). The seh `reviewer` overrides OMP’s bundled `reviewer` in a seh repo (Q5). (d) Rules go to `.omp/rules/*.mdc` (`rulesExt: ".mdc"`); `alwaysApply: true` is injected, `globs` is advisory. (e) The update check is the extension `.omp/extensions/seh-check-update.js` (`hooksShape: "omp-extension"`): `session_start`, `ctx.ui.notify`, no trust prompt; no build step. (f) `modelSuggest` equals OpenCode’s: architect `anthropic/claude-opus-5-5`, consultant `anthropic/claude-haiku-5-5`, implementer, designer, reviewer and brainstorm `anthropic/claude-sonnet-5-5` (Q4). (g) OMP’s bundled `reviewer` clash is accepted and stated here, in the guide and in the setit-se notice (Q5).
 32. **Docs-as-code is a project kind, not a second product.** Same flow and agents; no new agent, skill, CLI command or config key. (a) Support is rule packs plus detection: `docs`, `mkdocs`, `docusaurus`. (b) Docs packs apply only inside the generator’s docs directories, so markdown elsewhere in the repo is not hit; where seh’s own files sit inside a docs directory, the packs exempt them and setup offers to exclude them from the site build. (c) A project with no check command is allowed: logged as `no project checks`, Consultant is the only quality gate during implementation. (d) Docs tasks are `type` `feature` or `bug`. (e) Out: other generators, non-file outputs (Google Docs, Confluence, Notion), seh-shipped linters or link checkers, translation workflows.
 33. **A bug is reproduced before it is fixed.** For `type: bug` the Implementer reproduces the defect and logs its root cause before changing production code: a failing test first when the project has tests, otherwise substitute evidence; what happens when it cannot be reproduced depends on the mode. The Reviewer checks that evidence and runs the test on the task branch only, so no new git script is needed. Rejected: full test-first for features; always `BLOCKED` without a reproduction; fixing with only a note; a red run against the base.
+34. **A workspace is many projects under one seh install.** (a) A non-git root holding separate git repos; each keeps its own seh artifacts, the root holds `.seh/`, host files and `seh.workspace.json`. (b) Setup runs in the root, lists the repos, writes the registry after acceptance, configures project by project with the previous answers as defaults, and generates once with `<project dir>/**` scoping. (c) A project with its own `.seh/` is left out with a warning. (d) Work skills pick the project from the request and the registry; tasks are `<project>/<key>`; cross-project work is one task per project with cross-repo `depends`, and `/<prefix>shipit` runs them across repos. (e) Scripts take `--project <name>` from the root, so the script path is the single-project one; a project is still a git top level and no script guesses it. (f) Every project gets `CLAUDE.md` → `AGENTS.md`. (g) Hosts that do not load a project’s `AGENTS.md` get a pointer rule per project; content is not copied. (h) Host limits are stated as observed on 2026-12-04, Codex as documented only. Rejected: one monorepo; all artifacts or a shared config in the root; auto-detecting projects on each run; a project argument on every skill; selecting scripts’ project by `cd`; a project used both standalone and through the workspace.
 
 ## Deferred
 
@@ -1024,3 +1101,7 @@ These are **out of v1 on purpose**. The list is a scope boundary, not a backlog:
 - Local git without remote/`gh` as its own mode (connecting git still needs `origin`; `agents.git` switches operations off but adds no such mode).
 - Running `.seh/scripts/` on Windows (`sh` hosts only in v1).
 - Symlinking live agents to `.seh/agents/` instead of copying them.
+- A workspace project that also has its own seh install, usable standalone and through the workspace.
+- A monorepo as a workspace (projects as subtrees of one repo) beyond pack scoping.
+- Shared or inherited config defaults across workspace projects.
+- Nested workspaces.

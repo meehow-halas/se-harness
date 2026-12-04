@@ -6,11 +6,16 @@ All notable changes to `se-harness` (`seh`). Format: [Keep a Changelog](https://
 
 ### Added
 
+- Workspace mode: one install in a directory that is not a git repo and holds several projects, each its own git repo. `/<prefix>setit-se` run there detects them, writes the registry `seh.workspace.json` after you accept the list, asks the per-project questions project by project (previous answers offered), writes each project’s `harness.config.json`, and generates agents, skills, rule packs (scoped per project) and lessons once in the root.
+- Work skills select the project from the request; tasks are named `<project>/<basename>`; the Architect splits a cross-project request into one task per project; `depends` accepts `<project>/<basename>`; `/<prefix>shipit` and session fan-out run across repos.
+- `.seh/scripts/dep-state` (the `depends` gate for a task of another project) and `.seh/references/` templates for the registry, the root and project `AGENTS.md` sections and the project pointer rule.
+- `hosts.json` field `projectPointer` (Cursor, Codex, OMP): those hosts get a root rule per project that points to its `AGENTS.md`.
 - Bug tasks (`type: bug`) are reproduced before they are fixed: a failing test first when the project has tests, otherwise substitute evidence. The Implementer logs `repro:` entries with the root cause (`path:line`) and the passing result after the fix.
 - When a defect cannot be reproduced: `interactive` asks for data or consent to a hypothesis-based fix, `critical` asks once and stops, `autonomous` fixes only when the cause can be shown from the code and is `BLOCKED:` otherwise.
 
 ### Changed
 
+- In a workspace root, project scripts take `--project <name>` (and `--worktree <abs>`) and are `BLOCKED:` without a project; `fanout-plan` takes qualified keys and can answer `sequential:` / `ready_parent:`; `lessons-render` renders every project from the root. Without `seh.workspace.json` nothing changes.
 - Architect writes steps to reproduce, expected and actual behaviour and environment under Requirements of a bug spec.
 - Reviewer returns ❌ for a bug without convincing reproduction evidence and runs the reproducing test on the task branch. A bug implemented before this version and reviewed after it gets one fix round.
 - Consultant does not report the expected failure of a reproducing test as `must-fix`.

@@ -7,7 +7,7 @@ description: Full path Architect → (Designer) → Implementer (Consultant insi
 
 Full path for **one task**. Single-stage skills (`/{{prefix}}planit`, `/{{prefix}}doit`, `/{{prefix}}checkit`) do not chain; **this** skill runs the pipeline. Starts at the first missing stage. Does not merge the GitHub PR, except in a fan-out child launched with `Auto-merge: yes`. There is no user-facing Consultant skill (Consultant stays inside Implementer). Several keys: see *Several keys*.
 
-Orchestration: follow `.seh/references/orchestration.md` (R1–R9, X1–X4). The rules below add to it. Do not invent CLI commands.
+Orchestration: follow `.seh/references/orchestration.md` (R1–R10, X1–X4). The rules below add to it. Do not invent CLI commands.
 
 Stops (not questions) are one line:
 
@@ -24,6 +24,8 @@ This skill does **not** start a brainstorm round by itself. If Architect (inside
 ## Guard
 
 Before any work, R8 applies (`.seh/references/orchestration.md`): the four checks in that order; the first failing check stops the run.
+
+In a workspace root (`seh.workspace.json` here) select the project first and run the guard for it: R10 in `.seh/references/orchestration.md`. When the Architect writes more than one task for a cross-project request, R10 **Cross-project work** replaces the later stages.
 
 ## Mode
 
