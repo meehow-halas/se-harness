@@ -110,7 +110,7 @@ The spec stays `todo` in the launch checkout; the rerun starts at the first miss
 
 ### 1b. Spec with `ui: true`, Designer enabled, no UX section → Designer
 
-Applies only when all three hold: the spec frontmatter has `ui: true`; `agents.designer.enabled` is `true` in `harness.config.json`; the spec has no **UX/UI decisions** section. Otherwise skip to stage 2 (a spec with `ui: false` or no `ui`, or a disabled Designer, never runs it). Also run it when the Architect just ran in this run and wrote `ui: true`. A spec the Architect built from a design file (`Design: <path>`) already has the UX section, so this stage is skipped.
+Applies only when all three hold: the spec frontmatter has `ui: true`; `config get agents.designer.enabled` is `true`; the spec has no **UX/UI decisions** section. Otherwise skip to stage 2 (a spec with `ui: false` or no `ui`, or a disabled Designer, never runs it). Also run it when the Architect just ran in this run and wrote `ui: true`. A spec the Architect built from a design file (`Design: <path>`) already has the UX section, so this stage is skipped.
 
 Follow R4 for the live Designer file (`<agentsDir>/designer.md`). Launch it as a subagent in the launch checkout: no git, no worktree, no `Worktree:` line. Pass the R3 payload with `Mode:` the same as the Architect's. `User approval:` goes in only under X2.
 
@@ -122,7 +122,7 @@ No implementation means status is still the configured `todo` string (Architect 
 
 Follow R4: the live Implementer file (`<agentsDir>/implementer.md`) runs inline in this session, not as a subagent. Launch Consultant from this session after each phase as a subagent; do not launch Consultant as a skill.
 
-**Git disabled** (`agents.baseBranch` empty or `null` in `harness.config.json`): no session fan-out, no `start-task`, no `Worktree:` line. Run multiple keys one after another in this session, in the launch checkout, in dependency order (*Several keys*). Skip the next step's `start-task` and omit `Worktree:` below.
+**Git disabled** (`agents.baseBranch` empty or `null` in the config): no session fan-out, no `start-task`, no `Worktree:` line. Run multiple keys one after another in this session, in the launch checkout, in dependency order (*Several keys*). Skip the next step's `start-task` and omit `Worktree:` below.
 
 **`worktree` disabled** (`agents.git` present and `agents.git.worktree` not `true`): handle it as git disabled — no fan-out, no `start-task`, no `Worktree:` line, several keys one after another in the launch checkout in dependency order.
 

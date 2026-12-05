@@ -214,31 +214,50 @@ describe("local override in git scripts", () => {
   });
 });
 
+describe("local override in other config readers", () => {
+  for (const [script, args] of [
+    ["next-task", []],
+    ["record-change", ["001-a", "--text", "x"]],
+    ["ado", ["get", "1"]],
+  ]) {
+    test(`${script} is BLOCKED by a team key in the local file`, () => {
+      withTempDir((cwd) => {
+        const tracker = { kind: "ado", organizationUrl: "https://dev.azure.com/o", project: "p" };
+        project(cwd, { tracker }, { agents: { baseBranch: "other" } });
+        assertBlocked(runScript(script, args, { cwd }), /agents\.baseBranch cannot be set locally/);
+      });
+    });
+  }
+});
+
 describe("local override in a workspace", () => {
   const model = (host, value) => ({ agents: { roles: { architect: { model: { [host]: value } } } } });
-  const team = { api: model("cursor", "team"), web: model("cursor", "team") };
-  const agents = { api: team.api.agents, web: team.web.agents };
+  const agents = { api: model("cursor", "team").agents, web: model("cursor", "team").agents };
 
-  test("root file applies to every project, a project file only to its own and wins", () => {
-    withWorkspace(({ root, api }) => {
+  test("the root file applies to every project, over each project's own config", () => {
+    withWorkspace(({ root }) => {
       json(root, LOCAL, { agents: { ...model("cursor", "mine").agents, commitTrailer: "Root: r" } });
-      json(api, LOCAL, { agents: { commitTrailer: "Api: a" } });
-      const read = (name, key) => {
-        const r = config(root, "--project", name, "get", key);
-        assert.equal(r.status, 0, r.stdout + r.stderr);
-        return r.stdout.trim();
-      };
-      assert.equal(read("api", "agents.roles.architect.model.cursor"), "mine");
-      assert.equal(read("web", "agents.roles.architect.model.cursor"), "mine");
-      assert.equal(read("api", "agents.commitTrailer"), "Api: a");
-      assert.equal(read("web", "agents.commitTrailer"), "Root: r");
+      for (const name of ["api", "web"]) {
+        for (const [key, value] of [["agents.roles.architect.model.cursor", "mine"], ["agents.commitTrailer", "Root: r"]]) {
+          const r = config(root, "--project", name, "get", key);
+          assert.equal(r.stdout, `${value}\n`, r.stdout + r.stderr);
+        }
+      }
     }, agents);
   });
 
-  test("a model in a project file is BLOCKED: the agents are shared", () => {
+  test("a local file in a project is BLOCKED, whatever it sets", () => {
     withWorkspace(({ root, api }) => {
-      json(api, LOCAL, model("cursor", "only-api"));
-      assertBlocked(config(root, "--project", "api"), /agents\.roles\.architect\.model is shared by the workspace/);
+      json(api, LOCAL, { agents: { commitTrailer: "Api: a" } });
+      assertBlocked(config(root, "--project", "api"), /a workspace project has no local file/);
+      assert.equal(config(root, "--project", "web", "get", "agents.roles.architect.model.cursor").stdout, "team\n");
+    }, agents);
+  });
+
+  test("dep-state is BLOCKED by a team key in the root file", () => {
+    withWorkspace(({ root }) => {
+      json(root, LOCAL, { product: "x" });
+      assertBlocked(runScript("dep-state", ["api/001-a"], { cwd: root }), /product cannot be set locally/);
     }, agents);
   });
 
@@ -258,12 +277,12 @@ describe("local override in a workspace", () => {
     });
   });
 
-  test("an invalid project file stops the fan-out plan", () => {
+  test("a project local file stops the fan-out plan", () => {
     withWorkspace(({ root, web }) => {
       json(web, LOCAL, { product: "x" });
       assertBlocked(
         runScript("fanout-plan", ["--skill", "shipit", "--keys", "web/1,api/1"], { cwd: root }),
-        /product cannot be set locally/
+        /a workspace project has no local file/
       );
     });
   });

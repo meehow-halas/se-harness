@@ -88,6 +88,8 @@ git_enabled() {
     [ "$(git rev-parse --is-inside-work-tree 2>/dev/null)" = "true" ]
 }
 
+require_local_config
+
 if ! git_enabled; then
   scan_directories
   ok "number: $(printf '%03d' $((max + 1)))" "git: disabled"

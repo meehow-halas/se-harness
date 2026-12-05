@@ -64,7 +64,7 @@ If spec or prompt is missing for a named task, stop **that** task and continue t
 BLOCKED: spec and prompt are missing — run /{{prefix}}planit or /{{prefix}}runit
 ```
 
-A task whose spec has `ui: true`, while `agents.designer.enabled` is `true` in `harness.config.json`, and that has no **UX/UI decisions** section needs the Designer stage first. Stop **that task** (siblings continue):
+A task whose spec has `ui: true`, while `config get agents.designer.enabled` is `true`, and that has no **UX/UI decisions** section needs the Designer stage first. Stop **that task** (siblings continue):
 
 ```text
 BLOCKED: <KEY> needs the Designer stage — run /{{prefix}}planit <KEY>
@@ -86,7 +86,7 @@ This skill is the parent. Follow R4 for the live Reviewer file (`<agentsDir>/rev
 
 For each resolved task:
 
-**Git disabled** (`agents.baseBranch` empty or `null` in `harness.config.json`): no session fan-out, no `start-task`, no `Worktree:` line. Run multiple keys one after another in this session, in the launch checkout, in dependency order (*Several keys*).
+**Git disabled** (`agents.baseBranch` empty or `null` in the config): no session fan-out, no `start-task`, no `Worktree:` line. Run multiple keys one after another in this session, in the launch checkout, in dependency order (*Several keys*).
 
 **`worktree` disabled** (`agents.git` present and `agents.git.worktree` not `true`): handle it as git disabled — no fan-out, no `start-task`, no `Worktree:` line, several keys one after another in the launch checkout in dependency order.
 

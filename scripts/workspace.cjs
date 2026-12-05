@@ -95,11 +95,13 @@ function findSpec(dir, key, ref) {
 // Output: key=value lines. source=local: status/satisfied are final.
 // source=tracker: ask <tracker> get <ticket> and compare with blocker.
 function dependency(dir, key, ref) {
+  // Required here: config.cjs requires this file.
+  const { load } = require("./config.cjs");
   let config;
   try {
-    config = JSON.parse(fs.readFileSync(path.join(dir, "harness.config.json"), "utf8"));
-  } catch {
-    throw new Invalid("harness.config.json is missing or unreadable");
+    config = load(dir).config;
+  } catch (err) {
+    throw new Invalid(err.message);
   }
   const agents = (config && config.agents) || {};
   const tracker = agents.tracker;

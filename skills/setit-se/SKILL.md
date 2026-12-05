@@ -122,7 +122,7 @@ Write all four booleans: `agents.git` = `{ "worktree", "commit", "push", "pr" }`
 `harness.config.local.json` holds the user’s own settings; the keys it may set, the merge and the workspace placement are in `.seh/references/harness.config.md` → **Local override**. Read effective values with `.seh/scripts/config get <key>` and their file with `config where <key>`.
 
 - **First run:** never create or change a local file. Every answer goes into `harness.config.json`.
-- **Later run** (a fresh clone with a committed config is one): every time you are about to write one of those keys (a change the user asked for, or a missing key you asked about), ask one question per key: **project** (`harness.config.json`, shared with the team) or **local** (only this user, not in git). Show the current effective value and its file. Format migrations and completing the project’s own role maps (**Role model maps**) are project writes and are not asked.
+- **Later run** (a fresh clone with a committed config is one): every time you are about to write one of those keys (a change the user asked for, or a missing key you asked about), ask one question per key: **project** (`harness.config.json`, shared with the team) or **local** (only this user, not in git). Show the current effective value and its file. For `agents.roles.<role>.model`, `agents.brainstorm.model` and `agents.git` put **local (Recommended)** first. Format migrations and completing the project’s own role maps (**Role model maps**) are project writes and are not asked.
 - **Local:** write only that key into `harness.config.local.json`, creating the file at that moment; keep its other keys; leave `harness.config.json` unchanged. First make sure the project `.gitignore` has the line `harness.config.local.json`.
 - **Project,** while the local file also sets the key: say the local value still wins here and ask whether to remove it from the local file.
 - Role maps are complete or missing on the **effective** value. Never copy local values into `harness.config.json`.
@@ -562,7 +562,7 @@ Nothing is generated until every project's config is written.
 - **First run** steps 1 and 2.
 - **First run** step 3 without the role models: Designer switch, content language, base branch (probe with `git -C <dir>`), git operations, change record (check `<dir>/CHANGELOG.md`), project rule, packs. From the second project on, offer the previous project's answer with each question: a clear `same` or yes takes it, anything else is a new answer, an empty or unclear reply is asked again. State what this repo suggests when it differs. Nothing is written for a project without the user's reply.
 - Write `<dir>/harness.config.json` from the skeleton, `seh.generatedFrom` = the trimmed root `.seh/VERSION`. No config is shared or inherited.
-- Ensure `<dir>/.gitignore` has the lines `harness.credentials.local.json` and `harness.config.local.json` (create the file when missing; change no other line).
+- Ensure `<dir>/.gitignore` has the line `harness.credentials.local.json` (create the file when missing; change no other line).
 
 A listed project that already has a `harness.config.json`: do not repeat its first run. Keep its values, complete it as in **Later run** (migrations and missing keys), and set `seh.generatedFrom`.
 
@@ -593,13 +593,13 @@ Commit nothing in any repository.
 First run `node .seh/scripts/workspace.cjs projects .`. On failure: say what it printed and fix `seh.workspace.json` with the user before anything else.
 
 1. A listed project without `harness.config.json` (added by hand, or setup was interrupted): run the **First run** parts for it (its questions with another project's answers as defaults, role models copied from the existing configs; then its agents files, tracker offer and PRD), then **Root generation**. When no project has a config, run the whole **First run**.
-2. Incomplete role `model` maps, or projects that disagree on a role or brainstorm model: finish or ask which value holds, once, and write it to **every** project. A changed role model rewrites that live agent in the root.
+2. Incomplete role `model` maps, or projects that disagree on a role or brainstorm model (merged values): finish or ask which value holds, once, and write it to **every** project. A changed role model rewrites that live agent in the root.
 3. If **any** project's `seh.generatedFrom` ≠ the root `.seh/VERSION`, or its `seh.generatedPrefix` ≠ `.seh/PREFIX`: **Root generation** and update **every** project's config. For a version change give the rename message of **Later run** and mention that no `AGENTS.md` was rewritten.
 4. **Missing generated files (repair)**: check the root host trees, also the pointer rule of every project on every `projectPointer` row.
 5. Status migration, tracker write migration, unanswered tracker actions and missing keys: per project, naming it.
 6. `CLAUDE.md` missing in the root (with `.claude/` present) or in any project: create it as on a later run.
 
-**Local overrides** in a workspace: for `agents.roles.<role>.model` and `agents.brainstorm.model` the choice is project (written into every project’s config) or local (the **root** `harness.config.local.json`). For the other local keys it is the project’s config, the project’s local file, or the root local file (every project). Whether projects agree on a shared model is judged on their `harness.config.json` files, not on local values. Generation reads models with `.seh/scripts/config --project <name>` from any project.
+**Local overrides** in a workspace: the only local file is `harness.config.local.json` in the **root** (`.gitignore` line in the root); never create one in a project. “Local” writes there and applies to every project. For `agents.roles.<role>.model` and `agents.brainstorm.model` “project” means written into every project’s config. Whether projects agree on a shared model is judged on the merged values (`.seh/scripts/config --project <name>`), so a model set in the root file is no disagreement for that host. Generation reads models with `.seh/scripts/config --project <name>` from any project.
 
 Then **one change at a time**, as in **Later run**. A parameter change first asks which project (skip the question when the user named it). Shared values are not per project: role models and `agents.brainstorm.model` are written to every config. A tracker change runs `meta` with `--project <name>`. A change of `packsIgnored` or of a project's frameworks reruns **Root generation** for rules.
 

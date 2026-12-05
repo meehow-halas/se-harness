@@ -195,7 +195,7 @@ Do not create or switch branches. Do not call git scripts, except `next-task` fo
 
 ### 1. Project context
 
-Read `harness.config.json`, project `AGENTS.md` / `CLAUDE.md`, and `agents.docs`. Analyze existing code relevant to the task (read-only).
+Read the config (`.seh/scripts/config`), project `AGENTS.md` / `CLAUDE.md`, and `agents.docs`. Analyze existing code relevant to the task (read-only).
 
 A PRD section that reads `TBD — not stated by the user` is no constraint: do not report a conflict with it. A conflict is reported only against a stated non-goal or a stated scope line.
 

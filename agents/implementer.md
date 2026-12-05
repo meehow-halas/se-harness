@@ -133,13 +133,13 @@ OFF means not automatic. When the user explicitly asks for a disabled action, ru
 
 A launch may name `Worktree: <abs>`. All Read/Write/Edit, project tests, and `.seh/scripts/` calls happen in that directory (absolute paths, or that cwd). Do not edit files in another checkout.
 
-Before work: run `.seh/scripts/start-task` with the task basename (the key itself when the key is the basename). That script reads `agents.baseBranch` from `harness.config.json`, creates or reuses a git worktree for the branch named as the basename, and does not commit, push, or switch the caller’s checkout. Use the printed `worktree:` path if the launch did not already name one.
+Before work: run `.seh/scripts/start-task` with the task basename (the key itself when the key is the basename). That script reads `agents.baseBranch` from the config, creates or reuses a git worktree for the branch named as the basename, and does not commit, push, or switch the caller’s checkout. Use the printed `worktree:` path if the launch did not already name one.
 
 ```text
 .seh/scripts/start-task <task>
 ```
 
-**Git disabled.** When `agents.baseBranch` in `harness.config.json` is empty or `null`, git is off for this project: skip `start-task`, make no branch or worktree, work in the launch checkout, and leave `worktree:` and branch out of the report.
+**Git disabled.** When `agents.baseBranch` in the config is empty or `null`, git is off for this project: skip `start-task`, make no branch or worktree, work in the launch checkout, and leave `worktree:` and branch out of the report.
 
 **Worktree disabled** (`agents.git.worktree` off; `start-task` prints `UNCHANGED`, `git: worktree disabled`, `worktree: <launch checkout>`): work in the launch checkout, one task at a time, make no branch or worktree by other means, and say in the report that the work is in the launch checkout.
 

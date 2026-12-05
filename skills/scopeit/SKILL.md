@@ -5,9 +5,9 @@ description: Creates or updates the project PRD (purpose, users, scope, non-goal
 
 # /{{prefix}}scopeit
 
-Create the project PRD, or update the one that exists. The PRD path comes from `agents.docs` in `harness.config.json`. This skill writes the PRD file only.
+Create the project PRD, or update the one that exists. The PRD path comes from `agents.docs` in the config. This skill writes the PRD file only.
 
-Read `harness.config.json` at run time. Do not guess `agents.contentLanguage`, `agents.docs`, or the product line. Do not invent CLI commands. Do not commit.
+Read the config at run time through `.seh/scripts/config` (X4 in `.seh/references/orchestration.md`). Do not guess `agents.contentLanguage`, `agents.docs`, or the product line. Do not invent CLI commands. Do not commit.
 
 Ask **one question at a time**. Wait for the answer. Do not dump a questionnaire. Reply language: R1 in `.seh/references/orchestration.md`. Write the PRD in `agents.contentLanguage` (`conversation` = the conversation language); the template headings may stay in English.
 

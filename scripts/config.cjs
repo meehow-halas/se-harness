@@ -52,9 +52,6 @@ const ALLOWED = {
   },
 };
 
-// In a workspace the live agent files are shared, so these live in the root.
-const ROOT_ONLY = [...ROLES.map((role) => `agents.roles.${role}.model`), "agents.brainstorm.model"];
-
 function validate(value, rule, key, file) {
   if (rule.ok) {
     if (!rule.ok(value)) throw new Invalid(`${file}: ${key} must be ${rule.expect}`);
@@ -120,25 +117,22 @@ function workspaceRoot(root) {
   return list.some((p) => p.common === common) ? dir : null;
 }
 
-// Local layers in merge order: workspace root, then project.
+// The one local file that applies, as a list of layers. A workspace has only the
+// root file, for every project; a project file there is refused, not ignored.
 function localLayers(root) {
-  const layers = [];
   const ws = workspaceRoot(root);
-  if (ws && fs.existsSync(path.join(ws, LOCAL))) layers.push(path.join(ws, LOCAL));
-  const own = projectLocal(root);
-  if (own) layers.push(own);
-  return layers.map((file) => {
-    const data = readJson(file);
-    validate(data, ALLOWED, "", file);
-    if (ws && file === own) {
-      for (const key of ROOT_ONLY) {
-        if (lookup(data, key) !== undefined) {
-          throw new Invalid(`${file}: ${key} is shared by the workspace`, `move it to ${path.join(ws, LOCAL)}`);
-        }
-      }
+  let file = projectLocal(root);
+  if (ws) {
+    const shared = path.join(ws, LOCAL);
+    if (file) {
+      throw new Invalid(`${file}: a workspace project has no local file`, `move its keys to ${shared}`);
     }
-    return { file, data };
-  });
+    file = fs.existsSync(shared) ? shared : null;
+  }
+  if (!file) return [];
+  const data = readJson(file);
+  validate(data, ALLOWED, "", file);
+  return [{ file, data }];
 }
 
 // Objects merge deeply; anything else, arrays included, replaces.

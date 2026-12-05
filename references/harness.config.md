@@ -28,7 +28,7 @@ The user’s own settings: a partial config next to `harness.config.json`, ignor
 
 Merge: objects merge deeply, arrays and other values replace, nothing can be removed. A partial `agents.git` on a project without that block keeps the other operations on. Team keys (`product`, `agents.baseBranch`, `agents.statuses`, the rest of `agents.tracker`, `agents.docs`, `packsIgnored`, `agents.contentLanguage`, role `rules` / `checklist`, `seh.*`, …) stay in `harness.config.json`.
 
-In a workspace the root may hold one `harness.config.local.json` for every project, and a project one for itself; the project file wins. `agents.roles.<role>.model` and `agents.brainstorm.model` go only in the root file (the live agents are shared). A task worktree uses the file of the launch checkout.
+In a workspace the only local file is the root `harness.config.local.json`, for every project; one in a project is `BLOCKED:`. In a single project a task worktree uses the file of the launch checkout.
 
 Read: `.seh/scripts/config` (merged JSON), `config get <key>` (string raw, anything else JSON), `config where <key>` (file that supplies it). Unset key: no output, exit 3. In a workspace root add `--project <name>`.
 

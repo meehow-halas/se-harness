@@ -1,7 +1,7 @@
 #!/bin/sh
 # config [get|where <dotted.key>]
 # Read-only: harness.config.json merged with harness.config.local.json (in a
-# workspace: root file, then project file). Skills, agents and people read the
+# workspace: the root file). Skills, agents and people read the
 # config through this script.
 #   config               merged config as JSON
 #   config get <key>     value; strings raw, anything else JSON

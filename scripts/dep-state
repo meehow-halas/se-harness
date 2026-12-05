@@ -67,6 +67,7 @@ fact() {
 }
 
 CDPATH= cd -- "$dir" || blocked "could not enter $dir" "check the project directory"
+require_local_config
 # Empty when git is disabled or the config cannot say: then only the checkout counts.
 base=$(_extract_base_branch "$(config_path)" 2>/dev/null) || base=
 
