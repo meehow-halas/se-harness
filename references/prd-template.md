@@ -2,7 +2,7 @@
 
 > Note for agents: a section that reads `TBD — not stated by the user` is no constraint. Treat it as "nothing stated" and never report a conflict with it. Report a conflict only against a stated non-goal or a stated scope line. Do not fill a `TBD` section yourself.
 
-Headings stay in English so tools and agents find them. Section content is written in `agents.contentLanguage` from `harness.config.json` (`conversation` = the conversation language).
+Headings stay in English so tools and agents find them. Section content is written in `agents.contentLanguage` from the config (`conversation` = the conversation language).
 
 ## Purpose
 

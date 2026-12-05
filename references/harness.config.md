@@ -1,6 +1,6 @@
 # `harness.config.json` skeleton
 
-Source of truth at run time is the live project-root `harness.config.json` (valid JSON). `/{{prefix}}setit-se` writes it from this skeleton plus answers. Agents and `.seh/scripts/` **read** that live file.
+Source of truth at run time is the live project-root `harness.config.json` (valid JSON). `/{{prefix}}setit-se` writes it from this skeleton plus answers. Agents and `.seh/scripts/` **read** it through `.seh/scripts/config`, which merges the user’s **Local override**.
 
 Parseable defaults: `harness.config.json` in this directory. External tracker shape: `harness.tracker.json` for Jira (`kind`: `"jira"`) or `harness.tracker.ado.json` for Azure DevOps Boards (`kind`: `"ado"`). Copy the matching object to `agents.tracker` only when that tracker is connected; omit `agents.tracker` on the files tracker. Exactly one external tracker per project — never Jira and ADO together. Legacy configs without `kind` are treated as Jira when `url` and `user` are present. Never put credentials in either file (tokens live in a local ignored file; never in git, never in chat).
 
@@ -11,6 +11,30 @@ Parseable defaults: `harness.config.json` in this directory. External tracker sh
 Supported hosts are **not** a tree in this config. They live in `hosts.json` in this directory (`.seh/references/hosts.json` after install). Install and `/{{prefix}}setit-se` always write every row. Adding a host is a new row plus a path/frontmatter adapter (rules extension, agent format, `modelSuggest`). Codex is the fourth row: `agentFormat: "codex-toml"` (TOML agents via `codex-adapters.cjs`), `skillHide: "openai-yaml"` (work skills get `agents/openai.yaml`), `rulesIndex: "agents-md"` (a seh-managed section in `AGENTS.md` points at `rulesDir`), skills in `.agents/skills`, invoked as `$<prefix><name>`. OMP is the fifth row: `agentFormat: "omp-md"` (agents via `omp-adapters.cjs`), `skillHide: "frontmatter"`, `skillDedupe: "omp-settings"` (alias entries in `.omp/settings.json`), `rulesExt: ".mdc"`, `hooksShape: "omp-extension"`, skills in `.omp/skills`, invoked as `/<prefix><name>`.
 
 `agents.designer.enabled` (boolean) turns the Designer stage on. First run: `/{{prefix}}setit-se` asks once, recommending `true` when a UI stack was detected, else `false`; a config without the key means `false`. `agents.roles.<role>.model` is a map keyed by host `id`; roles are architect, designer, implementer, consultant, reviewer. `/{{prefix}}setit-se` writes `model:` in that host’s `agentsDir` from that entry only. Do not copy another host’s model. On a `codex-toml` row an empty string `""` is valid and means no change: the live agent has no `model` and the session model is inherited. A legacy string is invalid for generation: migrate first (prefill every host, then confirm per host). `agents.brainstorm.model` uses the same map shape and is written by `/{{prefix}}grillit`, not `/{{prefix}}setit-se`.
+
+## Local override (`harness.config.local.json`)
+
+The user’s own settings: a partial config next to `harness.config.json`, ignored by git, never required. It overrides only these keys; any other key in it is `BLOCKED:` by name:
+
+| Key | Shape |
+|-----|-------|
+| `agents.git` | object with booleans `worktree`, `commit`, `push`, `pr`; may name only some |
+| `agents.roles.<role>.model` | map host `id` → string; may name only some hosts |
+| `agents.lessons.enabled` | boolean |
+| `agents.brainstorm.consult` | `any` \| `significant` \| `broad` |
+| `agents.brainstorm.model` | map host `id` → string |
+| `agents.commitTrailer` | string |
+| `agents.tracker.user` | string; applies only when `harness.config.json` has `agents.tracker` |
+
+Merge: objects merge deeply, arrays and other values replace, nothing can be removed. A partial `agents.git` on a project without that block keeps the other operations on. Team keys (`product`, `agents.baseBranch`, `agents.statuses`, the rest of `agents.tracker`, `agents.docs`, `packsIgnored`, `agents.contentLanguage`, role `rules` / `checklist`, `seh.*`, …) stay in `harness.config.json`.
+
+In a workspace the only local file is the root `harness.config.local.json`, for every project; one in a project is `BLOCKED:`. In a single project a task worktree uses the file of the launch checkout.
+
+Read: `.seh/scripts/config` (merged JSON), `config get <key>` (string raw, anything else JSON), `config where <key>` (file that supplies it). Unset key: no output, exit 3. In a workspace root add `--project <name>`.
+
+Credentials are not config: `harness.credentials.local.json`. The live agent files carry the effective role models, so `seh install` keeps them out of git.
+
+## Skeleton
 
 ```json
 {

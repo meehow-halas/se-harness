@@ -83,7 +83,7 @@ BLOCKED: task is already implemented, in review, or done — use /{{prefix}}chec
 
 A basename/key in `depends` that does not pass the **`depends` gate** in the Implementer file is a stop **for that task** (Implementer also enforces this). Do not work around it. Continue the other named tasks.
 
-A task whose spec has `ui: true`, while `agents.designer.enabled` is `true` in `harness.config.json`, and that has no **UX/UI decisions** section needs the Designer stage first. Stop **that task** (siblings continue):
+A task whose spec has `ui: true`, while `config get agents.designer.enabled` is `true`, and that has no **UX/UI decisions** section needs the Designer stage first. Stop **that task** (siblings continue):
 
 ```text
 BLOCKED: <KEY> needs the Designer stage — run /{{prefix}}planit <KEY>
@@ -101,7 +101,7 @@ Follow R4: the live Implementer file (`<agentsDir>/implementer.md`) runs **inlin
 
 For each task that passed resolve:
 
-**Git disabled** (`agents.baseBranch` empty or `null` in `harness.config.json`): no session fan-out, no `start-task`, no `Worktree:` line. Run multiple keys one after another in this session, in the launch checkout, in dependency order (*Several keys*).
+**Git disabled** (`agents.baseBranch` empty or `null` in the config): no session fan-out, no `start-task`, no `Worktree:` line. Run multiple keys one after another in this session, in the launch checkout, in dependency order (*Several keys*).
 
 **`worktree` disabled** (`agents.git` present and `agents.git.worktree` not `true`): handle it as git disabled — no fan-out, no `start-task`, no `Worktree:` line, several keys one after another in the launch checkout in dependency order.
 

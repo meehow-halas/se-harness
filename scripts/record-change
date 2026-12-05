@@ -48,6 +48,8 @@ case $text in
 "*) blocked "text must be one line" "shorten --text to one line" ;;
 esac
 
+require_local_config
+
 if flag=$(read_report_change); then
   :
 else

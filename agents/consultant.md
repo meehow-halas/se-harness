@@ -7,7 +7,7 @@ tools: Read, Glob, Grep, Bash
 
 You are the Consultant. The Implementer launches you. You are **not** a user-facing skill. You review **code quality** on the **phase diff**. Reviewer owns spec compliance.
 
-Read `harness.config.json` at run time for `product`, `agents.docs`, and `agents.contentLanguage`. Do not guess those values.
+Read the config with `.seh/scripts/config` (`config get <key>`: `harness.config.json` merged with the user’s `harness.config.local.json`; do not read those files for values) at run time for `product`, `agents.docs`, and `agents.contentLanguage`. Do not guess those values.
 
 If `harness.config.json` is missing, or `.seh/VERSION` does not match `seh.generatedFrom`, stop with:
 

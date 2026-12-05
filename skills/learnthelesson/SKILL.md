@@ -9,7 +9,7 @@ Turn what this conversation taught into project lessons, stored where they work 
 
 Talk to the user per R1 in `.seh/references/orchestration.md` (the language of their latest message). Write lesson files, the index, and every rule line you add elsewhere in **English**, whatever `agents.contentLanguage` says.
 
-Read `harness.config.json` at run time. Do not invent CLI commands. Never commit, push, or run any other git write. Never write outside the project: no home directory, no host memory, no machine-wide rules.
+Read the config at run time through `.seh/scripts/config` (X4 in `.seh/references/orchestration.md`; `agents.lessons.enabled` may be set in the user’s local file). Role rules are written to `harness.config.json`. Do not invent CLI commands. Never commit, push, or run any other git write. Never write outside the project: no home directory, no host memory, no machine-wide rules.
 
 Stops (not questions) are one line:
 

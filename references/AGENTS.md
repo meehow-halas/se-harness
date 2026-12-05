@@ -1,6 +1,6 @@
 # Agents
 
-This project uses **seh**. Read `harness.config.json` at run time for the one-line product, doc paths, base git branch, file-tracker status strings, content language, tracker maps, `fetchFields`, and role models. Do not bake those values into agent files. Do not guess `main`, `master`, or the current checkout as the base branch.
+This project uses **seh**. Read the config at run time with `.seh/scripts/config` (`harness.config.json` merged with the user’s git-ignored `harness.config.local.json`) for the one-line product, doc paths, base git branch, file-tracker status strings, content language, tracker maps, `fetchFields`, and role models. Do not bake those values into agent files. Do not guess `main`, `master`, or the current checkout as the base branch.
 
 The product and CLI binary are `seh`. The npm package is `se-harness`. Run the CLI only in this project. Never `npm install -g`. Never write skills, templates, or a CLI to `~/.claude/`, `~/.cursor/`, `~/.config/opencode/`, or any other machine-wide path.
 
@@ -10,7 +10,7 @@ Supported hosts are the rows in `.seh/references/hosts.json`. Live skills, agent
 
 The only supported adoption path:
 
-1. **Bootstrap** — `npx se-harness install` (npm or GitHub). Result: `.seh/` plus the install-owned `/{{prefix}}setit-se` skill in every `skillsDir`, and `.seh/` and `harness.credentials.local.json` entries in the project-root `.gitignore`. Setup is not done. Do not offer work skills yet.
+1. **Bootstrap** — `npx se-harness install` (npm or GitHub). Result: `.seh/` plus the install-owned `/{{prefix}}setit-se` skill in every `skillsDir`, and `.seh/`, `harness.credentials.local.json`, `harness.config.local.json` and live agent file entries in the project-root `.gitignore`. Setup is not done. Do not offer work skills yet.
 2. **Finish setup** — `/{{prefix}}setit-se` only. The CLI does not configure the project.
 3. **Work** — `/{{prefix}}runit`, `/{{prefix}}shipit`, `/{{prefix}}planit`, `/{{prefix}}designit`, `/{{prefix}}doit`, `/{{prefix}}checkit`, `/{{prefix}}scopeit`, `/{{prefix}}grillit`, or later `/{{prefix}}setit-se`.
 4. **Remove bootstrap (optional)** — `seh uninstall` with the **same source** as install. Removes `.seh/`, the install-owned `/{{prefix}}setit-se` skill from every `skillsDir`, and the install-owned session-start hook command. Leaves `harness.config.json` and files `/{{prefix}}setit-se` generated.
@@ -33,7 +33,7 @@ Exactly five product agents. Live copies live under every `agentsDir` in `.seh/r
 | Consultant | Code quality on the phase diff. Does not edit product code. Does not talk to the user. Does not judge spec compliance. Not a user-facing skill. |
 | Reviewer | Spec compliance (requirements + acceptance criteria) only, plus the reproduction evidence of a bug. After acceptance: record the change (`record-change`), then the enabled git operations; reports what a disabled one left to the user. Does not merge the PR, except in a `/{{prefix}}shipit` child launched with `Auto-merge: yes` (then via `merge-pr`). |
 
-Models and optional role `rules` (reviewer may have `checklist`) come from `agents.roles` in `harness.config.json`. Each role’s `model` is keyed by host `id`. Brainstorm turns use `agents.brainstorm.model` for this host the same way.
+Models and optional role `rules` (reviewer may have `checklist`) come from `agents.roles` in the config. Each role’s `model` is keyed by host `id`. Brainstorm turns use `agents.brainstorm.model` for this host the same way.
 
 ## Skills
 
@@ -51,13 +51,13 @@ Models and optional role `rules` (reviewer may have `checklist`) come from `agen
 | `/{{prefix}}learnthelesson` | Turns corrections, review fixes and “remember this” into project lessons; writes only after acceptance. |
 
 Project lessons: [`docs/lessons/LESSONS.md`](docs/lessons/LESSONS.md).
-After a user correction or finished review fixes, offer `/{{prefix}}learnthelesson`, unless `agents.lessons.enabled` is `false` in `harness.config.json`.
+After a user correction or finished review fixes, offer `/{{prefix}}learnthelesson`, unless `agents.lessons.enabled` is `false` in the config.
 
 ## Tracker
 
 One tracker connection: files-only when `agents.tracker` is absent, or Jira / Azure DevOps (`agents.tracker.kind`: `jira` or `ado`) when it is present. Do not mirror the same artifact text in two places.
 
-Which mode is active is in `harness.config.json`. If `agents.tracker` is present, the tracker (`kind` `jira`: issue key; `kind` `ado`: numeric work item id) is read via `.seh/scripts/jira` (Jira Cloud REST) or `.seh/scripts/ado` (Azure DevOps WIT REST) by `kind` — **`.seh/scripts/ado` (Recommended)** for ADO over raw REST / `curl` / `az boards`; not MCP. Reading is always on. `agents.tracker.write` says which writes are on; each artifact and the status live in one store.
+Which mode is active is in the config. If `agents.tracker` is present, the tracker (`kind` `jira`: issue key; `kind` `ado`: numeric work item id) is read via `.seh/scripts/jira` (Jira Cloud REST) or `.seh/scripts/ado` (Azure DevOps WIT REST) by `kind` — **`.seh/scripts/ado` (Recommended)** for ADO over raw REST / `curl` / `az boards`; not MCP. Reading is always on. `agents.tracker.write` says which writes are on; each artifact and the status live in one store.
 
 OFF means seh does not do the action automatically; on the user's explicit request seh still does it, passing `--user-request "<the user's words>"` to that one call (words from this session or a launch line carrying them verbatim; never for seh's own steps; empty is `BLOCKED:`). Such a write is a one-off copy: repo files stay the source, nothing is synced, local status is unchanged; ask before overwriting a non-empty field. `get <key> --user-request` reads every part from the tracker. Missing mapping: list values from `meta`, ask, save it with the user's consent, run; the action stays OFF. A requested `create` binds the task.
 
@@ -89,7 +89,7 @@ Several keys in one work-skill call: with git and `worktree` enabled, on hosts w
 
 ## Git
 
-Allowlisted git/`gh` and Jira / Azure DevOps operations run through `.seh/scripts/`. Agents call those scripts. They do not compose the matching `git`/`gh`, `curl`, or `az boards` themselves. Git scripts read `agents.baseBranch` from `harness.config.json`. Optional `agents.commitTrailer` (one line, for example `Co-Authored-By: Name <mail>`) is appended to every commit `commit-task` makes; absent means no trailer. Jira and ADO scripts read `agents.tracker` and `harness.credentials.local.json`. No rebase, reset, or force. No merge of the PR (human on GitHub). `agents.git` (`worktree`, `commit`, `push`, `pr`; missing = all on; each needs the ones before it) switches operations off: the script answers `UNCHANGED` + `git: <op> disabled`; do not do that step another way on your own, and tell the user what is left. On the user's explicit request the operation still runs: pass `--user-request "<the user's words>"` to `start-task`, `commit-task`, `push-task` or `open-pr` (words from this session or a launch line carrying them verbatim; never for seh's own steps; empty is `BLOCKED:`). It lifts the guard for that one call, also when an earlier operation is off (with `worktree` off, a requested `commit-task` on the base branch creates the task branch in that checkout, switches to it and commits); it does not override git disabled, does not widen who may merge, and does not satisfy `/{{prefix}}shipit`'s need for all four. Unless `worktree` is disabled (then work in the launch checkout, sequentially), Implementer and Reviewer always use a git worktree at `$(git rev-parse --git-common-dir)/seh-worktrees/<task>`. A launch may name `Worktree: <abs>`. Architect does not use worktrees.
+Allowlisted git/`gh` and Jira / Azure DevOps operations run through `.seh/scripts/`. Agents call those scripts. They do not compose the matching `git`/`gh`, `curl`, or `az boards` themselves. Git scripts read `agents.baseBranch` from the config. Optional `agents.commitTrailer` (one line, for example `Co-Authored-By: Name <mail>`) is appended to every commit `commit-task` makes; absent means no trailer. Jira and ADO scripts read `agents.tracker` and `harness.credentials.local.json`. No rebase, reset, or force. No merge of the PR (human on GitHub). `agents.git` (`worktree`, `commit`, `push`, `pr`; missing = all on; each needs the ones before it) switches operations off: the script answers `UNCHANGED` + `git: <op> disabled`; do not do that step another way on your own, and tell the user what is left. On the user's explicit request the operation still runs: pass `--user-request "<the user's words>"` to `start-task`, `commit-task`, `push-task` or `open-pr` (words from this session or a launch line carrying them verbatim; never for seh's own steps; empty is `BLOCKED:`). It lifts the guard for that one call, also when an earlier operation is off (with `worktree` off, a requested `commit-task` on the base branch creates the task branch in that checkout, switches to it and commits); it does not override git disabled, does not widen who may merge, and does not satisfy `/{{prefix}}shipit`'s need for all four. Unless `worktree` is disabled (then work in the launch checkout, sequentially), Implementer and Reviewer always use a git worktree at `$(git rev-parse --git-common-dir)/seh-worktrees/<task>`. A launch may name `Worktree: <abs>`. Architect does not use worktrees.
 
 | Script | Who |
 |--------|-----|
@@ -105,7 +105,7 @@ Allowlisted git/`gh` and Jira / Azure DevOps operations run through `.seh/script
 
 A `jira` / `ado` write verb in the rows above applies only when its action is ON (`create`: `create`, `link`; `spec` / `prompt` / `log`: `set` of that part, `comment` with `log`; `status`: `transition`); otherwise it is `BLOCKED:` and agents do not call it.
 
-**Git disabled:** when `agents.baseBranch` in `harness.config.json` is empty or `null`, agents skip every git script and step (no worktree, branch, commit, push, PR), work in the launch checkout, and run multi-key calls sequentially. `done` then means accepted, with the change record written and status set where it lives. The scripts also answer `UNCHANGED` + `git: disabled`. Exception: the Architect still calls `next-task`, which answers `OK` + `git: disabled`.
+**Git disabled:** when `agents.baseBranch` in the config is empty or `null`, agents skip every git script and step (no worktree, branch, commit, push, PR), work in the launch checkout, and run multi-key calls sequentially. `done` then means accepted, with the change record written and status set where it lives. The scripts also answer `UNCHANGED` + `git: disabled`. Exception: the Architect still calls `next-task`, which answers `OK` + `git: disabled`.
 
 Architect and Consultant: no git writes; they do not call the git scripts, except that the Architect calls `next-task` for a new files basename. Consultant does not call `jira` or `ado`.
 

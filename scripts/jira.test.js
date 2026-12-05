@@ -276,6 +276,28 @@ const TRACKER = {
 };
 
 describe("jira", () => {
+  test("the user's local tracker login replaces the committed one", () => {
+    withTempDir((cwd) => {
+      writeProject(cwd);
+      writeFile(
+        cwd,
+        "harness.config.local.json",
+        `${JSON.stringify({ agents: { tracker: { user: "local.me@qx7.example.test" } } })}\n`
+      );
+      const stub = writeCurlStub(cwd, {});
+      // curl's --config file holds the login; keep a copy before the script deletes it.
+      const curl = path.join(cwd, ".jira-bin", "curl");
+      const seen = path.join(cwd, ".jira-bin", "login");
+      fs.writeFileSync(
+        curl,
+        fs.readFileSync(curl, "utf8").replace('else if (a === "--config") i++;', `else if (a === "--config") fs.copyFileSync(args[++i], ${JSON.stringify(seen)});`)
+      );
+      runJira(cwd, ["get", "QX7-42"], stub.env);
+      const login = fs.readFileSync(seen, "utf8");
+      assert.match(login, /user = "local\.me@qx7\.example\.test:tok_qx7_never_print"/);
+    });
+  });
+
   test("BLOCKED when curl is missing", () => {
     withTempDir((cwd) => {
       writeProject(cwd);

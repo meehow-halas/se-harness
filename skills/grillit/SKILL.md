@@ -33,7 +33,7 @@ In a workspace root (`seh.workspace.json` here) select the project first and run
 
 ## Workspace
 
-Only in a workspace root (R10). One project per call: its `harness.config.json`, `docs/` and `agents.brainstorm`. Live files are kept apart per project: members in `<brainstormDir>/members/<project>/<id>.md` and app context in `<brainstormDir>/app-context/<project>.md`; use these paths wherever this skill names the single-project ones, and never read or delete another project's files. Settled records go to the project's `docs/brainstorm/`. `agents.brainstorm.model` is shared: write a confirmed change into **every** project's config. `consult` and `members` stay per project. The Architect launch carries `Project:` and `Project dir:`.
+Only in a workspace root (R10). One project per call: its `harness.config.json`, `docs/` and `agents.brainstorm`. Live files are kept apart per project: members in `<brainstormDir>/members/<project>/<id>.md` and app context in `<brainstormDir>/app-context/<project>.md`; use these paths wherever this skill names the single-project ones, and never read or delete another project's files. Settled records go to the project's `docs/brainstorm/`. `agents.brainstorm.model` is shared: write a confirmed change into **every** project's config, or, when the user chose local, into the root `harness.config.local.json`. `consult` and `members` stay per project. The Architect launch carries `Project:` and `Project dir:`.
 
 ---
 
@@ -64,7 +64,7 @@ This skill does not start because `/{{prefix}}runit` decided to. `/{{prefix}}run
 
 ## Config shape
 
-`agents.brainstorm` in `harness.config.json`. `/{{prefix}}setit-se` does not write members or the brainstorm model.
+`agents.brainstorm` in `harness.config.json`. `/{{prefix}}setit-se` does not write members or the brainstorm model. Read it through `.seh/scripts/config` (X4). `consult` and `model` may also be the user’s own: when writing either, ask project or local (X4; one question per key). `members` is always written to `harness.config.json`.
 
 | Key | Role |
 |-----|------|

@@ -40,6 +40,7 @@ require_tracker_config() {
   if [ ! -f "$_cfg" ]; then
     blocked "harness.config.json is missing" "run /<prefix>setit-se in this project"
   fi
+  require_local_config
   if ! ado_json project "$_cfg" >/dev/null 2>&1; then
     blocked "Azure DevOps is not connected" "run /<prefix>setit-se and connect Azure DevOps"
   fi
