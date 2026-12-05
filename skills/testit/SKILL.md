@@ -23,11 +23,11 @@ Before any work, R8 applies (`.seh/references/orchestration.md`): checks 1–3 i
 
 In a workspace root (`seh.workspace.json` here) select the project first and run the guard for it: R10 in `.seh/references/orchestration.md`. The test file and the spec belong to that project.
 
-Orchestration: follow `.seh/references/orchestration.md` (R1, R10, X1, X3, X4). The rules below add to it.
+Orchestration: follow `.seh/references/orchestration.md` (R1, R10, X1, X3–X5). The rules below add to it.
 
 ## Plain language
 
-The user is a tester, not necessarily a programmer. In every message, question, offer and in the test file use everyday words. A technical term that cannot be avoided gets a short explanation in the same sentence. File paths, commands and the `BLOCKED:` line shape stay as they are.
+Plain language: X5 in `.seh/references/orchestration.md` applies to everything you tell or ask the user. The user is a tester. The text in the test file follows it too.
 
 ## Task
 
@@ -82,8 +82,8 @@ Results the user wrote into the file themselves count the same.
 Compare the scenarios with the current spec:
 
 - a new criterion → append scenarios with the next free ids;
-- a changed criterion → update the source line, steps and expected result; a result already there is kept and the note gets `spec changed — test again` with the old expected result;
-- a removed criterion → keep the scenario and add `removed from the spec` to its note.
+- a changed criterion → update the source line, steps and expected result; a result already there is kept and the note gets `task description changed — test again` with the old expected result;
+- a removed criterion → keep the scenario and add `removed from the task description` to its note.
 
 Never delete a scenario, never reuse an id, never clear a result or a note. Report what was added, changed and marked.
 
@@ -93,4 +93,4 @@ After recording or reading a `fail`, offer once to report it as a bug with `/{{p
 
 ## After
 
-End with the path, the counts (`pass` / `fail` / `blocked` / not tested) and, when there is no `fail`, what is left to test. Scenarios noted `spec changed — test again` count as not tested, and those noted `removed from the spec` are listed apart; their results stay in the file. The file is saved in the project folder; this skill does not send it anywhere.
+End with the path, the counts (`pass` / `fail` / `blocked` / not tested) and, when there is no `fail`, what is left to test. Scenarios noted `task description changed — test again` count as not tested, and those noted `removed from the task description` are listed apart; their results stay in the file. The file is saved in the project folder; this skill does not send it anywhere.

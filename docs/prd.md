@@ -835,6 +835,8 @@ Work skills (`/<prefix>planit`, `/<prefix>designit`, `/<prefix>doit`, `/<prefix>
 
 There is no user-facing Consultant skill.
 
+**Plain language** (skills for roles other than developer: `/<prefix>scopeit`, `/<prefix>planit`, `/<prefix>designit`, `/<prefix>grillit`, `/<prefix>testit`). Messages, questions, reports and next-step offers to the user use everyday words. Developer jargon (worktree, branch, commit, push, pull request (PR), merge, frontmatter, fan-out, session, host, tracker, basename, spec, PRD, config and the like) is left out; a technical term the user needs gets a short explanation in the same sentence. Unchanged: the `OK` / `UNCHANGED` / `BLOCKED:` contract and its lines, file paths, commands, status and field values, `Q<n>` / `D<n>` ids, and text written into specs, prompts and logs. No config key. In the installed templates the rule is X5 of `references/orchestration.md`.
+
 ### `/<prefix>setit-se` (detail)
 
 **Entry.** If `seh install` has not been run in this project (`.seh/` is missing, or `/<prefix>setit-se` is absent from **every** `skillsDir` in `.seh/references/hosts.json`), stop and tell the user to run `seh install` here from npm (`npx se-harness install`) or from GitHub (`npx github:meehow-halas/se-harness install`), then `/<prefix>setit-se` again. Present in **any** listed `skillsDir` is enough.
@@ -973,7 +975,7 @@ Manual testing of one task, for a tester (QA). It is a work skill (same guard as
 - **Spec.** Read from its store (tracker for a bound task with `spec` ON, else the file; in the task worktree when one exists). Missing → `BLOCKED:` offering `/<prefix>planit <KEY>`. No acceptance criteria and, for a bug, no steps to reproduce → `BLOCKED:` the same way.
 - **Mode from intent.** **Create** (no file): scenarios for every acceptance criterion, `UX:` ones included; `type: bug` adds a scenario from the steps to reproduce. Unknown facts are `unknown`. **Record results**: the results the user gives are written to the named scenarios; nothing is guessed. **Update** (spec changed): new criteria are appended, changed ones updated and marked to test again, removed ones marked; no scenario, id, result or note is deleted. The test file is always in the project folder, never in a task worktree.
 - **Failed scenario.** The skill offers `/<prefix>runit` with a ready request for a **new** bug task (steps, expected, actual, environment; the tested task only as context) and says that `/<prefix>runit` also builds and reviews the fix. It does **not** start it.
-- **Language.** Messages, offers and the file use everyday words; an unavoidable technical term is explained in the same sentence.
+- **Language.** **Plain language** (see **Skills**), in the test file too.
 
 ### `/<prefix>shipit`
 

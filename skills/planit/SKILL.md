@@ -23,7 +23,9 @@ Before any work, R8 applies (`.seh/references/orchestration.md`): the four check
 
 In a workspace root (`seh.workspace.json` here) select the project first and run the guard for it: R10 in `.seh/references/orchestration.md`. A cross-project request: one Architect launch with a `Project:` / `Project dir:` pair per selected project; then **Launch Designer** applies to each spec written, and the offer names the qualified keys (R10 **Cross-project work**).
 
-Orchestration: follow `.seh/references/orchestration.md` (R1–R10, X1–X4). The rules below add to it.
+Orchestration: follow `.seh/references/orchestration.md` (R1–R10, X1–X5). The rules below add to it.
+
+Plain language: X5 in `.seh/references/orchestration.md` applies to everything you tell or ask the user.
 
 ## Mode
 
@@ -65,11 +67,11 @@ The Designer is launched by this skill, not by the Architect (a subagent cannot 
 
 ## After Architect finishes
 
-Report the task basename and key, title, type, where the artifacts were written, whether a design file was used (its path), whether the Designer ran (and its number of `D<n>` decisions and `UX:` criteria), and that status stays at the configured `todo` string.
+Report the task's name and key (basename), title, type, where the task description and the other files were written, whether a design file was used (its path), whether the Designer ran (and its number of design decisions `D<n>` and design checks `UX:`), and that the task is still marked as to do (the configured `todo` string).
 
 Offer the next step. Do **not** start it:
 
-- `/{{prefix}}doit` — implement this spec (Consultant loop inside Implementer)
-- `/{{prefix}}runit` — full path from here
+- `/{{prefix}}doit` — build what this task describes, with the code quality checked along the way
+- `/{{prefix}}runit` — everything from here: building it and checking the result against the description
 
 Do not start Reviewer. Do not call git scripts. When Jira or ADO is the active tracker, the Architect calls `.seh/scripts/jira` or `.seh/scripts/ado` by `kind`; this skill does not. Do not write spec, prompt, or log yourself.
