@@ -2,6 +2,12 @@
 
 All notable changes to `se-harness` (`seh`). Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions: [Semantic Versioning](https://semver.org/).
 
+## [2.10.1] - 2026-12-05
+
+### Changed
+
+- Skill descriptions (`/<prefix>checkit`, `designit`, `doit`, `grillit`, `planit`, `learnthelesson`, `scopeit`, `runit`, `testit`, `shipit`, `startit`, `setit-se`) name the user's intent and say the skill applies even without its name. Wording is English only and language-neutral; the `/<prefix>` command still triggers the skill.
+
 ## [2.10.0] - 2026-12-05
 
 ### Added

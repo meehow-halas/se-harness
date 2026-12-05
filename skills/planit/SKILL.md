@@ -1,6 +1,6 @@
 ---
 name: planit
-description: Run the Architect once for a request. Use when the user runs /{{prefix}}planit. Offers the next step; does not start it.
+description: Run the Architect once for a request. Use when the user wants a request turned into a plan, spec, breakdown or design before any code is written, even without naming the skill; also when the user runs /{{prefix}}planit. Offers the next step; does not start it.
 ---
 
 # /{{prefix}}planit
