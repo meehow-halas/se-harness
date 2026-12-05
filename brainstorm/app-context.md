@@ -3,7 +3,7 @@
 Shared facts for brainstorm personae. Not a specification. Not Architect notes. Personae read this file plus their member file, the output format, and the material.
 
 ## Product
-<one-line product from harness.config.json `product`>
+<one-line product from config `product`>
 
 ## Docs
 <paths from `agents.docs`>

@@ -4,6 +4,8 @@
 
 One path: request → spec → implementation with quality feedback → review against the spec.
 
+The same path covers **docs-as-code**: documentation kept in the repo and built by MkDocs or Docusaurus, alone or next to application code. Setup adds docs rule packs, and a documentation task is checked with the project’s own docs checks. Details: [Docs-as-code projects](docs/guide/setup.md#docs-as-code-projects).
+
 The CLI binary is **`seh`**. The npm package is **`se-harness`**. Contracts in full: [`docs/prd.md`](docs/prd.md).
 
 ## Requirements

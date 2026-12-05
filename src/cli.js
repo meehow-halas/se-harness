@@ -23,6 +23,9 @@ const CHECK_UPDATE_SCRIPT = ".seh/scripts/check-update";
 const OPENCODE_PLUGIN_SRC = path.join("references", "opencode-check-update.js");
 const OMP_EXTENSION_SRC = path.join("references", "omp-check-update.js");
 const HOST_COMMAND_SRC = path.join("references", "host-command.md");
+function ignoreEntry(line) {
+  return { line, alreadyPresent: new Set([line, `/${line}`]) };
+}
 const GITIGNORE_ENTRIES = [
   {
     line: ".seh/",
@@ -35,6 +38,7 @@ const GITIGNORE_ENTRIES = [
       "/harness.credentials.local.json",
     ]),
   },
+  ignoreEntry("harness.config.local.json"),
 ];
 
 function usage() {
@@ -215,7 +219,7 @@ function renderTokens(tree, prefix) {
   }
 }
 
-const INVOKE_SKILLS = ["setit-se", "planit", "designit", "doit", "checkit", "runit", "shipit", "scopeit", "grillit", "learnthelesson"];
+const INVOKE_SKILLS = ["setit-se", "planit", "designit", "doit", "checkit", "runit", "shipit", "scopeit", "grillit", "learnthelesson", "testit", "startit"];
 
 // Skills and messages name what the user types as `/<prefix><skill>`. A host
 // whose row has another `invokePrefix` (Codex: `$`) gets that character instead.
@@ -290,18 +294,34 @@ function gitignoreHasEntry(contents, alreadyPresent) {
     .some((line) => alreadyPresent.has(gitignorePattern(line)));
 }
 
-function gitignoreOwnedBody() {
-  return GITIGNORE_ENTRIES.map((entry) => `${entry.line}\n`).join("");
+function gitignoreOwnedBody(entries) {
+  return entries.map((entry) => `${entry.line}\n`).join("");
 }
 
-function ensureGitignore(cwd) {
+// The live agent files carry the user's role models, so every one of them stays
+// out of git.
+function agentIgnoreEntries(packageRoot, hosts) {
+  const dir = path.join(packageRoot, "agents");
+  const roles = fs.existsSync(dir)
+    ? fs.readdirSync(dir).filter((name) => name.endsWith(".md")).map((name) => name.slice(0, -3)).sort()
+    : [];
+  return hosts
+    .filter((host) => host.agentsDir)
+    .flatMap((host) => {
+      const ext = host.agentFormat === "codex-toml" ? "toml" : "md";
+      return roles.map((role) => ignoreEntry(`${host.agentsDir}/${role}.${ext}`));
+    });
+}
+
+function ensureGitignore(cwd, agentEntries) {
+  const entries = [...GITIGNORE_ENTRIES, ...agentEntries];
   const gitignorePath = path.join(cwd, ".gitignore");
   if (!fs.existsSync(gitignorePath)) {
-    fs.writeFileSync(gitignorePath, gitignoreOwnedBody());
+    fs.writeFileSync(gitignorePath, gitignoreOwnedBody(entries));
     return;
   }
   const contents = fs.readFileSync(gitignorePath, "utf8");
-  const missing = GITIGNORE_ENTRIES.filter(
+  const missing = entries.filter(
     (entry) => !gitignoreHasEntry(contents, entry.alreadyPresent)
   );
   if (missing.length === 0) {
@@ -667,7 +687,7 @@ function install(ctx, prefixArg) {
     ensureHostHook(cwd, host, packageRoot);
   }
 
-  ensureGitignore(cwd);
+  ensureGitignore(cwd, agentIgnoreEntries(packageRoot, hosts));
 
   console.log(`seh install: OK ${version} in ${cwd}`);
   const invokeOf = (host) => host.invokePrefix || "/";

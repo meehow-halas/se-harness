@@ -6,9 +6,14 @@
 # is empty (git disabled) or the worktree operation is off in agents.git, it
 # plans sequentially: mode sequential, max 1. The parent calls it again
 # after each session ends, with --done and --running updated.
+# In a workspace keys are <project>/<key> (an unqualified dependency is in the
+# same project) and git / worktree are read per project. Keys of a project with
+# either off run one at a time in the parent: ready_parent: names the next one,
+# sequential: those projects. With only such projects: mode sequential, ready:.
 # Output: OK, then mode / max / ready / waiting / blocked / queued / stuck lines.
 
 . "$(dirname "$0")/lib.sh"
+. "$(dirname "$0")/lib-workspace.sh"
 
 set -f
 
@@ -90,16 +95,6 @@ if [ "$max" -lt 1 ]; then
   blocked "max is not a positive integer: $max" "pass --max 1 or more"
 fi
 
-mode=parallel
-_cfg=$(config_path)
-if [ -f "$_cfg" ]; then
-  _gb=$(_extract_base_branch "$_cfg") || _gb=x
-  if [ -z "$_gb" ] || ! git_op_enabled worktree; then
-    mode=sequential
-    max=1
-  fi
-fi
-
 seen=
 for k in $(split "$keys"); do
   if in_list "$k" "$seen"; then
@@ -107,6 +102,103 @@ for k in $(split "$keys"); do
   fi
   seen="$seen,$k"
 done
+
+# A workspace applies in its root, and in a project when the keys are qualified.
+workspace=
+if ws=$(seh_find_workspace); then
+  case $keys in
+    */*) workspace=yes ;;
+    *)
+      if ! git rev-parse --git-dir >/dev/null 2>&1; then
+        workspace=yes
+      fi
+      ;;
+  esac
+fi
+
+require_qualified() {
+  case $1 in
+    */*/*|/*|*/) blocked "invalid key $1" "pass <project>/<key>" ;;
+    */*) ;;
+    *) blocked "key $1 names no project" "pass <project>/<key>" ;;
+  esac
+  seh_project_field "${1%%/*}" 2 >/dev/null || seh_unknown_project "${1%%/*}"
+}
+
+# Projects of this run whose keys cannot run in sessions of their own.
+sequential=
+parallel_found=
+if [ -n "$workspace" ]; then
+  seh_load_workspace "$ws"
+  for k in $(split "$keys,$done_keys,$running"); do
+    require_qualified "$k"
+  done
+  # An unqualified dependency is in the project of the key.
+  qualified=
+  for p in $(split "$depends"); do
+    case $p in
+      *:*) ;;
+      *) blocked "bad --depends entry $p" "use KEY:DEP" ;;
+    esac
+    pk=${p%%:*}
+    pd=${p#*:}
+    case $pd in
+      ''|*/*) ;;
+      *) pd="${pk%%/*}/$pd" ;;
+    esac
+    if [ -n "$pd" ]; then
+      require_qualified "$pd"
+    fi
+    qualified="$qualified,$pk:$pd"
+  done
+  depends=${qualified#,}
+  for k in $(split "$keys"); do
+    name=${k%%/*}
+    if in_list "$name" "$sequential"; then
+      continue
+    fi
+    dir=$(seh_project_field "$name" 2)
+    if [ ! -f "$dir/harness.config.json" ]; then
+      blocked "project $name has no harness.config.json" "run /{{prefix}}setit-se in the workspace root"
+    fi
+    if ! _bad=$(cd "$dir" && require_local_config); then
+      printf '%s\n' "$_bad"
+      exit 1
+    fi
+    rc=0
+    ( cd "$dir" && gb=$(_extract_base_branch "$(config_path)") && [ -z "$gb" ] ) || {
+      ( cd "$dir" && git_op_enabled worktree ) && rc=1
+    }
+    if [ "$rc" -eq 0 ]; then
+      sequential="${sequential:+$sequential,}$name"
+    else
+      parallel_found=yes
+    fi
+  done
+fi
+
+mode=parallel
+if [ -n "$workspace" ]; then
+  if [ -z "$parallel_found" ]; then
+    mode=sequential
+    max=1
+    sequential=
+  fi
+else
+  require_local_config
+  _cfg=$(config_path)
+  if [ -f "$_cfg" ]; then
+    _gb=$(_extract_base_branch "$_cfg") || _gb=x
+    if [ -z "$_gb" ] || ! git_op_enabled worktree; then
+      mode=sequential
+      max=1
+    fi
+  fi
+fi
+
+in_parent() {
+  [ -n "$sequential" ] && in_list "${1%%/*}" "$sequential"
+}
 
 for p in $(split "$depends"); do
   case $p in
@@ -124,12 +216,20 @@ for p in $(split "$depends"); do
 done
 
 running_count=0
+session_count=0
+parent_slots=1
 for _r in $(split "$running"); do
   running_count=$((running_count + 1))
+  if in_parent "$_r"; then
+    parent_slots=0
+  else
+    session_count=$((session_count + 1))
+  fi
 done
 
-slots=$((max - running_count))
+slots=$((max - session_count))
 ready=
+ready_parent=
 report=
 any_waiting=
 
@@ -158,6 +258,15 @@ for k in $(split "$keys"); do
     any_waiting=1
     continue
   fi
+  if in_parent "$k"; then
+    if [ "$parent_slots" -gt 0 ]; then
+      ready_parent=$k
+      parent_slots=0
+    else
+      report="${report}queued: $k (the parent runs one at a time)$NL"
+    fi
+    continue
+  fi
   if [ "$slots" -gt 0 ]; then
     if [ -n "$ready" ]; then
       ready="$ready,$k"
@@ -174,8 +283,12 @@ printf 'OK\n'
 printf 'mode: %s\n' "$mode"
 printf 'max: %s\n' "$max"
 printf 'ready: %s\n' "$ready"
+if [ -n "$sequential" ]; then
+  printf 'sequential: %s\n' "$sequential"
+  printf 'ready_parent: %s\n' "$ready_parent"
+fi
 printf '%s' "$report"
-if [ -z "$ready" ] && [ "$running_count" -eq 0 ] && [ -n "$any_waiting" ]; then
+if [ -z "$ready$ready_parent" ] && [ "$running_count" -eq 0 ] && [ -n "$any_waiting" ]; then
   printf 'stuck: nothing ready and nothing running; check --depends for a cycle\n'
 fi
 exit 0

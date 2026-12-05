@@ -1,6 +1,6 @@
 # Product: seh
 
-A layer for software engineering work in an AI coding assistant. Supported hosts in this version are **Claude Code**, **Cursor Agent**, **OpenCode**, **Codex**, and **OMP** (oh-my-pi, `omp`). A later host is a row in `references/hosts.json` plus a format adapter, not a second product. It ships **skills**, **agents**, **rule packs**, and a **small CLI** so a project can specify, implement (with a quality loop), and review work without each agent inventing its own process.
+A layer for software engineering work in an AI coding assistant, including documentation kept as code (Markdown in git, built by MkDocs or Docusaurus) as a supported project kind. Supported hosts in this version are **Claude Code**, **Cursor Agent**, **OpenCode**, **Codex**, and **OMP** (oh-my-pi, `omp`). A later host is a row in `references/hosts.json` plus a format adapter, not a second product. It ships **skills**, **agents**, **rule packs**, and a **small CLI** so a project can specify, implement (with a quality loop), and review work without each agent inventing its own process.
 
 The product and CLI binary are **`seh`**. The npm package is **`se-harness`**.
 
@@ -13,10 +13,10 @@ Published product sources live in this repo at the package root. Do not invent a
 | Directory | Role |
 |-----------|------|
 | `agents/` | The five product agents: Architect, Designer, Implementer, Consultant, Reviewer. |
-| `packs/` | Framework rule packs (JS/TS, React Native, Angular, Next.js, Python, Django, FastAPI, C#, ASP.NET Core, EF Core) and the `ux-a11y` pack for UI files. |
+| `packs/` | Framework rule packs (JS/TS, React Native, Angular, Next.js, Python, Django, FastAPI, C#, ASP.NET Core, EF Core), the docs packs (`docs`, `mkdocs`, `docusaurus`) and the `ux-a11y` pack for UI files. |
 | `skills/` | Skill templates, including `/<prefix>setit-se`. |
 | `brainstorm/` | Round templates: member, persona output format, facilitator (collect only), report, app-context skeleton. Not product agents and not in `agents/`. |
-| `references/` | Extra file templates (spec / prompt / log shapes, config skeleton, `BLOCKED` format, the consumer `AGENTS.md` template, `hosts.json`, and the like). `hosts.json` rows are data: besides the path fields they carry `modelSuggest` (per role, including `designer`, which equals the row's `implementer` value), and also `agentFormat` (agent file adapter, e.g. `codex-toml` or `omp-md`), `hooksShape` (e.g. `omp-extension`), optional `skillDedupe` (`omp-settings`: setup suppresses OMP aliases of seh skills read from other hosts’ directories, see **Runtime config and generated files**), and optional `hooksMatcher` (session-start matcher string, e.g. Codex `startup\|resume`), `invokePrefix` (`$` for Codex, `/` for the others) and `skillHide` (how a work skill is hidden from auto-invocation: `frontmatter` for Cursor, OpenCode and OMP, or `openai-yaml` for Codex), `rulesIndex` (`agents-md`: rules are not loaded from `rulesDir`, so setup keeps a seh-managed pointer section in `AGENTS.md`). Code reads these fields; it does not branch on a host `id`. |
+| `references/` | Extra file templates (spec / prompt / log shapes, config skeleton, `BLOCKED` format, the consumer `AGENTS.md` template, `hosts.json`, and the like). `hosts.json` rows are data: besides the path fields they carry `modelSuggest` (per role, including `designer`, which equals the row's `implementer` value), and also `agentFormat` (agent file adapter, e.g. `codex-toml` or `omp-md`), `hooksShape` (e.g. `omp-extension`), optional `skillDedupe` (`omp-settings`: setup suppresses OMP aliases of seh skills read from other hosts’ directories, see **Runtime config and generated files**), and optional `hooksMatcher` (session-start matcher string, e.g. Codex `startup\|resume`), `invokePrefix` (`$` for Codex, `/` for the others) and `skillHide` (how a work skill is hidden from auto-invocation: `frontmatter` for Cursor, OpenCode and OMP, or `openai-yaml` for Codex), `rulesIndex` (`agents-md`: rules are not loaded from `rulesDir`, so setup keeps a seh-managed pointer section in `AGENTS.md`). Code reads these fields; it does not branch on a host `id`. `orchestration.md` is the orchestration contract of the session that runs a work skill (launch payload, mode and language passing, stop on `BLOCKED:` / `Q<n>`, store read after an agent, guard, fan-out child line); see **Modes**. |
 | `scripts/` | POSIX `sh` helpers (git/`gh` allowlist, session update check, fan-out planner `fanout-plan`). Copied into `.seh/scripts/`. Not the `seh` CLI. |
 | `src/` | CLI (`install` / `uninstall` only). Not copied into `.seh/`. |
 
@@ -29,6 +29,8 @@ Published product sources live in this repo at the package root. Do not invent a
 This sequence is the product contract. Templates, CLI, and skills must implement it. There is no other supported way to adopt `seh`.
 
 The user is in **their** project directory. The assistant is open on that project. Nothing is installed on the machine.
+
+**Second layout: workspace.** The same flow (steps 1–4) is also run in a **workspace**: a directory that is not a git repo and holds git repos, each a project. `seh install` and `/<prefix>setit-se` run in that root. Everything that differs is in **Workspace**; without a workspace this document reads as written.
 
 ### 1. Bootstrap
 
@@ -44,11 +46,11 @@ npx github:meehow-halas/se-harness#<ref> install
 npx https://github.com/meehow-halas/se-harness install
 ```
 
-**Skill-name prefix.** `seh install --prefix P` (default `_`; allowed characters letters, digits, `_`, `-`; `--prefix ""` for none) sets a prefix for every skill name. Source names in `skills/` have no prefix (`setit-se`, `planit`, `designit`, `doit`, `checkit`, `runit`, `shipit`, `scopeit`, `grillit`); the live directory and the frontmatter `name:` (the slash command) are `<prefix><name>`, so the default commands are `/_setit-se`, `/_planit`, `/_designit`, `/_doit`, `/_checkit`, `/_runit`, `/_shipit`, `/_scopeit`, `/_grillit`. Install writes the prefix to `.seh/PREFIX` and replaces the token `{{prefix}}` with it in every text file it copies into `.seh/`. `seh uninstall` reads `.seh/PREFIX` and takes no `--prefix`. Installing again without `--prefix` keeps the prefix in `.seh/PREFIX` (default `_` only when that file is missing or holds a disallowed value). Installing again with another prefix removes the old install-owned setup skill (and its host command). `/<prefix>setit-se` generates the work skills as `<prefix><name>`, records `seh.generatedPrefix`, and removes live skills made with an earlier prefix (every work skill, `designit` included) or the pre-prefix `seh-*` names.
+**Skill-name prefix.** `seh install --prefix P` (default `_`; allowed characters letters, digits, `_`, `-`; `--prefix ""` for none) sets a prefix for every skill name. Source names in `skills/` have no prefix (`setit-se`, `planit`, `designit`, `doit`, `checkit`, `runit`, `shipit`, `scopeit`, `grillit`, `testit`, `startit`); the live directory and the frontmatter `name:` (the slash command) are `<prefix><name>`, so the default commands are `/_setit-se`, `/_planit`, `/_designit`, `/_doit`, `/_checkit`, `/_runit`, `/_shipit`, `/_scopeit`, `/_grillit`, `/_testit`, `/_startit`. Install writes the prefix to `.seh/PREFIX` and replaces the token `{{prefix}}` with it in every text file it copies into `.seh/`. `seh uninstall` reads `.seh/PREFIX` and takes no `--prefix`. Installing again without `--prefix` keeps the prefix in `.seh/PREFIX` (default `_` only when that file is missing or holds a disallowed value). Installing again with another prefix removes the old install-owned setup skill (and its host command). `/<prefix>setit-se` generates the work skills as `<prefix><name>`, records `seh.generatedPrefix`, and removes live skills made with an earlier prefix (every work skill, `designit` included) or the pre-prefix `seh-*` names.
 
 `meehow-halas/se-harness` is the GitHub repository that publishes the `se-harness` package (`seh` CLI). A git HTTPS URL is the same as `github:meehow-halas/se-harness`. npm and GitHub are first-class and equivalent.
 
-**Required result:** `.seh/` and the project skill `/<prefix>setit-se` in every supported host `skillsDir` (today `.claude/skills/<prefix>setit-se`, `.cursor/skills/<prefix>setit-se`, `.opencode/skills/<prefix>setit-se`, `.omp/skills/<prefix>setit-se`, and `.agents/skills/<prefix>setit-se` for Codex), plus a host command `<commandsDir>/<prefix>setit-se.md` for every row that has `commandsDir` (today OpenCode, `.opencode/commands/`, and OMP, `.omp/commands/`, where a skill is not a slash command). On OMP a skill is also reachable as `/skill:<name>`. Codex has no `commandsDir` (its only custom-prompt location is machine-wide, which is out); a user invokes a skill there as `$<prefix>setit-se` (or picks it in `/skills`). Docs and skill text use the row's `invokePrefix` (`$` for Codex, `/` elsewhere) in front of the skill name; `/<prefix>…` in this PRD reads as that. Setup is **not** done. `/<prefix>runit`, `/<prefix>shipit`, `/<prefix>planit`, `/<prefix>designit`, `/<prefix>doit`, `/<prefix>checkit`, `/<prefix>scopeit`, and `/<prefix>grillit` do not exist yet and must not be offered. `/<prefix>setit-se` is the skill that finishes first-time setup and later changes the same config.
+**Required result:** `.seh/` and the project skill `/<prefix>setit-se` in every supported host `skillsDir` (today `.claude/skills/<prefix>setit-se`, `.cursor/skills/<prefix>setit-se`, `.opencode/skills/<prefix>setit-se`, `.omp/skills/<prefix>setit-se`, and `.agents/skills/<prefix>setit-se` for Codex), plus a host command `<commandsDir>/<prefix>setit-se.md` for every row that has `commandsDir` (today OpenCode, `.opencode/commands/`, and OMP, `.omp/commands/`, where a skill is not a slash command). On OMP a skill is also reachable as `/skill:<name>`. Codex has no `commandsDir` (its only custom-prompt location is machine-wide, which is out); a user invokes a skill there as `$<prefix>setit-se` (or picks it in `/skills`). Docs and skill text use the row's `invokePrefix` (`$` for Codex, `/` elsewhere) in front of the skill name; `/<prefix>…` in this PRD reads as that. Setup is **not** done. `/<prefix>runit`, `/<prefix>shipit`, `/<prefix>planit`, `/<prefix>designit`, `/<prefix>doit`, `/<prefix>checkit`, `/<prefix>scopeit`, `/<prefix>grillit`, `/<prefix>testit`, and `/<prefix>startit` do not exist yet and must not be offered. `/<prefix>setit-se` is the skill that finishes first-time setup and later changes the same config.
 
 ### 2. Finish setup
 
@@ -74,6 +76,8 @@ Only after step 2:
 | One review | `/<prefix>checkit` (one task or a list) |
 | Change parameters or Jira | `/<prefix>setit-se` |
 | Personae | `/<prefix>grillit` |
+| Manual testing of a task | `/<prefix>testit` |
+| What can I do here, by team role | `/<prefix>startit` |
 
 After an accepted review the Reviewer sets `done` and runs every enabled git operation: commit, push, PR (see **Git**; git disabled: change record and `done` only). That is the end of the feature. A switched-off operation is left to the user and named in the report. The user merges the GitHub PR; the merge does not change the task status. Exception: a run launched by `/<prefix>shipit` (fan-out child with `Auto-merge: yes`) ends with the Reviewer merging the PR via `merge-pr`.
 
@@ -109,7 +113,7 @@ Into **this project only**:
 
 That is the full install-owned set. After install, `/<prefix>setit-se` is invocable. Live agents, the other skills, rule packs, and `harness.config.json` do **not** exist yet. Install does not generate those live files. If this project already has `harness.config.json` (a later install, for example after a package update), install may print that the user should run `/<prefix>setit-se` to apply the new templates. It still does not generate them itself.
 
-Install also ensures the project-root `.gitignore` contains `.seh/` and `harness.credentials.local.json` (creates the file if missing). This is not uninstall-owned: `seh uninstall` does not edit `.gitignore`.
+Install also ensures the project-root `.gitignore` contains `.seh/`, `harness.credentials.local.json`, `harness.config.local.json` and the five live agent files of every `hosts.json` row (`<agentsDir>/<role>.md`, `.toml` on `codex-toml`; they carry the user’s models, see **Local user settings**) (creates the file if missing). This is not uninstall-owned: `seh uninstall` does not edit `.gitignore`.
 
 `seh uninstall` removes that same set (`.seh/`, the install-owned `/<prefix>setit-se` skill in every `skillsDir`, its host command in every `commandsDir`, the install-owned hook command from each `hooksFile`, and the OMP extension `.omp/extensions/seh-check-update.js` only when it is seh’s file). It does not delete `harness.config.json`, files `/<prefix>setit-se` already generated, or a host hooks file that still has other keys. It does not delete the `skills.ignoredSkills` entries seh wrote to `.omp/settings.json` (setup-owned, like the OpenCode `instructions` glob). If the file has only empty hook lists left (and Cursor’s required `version` key), uninstall deletes that file.
 
@@ -119,9 +123,82 @@ On host session start, `.seh/scripts/check-update` compares `.seh/VERSION` to th
 
 **First run** (no `harness.config.json`): binding flow step 2. Detects the project PRD and registers it in `agents.docs` (no product questions here). Detects a git repo; asks for `agents.baseBranch` (suggested default `dev`) only when there is one, otherwise leaves it empty (git disabled); with a base branch it asks which git operations seh runs (`agents.git`). Asks whether seh writes `CHANGELOG.md` (`agents.reportChange`). Asks the role models per host (five roles, including the Designer; written to `agents.roles.<role>.model`, so `agents.roles.designer.model`) and whether to enable the Designer (`agents.designer.enabled`, recommended `true` when a UI stack is detected). Writes config (including `seh.generatedFrom` = `.seh/VERSION`) and generates agents, the remaining skills, and rule packs (including `ux-a11y` when a UI stack is detected) from `.seh/` into **every** host tree in `.seh/references/hosts.json`. Live agent files are **copies** into each `agentsDir`, not symlinks to `.seh/agents/`, so the host `model:` frontmatter can be project-specific without editing the install-owned templates. Agent markdown does not interpolate `agents.baseBranch`, `agents.git`, `agents.reportChange`, statuses, tracker write actions, tracker maps, `fetchFields`, content language, or the product line — those are read from `harness.config.json` at run time, and git allowlist operations go through `.seh/scripts/`. Builds project-root `AGENTS.md` from any existing `AGENTS.md` / `CLAUDE.md` plus the seh template (always writes `AGENTS.md`, even if only `CLAUDE.md` was there), writes it only after the user accepts the proposed body, then writes `CLAUDE.md` when `.claude/` was present and/or `CLAUDE.md` already existed (see `/<prefix>setit-se` detail). Last step, only when no PRD existed: runs the `/<prefix>scopeit` create procedure, then adds `docs/prd.md` to `agents.docs` and sets the one-line `product` (config is already written; only those two keys change).
 
-**Later run** (config already there): if `.seh/VERSION` ≠ `seh.generatedFrom`, regenerate live agents, work skills, and rule packs from the current `.seh/` first, set `seh.generatedFrom` to `.seh/VERSION`, and tell the user the installed templates changed (including that `/seh-feature` was renamed to `/<prefix>runit` and leftover live `seh-feature` was removed; do not rewrite `AGENTS.md`). Then change one parameter at a time (including Jira). Do not overwrite keys the user did not confirm. After a confirmed change: rewrite that live agent’s frontmatter in **that host’s** `agentsDir` when one role `model` cell changes; regenerate rule packs when `packsIgnored` (or detected frameworks) change. A config from before the Designer (no `agents.roles.designer`, no `agents.designer.enabled`) gets the Designer role map and the enable question first; the Designer stays off until the user answers. Do **not** regenerate agents because `agents.baseBranch`, `agents.git`, `agents.reportChange`, statuses, tracker write actions, tracker maps, `fetchFields`, content language, or the product line changed — those are runtime config.
+**Later run** (config already there, also on a fresh clone): see **Local user settings** for the project-or-local question and tracked agent files. If `.seh/VERSION` ≠ `seh.generatedFrom`, regenerate live agents, work skills, and rule packs from the current `.seh/` first, set `seh.generatedFrom` to `.seh/VERSION`, and tell the user the installed templates changed (including that `/seh-feature` was renamed to `/<prefix>runit` and leftover live `seh-feature` was removed; do not rewrite `AGENTS.md`). Then change one parameter at a time (including Jira). Do not overwrite keys the user did not confirm. After a confirmed change: rewrite that live agent’s frontmatter in **that host’s** `agentsDir` when one role `model` cell changes; regenerate rule packs when `packsIgnored` (or detected frameworks) change. A config from before the Designer (no `agents.roles.designer`, no `agents.designer.enabled`) gets the Designer role map and the enable question first; the Designer stays off until the user answers. Do **not** regenerate agents because `agents.baseBranch`, `agents.git`, `agents.reportChange`, statuses, tracker write actions, tracker maps, `fetchFields`, content language, or the product line changed — those are runtime config.
 
-Agents run the **project’s own** test/lint/typecheck scripts (from `package.json` or the equivalent).
+Agents run the **project’s own** test/lint/typecheck scripts (from `package.json` or the equivalent). For documentation these include a docs build, prose lint and link check when the project has them (e.g. `mkdocs build --strict`, `docusaurus build`, `vale`, `markdownlint`). A project with no check command at all, of any kind: the Implementer records `no project checks` in the log and continues; the Consultant is then the only quality gate during implementation. seh ships no checker of its own.
+
+**Docs-as-code.** In a docs task (one that changes only documentation pages; in a mixed task the code keeps the code rules) the documentation pages are the product: what this PRD says about application or product code applies to them (read-only for the Architect and Designer), and what it says about tests applies to the project’s docs checks. A docs-only change needs no new automated test. Content and navigation-entry changes are `ui: false`; `ui: true` only when the task changes the site’s components, theme or interaction.
+
+## Workspace
+
+One seh install for several projects. Without `seh.workspace.json` nothing in this section applies.
+
+### Layout
+
+- The **workspace root** is not a git repo. It holds `.seh/`, the host files (skills, agents, rules, hooks, commands), `seh.workspace.json`, a root `AGENTS.md` / `CLAUDE.md`, and the projects as subdirectories. The root is never a project: no `harness.config.json`, task files, PRD, `CHANGELOG.md` or lessons there.
+- Each **project** is a separate git repo with its own `origin`, base branch, worktrees and PRs. Its `harness.config.json`, `harness.credentials.local.json`, `docs/features/`, `docs/prompt/`, `docs/feature-log/`, `docs/designs/`, `docs/tests/`, `docs/brainstorm/`, `docs/run-reports/`, PRD, `CHANGELOG.md` and `docs/lessons/` stay in that repo, as in a single project.
+- The assistant is opened on the workspace root. A project works with seh only through the workspace: a subdirectory with its own `.seh/` is not a workspace project.
+- `seh install` and `seh uninstall` are unchanged and run in the root; uninstall removes the root install-owned set and nothing inside projects.
+
+### Registry (`seh.workspace.json`)
+
+Written in the root by `/<prefix>setit-se` after the user accepts the list; changed only by a later `/<prefix>setit-se`.
+
+```json
+{ "projects": { "api": "api", "web": "apps/web" } }
+```
+
+- Key = **project name**: letters, digits, `.`, `_`, `-`, starting with a letter or digit; unique. Default: the directory name.
+- Value = **project directory**: relative to the root, without `..`; unique; an existing directory that is the top level of its own git repo, with no `.seh/` of its own. Setup lists first-level repos; a deeper one only when the user names it.
+- Unreadable JSON, an empty `projects` map or an entry that breaks a rule: `BLOCKED:` naming the file and the entry — run `/<prefix>setit-se`.
+
+### Setup
+
+- **Detection.** A root without `harness.config.json` that is not a git repo and has first-level subdirectories that are git repos: `/<prefix>setit-se` lists them and offers the workspace. A subdirectory with its own `.seh/` is left out of the list with a warning. Declined: the single-project flow runs unchanged.
+- **Projects, one by one**, in list order: the single-project first-run questions for that repo (project PRD, content language, base branch, git operations, change record, Designer switch, project rule, tracker, and the closing `/<prefix>scopeit` step when it has no PRD), with the previous project’s answers offered as defaults. Each project gets its own `harness.config.json` with `seh.generatedFrom` = the root `.seh/VERSION`, and its `.gitignore` ensures `harness.credentials.local.json`. There is no shared or inherited team config (the user’s root local file is not one, see **Local user settings**).
+- **Role models** are asked once, because the live agent files are shared, and written with the same values (`agents.roles.<role>.model`) into every project’s config; so is `agents.brainstorm.model`. Configs that disagree: a later setup asks which value holds and writes it to all. Other `agents.roles.<role>` keys (`rules`, `checklist`) stay per project and are read at run time.
+- **Generation, once, into the root host trees**: agents, work skills, hooks and host commands (all rows, as in **Runtime config and generated files**). Rule packs are detected per project: one file per pack, scoped to `<project dir>/**` (plus the pack’s own narrowing) of the projects that use it, each project’s `packsIgnored` removing only that project. Every generated rule names its projects in its body, because scope is advisory or absent on some hosts.
+- **Lessons** of every project render into the root rule dirs as `lesson-<project>-<group>-<topic><rulesExt>`, scoped inside that project’s directory; a `general` lesson is scoped to `<project dir>/**`, not always loaded. In a workspace `lessons-render` runs in the root and renders all projects; run inside a project: `BLOCKED:` run it in the workspace root. OpenCode and Codex settings it keeps are the root ones.
+- **Agents files.** The root `AGENTS.md` (the seh template plus the list of projects) and each project’s `AGENTS.md` follow the first-run merge and accept-before-write rule; the root gets `CLAUDE.md` by the same rule as a single project. Every project also gets `CLAUDE.md` → `AGENTS.md` (symlink, else an independent file with the same body), whether or not it had `.claude/`, because the Claude Code host files are generated.
+- **Pointer rules.** For hosts that do not load a project’s `AGENTS.md` by themselves (Cursor, OMP, Codex; a `hosts.json` row field, not an `id` branch), setup writes one rule per project, `seh-project-<name><rulesExt>`, scoped `<project dir>/**`: read `<project dir>/AGENTS.md` before working there. On Codex it is an entry in the seh-managed section of the root `AGENTS.md`. The content stays in the project.
+- **Later run.** Adding a project runs its questions; removing one drops it from the registry and the generated rules and leaves its repo files. A parameter change first asks which project. When any project’s `seh.generatedFrom` ≠ the root `.seh/VERSION`, the root files are regenerated and every project’s `seh.generatedFrom` is updated. Setup commits nothing in any repo.
+
+### Work
+
+- **Guard.** For each project a run touches: listed in the registry, `harness.config.json` present, `seh.generatedFrom` = root `.seh/VERSION`; otherwise the usual stop (run `/<prefix>setit-se` in the root). A work skill reads all project values from that project’s config.
+- **Project selection.** A work skill takes the project from the request (its name or content) and the registry. Ambiguous: one question; `autonomous`: `BLOCKED:`. An existing task is named `<project>/<basename>` (or `<project>/<issue key>`). Branch, worktree and file names use the basename only; numbers are per project, so equal basenames in two projects are two tasks.
+- **Launch.** Agents get `Project: <name>` and `Project dir: <abs>`. Task files are read and written in that repo (or its task worktree), checks are that project’s own and run there, and git is addressed as `git -C <dir>`, never `cd <dir> && git`. Search hits under `.seh/` are not project code.
+- **Cross-project work.** The Architect splits it into one task per project; it writes into no project the user did not name or accept. `depends` accepts `<project>/<key>`; an unqualified key means the same project. The gate for a qualified key reads the dependency from **its** project’s store and config (`dep-state`); an unknown project is `BLOCKED:`.
+- **Target branch.** The same name is used in every repo of the run (`start-target` once per project). A dependency in a project outside the run is judged without a target.
+- **Many tasks.** Keys may span projects. `fanout-plan` orders them by `depends`, across projects too, and decides parallel or sequential per project from that project’s config: keys of a project with git or `worktree` off run one after another in the parent. A fan-out child starts in the root with the qualified key (`/<prefix>runit api/<KEY>`).
+- **`/<prefix>shipit`** needs git with all four operations in every project that has a key in the run. Without keys it takes every `todo` task of all projects; a project that needs keys (tracker `status` ON) makes it `BLOCKED:` naming that project. `pr-state` and merges happen in each task’s repo. The run report is written to `docs/run-reports/` of each project with a key, covering its tasks and naming the cross-project edges.
+- **Brainstorm.** `/<prefix>grillit` works on one project’s members and records; generated member files are kept apart per project (`<brainstormDir>/members/<project>/<id>.md`).
+
+### Scripts
+
+- A project is still the git top level of the directory a script acts in. From the workspace root a project-scoped script takes `--project <name>`: `.seh/scripts/start-task --project api <task>`. It then behaves as if run in that project’s primary checkout. Where the single-project procedure runs a script from a task worktree, `--worktree <abs>` accompanies it and the script acts there; a path that is not a worktree of that project is `BLOCKED:`. Relative path arguments resolve against the directory acted in. The script path is the same as in a single project.
+- Inside a project or its worktree `--project` is not needed; when given, it must name that project, else `BLOCKED:`. `--project` or `--worktree` without a workspace: `BLOCKED:`.
+- Run in the workspace root without `--project`, a project-scoped script is `BLOCKED:` with the project names. No script guesses a project. Unknown name: `BLOCKED:`.
+- A task argument may be `<project>/<key>`; a project that differs from the acting one is `BLOCKED:`. In the root it selects the project like `--project`.
+- `config` is project-scoped like the git scripts.
+- Not project-scoped: `check-update` (root), `fanout-plan` (takes qualified keys across projects) and `lessons-render` (all projects).
+- `dep-state <project>/<key> [--target <branch>]` (workspace only, read-only): `OK` with `status:` and `satisfied: yes|no` by the **`depends` gate** (with `--target`, by **Target branch**), read in that project: in its primary checkout and, when that does not pass or holds no spec, on its base branch as fetched from `origin` (a merge does not move the checkout; refs are updated, the checkout is not). Unknown project or unreadable store: `BLOCKED:`.
+
+### Hosts in a workspace root
+
+Observed 2026-12-04 with Claude Code 2.1.335, Cursor Agent 2026.12.02-5c6ebdc, OpenCode 2.3.0 and OMP 19.4.0, headless runs only; Codex from its documentation, not run. Details: `docs/archive/workspace/spike.md`. seh promises no more than this.
+
+| Topic | Claude Code | Cursor Agent | OpenCode | OMP | Codex (documented) |
+|-------|-------------|--------------|----------|-----|--------------------|
+| Root skills, agents, `AGENTS.md` | load | load | load | load | project layers need a trusted root; loading without git is not stated |
+| Rules scoped to a project | on file read / write and `cat` | on file-tool reads, not shell reads | always loaded | listed, advisory | no path scoping |
+| Project `AGENTS.md` | through the project’s `CLAUDE.md`, on access | not loaded | on access | not loaded | not loaded below the start directory |
+| Shell in a project | `cd <dir> && git` needs approval even with allow rules | commands outside the user’s allowlist are rejected in print mode; no seh script was seen running from a project | works | works | writable inside the root once trusted |
+| Edits in a task worktree under `.git/` | prompt, as in a single project | allowed | allowed | allowed | not stated for a project’s `.git` |
+| Session-start hook | runs | runs | not observed under `opencode run` (also not in a single project); TUI unchecked | runs | trusted project and `/hooks` review |
+| Search from the root | `.seh/` not matched | `.seh/` matched | `.seh/` matched | `.seh/` not matched | not stated |
+
+---
 
 ## Goals
 
@@ -309,7 +386,7 @@ Same shape on all trackers; each artifact is in one store (see **Tracker write a
 
 ### Spec (`*.feature.md`)
 
-Frontmatter: `id`, `title`, `status`, `type` (`feature` \| `bug`), `depends`, `relates`, `ui` (`true` \| `false`; absent = `false`), `tracker` (issue key / work item id of a bound task; empty or absent when unbound or when the basename is the key). The Architect sets `ui: true` when the task changes something a user sees (screen, interaction, UI text, navigation).
+Frontmatter: `id`, `title`, `status`, `type` (`feature` \| `bug`; a docs task is `feature` for new or changed content and `bug` for wrong or broken content, there is no docs type), `depends`, `relates`, `ui` (`true` \| `false`; absent = `false`), `tracker` (issue key / work item id of a bound task; empty or absent when unbound or when the basename is the key). The Architect sets `ui: true` when the task changes something a user sees (screen, interaction, UI text, navigation).
 
 Body:
 
@@ -322,6 +399,8 @@ Body:
 Keep it short. If the request is several products, the Architect splits it and records `depends` / `relates`. Every name in `depends` must pass the **`depends` gate** before implementation starts. An open `depends` is not a stop for the Architect: it writes the spec (so dependent tasks can be specced ahead for `/<prefix>shipit`); Implementer and Reviewer gate on it, and `/<prefix>runit` stops at a dependency gate after its Architect stage, before `start-task`.
 
 Paths may appear as constraints (“do not change X”), never as a step list.
+
+**Bug tasks** (`type: bug`): under **Requirements** the spec states the steps to reproduce, the expected behaviour, the actual behaviour and the environment. A fact nobody gave is written as `unknown`, never invented. No extra section heading.
 
 ### Design (`*.design.md`)
 
@@ -345,6 +424,14 @@ Body, UX/UI only (no business requirements, no architecture decisions):
 
 One design file can feed several specs (the Architect splits); each spec logs the same path. Figma or images are only a text link. Nothing searches `docs/designs/` on its own.
 
+### Test (`*.test.md`)
+
+Written by `/<prefix>testit`. Path: `docs/tests/<KEY>.test.md` (the task basename; the key when no local spec holds it), always in the repo, whatever `agents.tracker` is. Template: `references/test.test.md`. No config key.
+
+Frontmatter: `id`, `title`, `environment` (`unknown` until stated).
+
+One section per scenario, `## T<n>: <name>`, with **Criterion** (the source, quoted), **Steps**, **Expected**, **Result** (`pass` \| `fail` \| `blocked` \| empty) and **Note**. Content is in `agents.contentLanguage`; field names and result words stay in English. The tester may also edit the file by hand.
+
 ### Prompt (`*.prompt.md`)
 
 Goal, phase-grain order, new dependencies, existing code to reuse, **what not to change**. Reference files by path. The Implementer still writes their own plan.
@@ -358,7 +445,7 @@ In a log file, a table `date | agent | action | note`. On a tracker each row is 
 <note>
 ```
 
-`<entry kind>` is the row’s action; `Q<n>:`, `D<n>:`, `C<id>:`, `design:` and `target:` start the note, and a “log row” on a tracker is that entry (entries written before 2.7.0 may hold it as a table row and are still read). A log mapped to a field appends entries separated by a blank line. A log file moved on binding is written row by row (dates dropped) and deleted after the last write succeeds. Quoted text with a table goes inside a code fence. User decisions: `Q<n>: …`. Designer decisions: `D<n>: …` (for a design file they live in that file, not in a log). A spec built from a design file has a row `design: <path>`. A task that works against a target branch (see **Target branch**) has a row `target: <branch>` (agent `implementer`, action `target`), written once by the Implementer, in the store where the log lives. Later runs (Reviewer, `/<prefix>checkit`, a `/<prefix>runit` resume) read it. A launch target that differs from the logged one is `BLOCKED: <task> targets <logged> — rerun with that branch or without a branch`. A launch target for a task with no such row whose status is past `todo` is `BLOCKED: <task> has work started without a target — rerun without a branch` (its branch may come from the base); at `todo` the row is written and the run continues. The Implementer therefore writes the row on any start with a target and no row, before it sets `in progress`. Consultant items: `C<phase>.<n>: …`. No second approvals file.
+`<entry kind>` is the row’s action; `Q<n>:`, `D<n>:`, `C<id>:`, `design:`, `target:` and `repro:` start the note, and a “log row” on a tracker is that entry (entries written before 2.7.0 may hold it as a table row and are still read). A log mapped to a field appends entries separated by a blank line. A log file moved on binding is written row by row (dates dropped) and deleted after the last write succeeds. Quoted text with a table goes inside a code fence. User decisions: `Q<n>: …`. Designer decisions: `D<n>: …` (for a design file they live in that file, not in a log). A spec built from a design file has a row `design: <path>`. A task that works against a target branch (see **Target branch**) has a row `target: <branch>` (agent `implementer`, action `target`), written once by the Implementer, in the store where the log lives. Later runs (Reviewer, `/<prefix>checkit`, a `/<prefix>runit` resume) read it. A launch target that differs from the logged one is `BLOCKED: <task> targets <logged> — rerun with that branch or without a branch`. A launch target for a task with no such row whose status is past `todo` is `BLOCKED: <task> has work started without a target — rerun without a branch` (its branch may come from the base); at `todo` the row is written and the run continues. The Implementer therefore writes the row on any start with a target and no row, before it sets `in progress`. Consultant items: `C<phase>.<n>: …`. A `type: bug` task has `repro:` rows (agent `implementer`, action `reproduction`; see **Reproduction before the fix**). No second approvals file.
 
 ---
 
@@ -396,11 +483,15 @@ From **intent**, not a required slash flag. A launch may name the mode so every 
 
 The Designer uses the same three modes as the Architect (the launching skill passes the same mode).
 
+The session that runs a work skill follows the orchestration contract, `references/orchestration.md`: reply and `Conversation language:` (R1), mode from intent and the same `Mode:` for every agent (R2), the launch payload per agent (R3), the live agent file (R4), stopping on `BLOCKED:` / `Q<n>` (R5), reading state from the store after an agent finishes (R6), explicit user request (R7), guard (R8), and the fan-out child line (R9). The contract holds the wording; this PRD holds the norm.
+
 A clear misspelling in a name the request gives (function, file, key, field) that nothing existing uses is not critical: in critical/autonomous the Architect uses the correct spelling and records `Q<n>: <original> → <corrected>`. Interactive asks it with the correction as the recommendation.
 
 A decision is **critical** when the request contradicts itself or an existing spec and the two readings ship different behaviour; the work needs a new dependency or external service; it would delete or overwrite user data or be hard to undo in production; or a missing fact would ship two different behaviours.
 
 A UX decision is **critical** when it contradicts the project's existing design system or an existing screen's pattern and the two readings ship different behaviour; it changes navigation or information architecture in a way that is hard to undo for users; or a missing fact would ship two different behaviours. Other UX choices the Designer decides, records as `D<n>`, and continues.
+
+A defect that cannot be reproduced in a `type: bug` task is handled per mode by the table in **Reproduction before the fix** (see Implementer): in `critical` it is a critical decision.
 
 Questions use stable ids `Q<n>` and one recommended answer.
 
@@ -418,7 +509,7 @@ Exactly five agents. No others.
 | Designer | same as Implementer on every host | Only for specs with `ui: true`: UX/UI decisions section and UX acceptance criteria in the spec; or, through `/<prefix>designit`, a UX design file. Read-only on application code. No git writes. Status unchanged. |
 | Implementer | sonnet | Implements the task (feature or bug). Own phase plan. After each phase, runs Consultant. Tests with the code. |
 | Consultant | haiku | Code **quality** on the phase diff. Does not edit product code. Does not judge spec compliance. |
-| Reviewer | sonnet | Spec compliance (requirements + AC) only. Not style. Runs the enabled git operations (commit, push, PR, return to base), sets `done`. |
+| Reviewer | sonnet | Spec compliance (requirements + AC) only, plus the reproduction evidence in a `type: bug` task. Not style. Runs the enabled git operations (commit, push, PR, return to base), sets `done`. |
 
 Brainstorm members are not agents and are not `@`-addressable.
 
@@ -427,6 +518,7 @@ Brainstorm members are not agents and are not `@`-addressable.
 - Input: a sentence, or existing files / the active external tracker. Optionally `Design: <path>` (a design file the user named in `/<prefix>planit` or `/<prefix>runit`; the Architect never looks in `docs/designs/` on its own).
 - Output: spec + prompt + first log row, each in one store: the active tracker, or repo files for an action that is OFF (see **Tracker write actions**). Names and binds the task (see **Binding**). Links items only with `create` ON. Status stays `todo`.
 - With `Design: <path>`: the spec gets `ui: true`; the Architect copies the design's decisions into **UX/UI decisions** and its `UX:` criteria into **Acceptance criteria**. A conflict with the requirements is a `Q<n>` for the user. The log has a row `design: <path>`. A missing file is `BLOCKED`. A file with `status: draft`: interactive asks (recommendation: finish it in `/<prefix>designit`); critical ends with `BLOCKED: design <path> is draft — finish it in /<prefix>designit or rerun interactive`; autonomous records a `Q<n>` and continues. The Architect never edits the design file. When it overwrites such a spec, it takes the UX again from the path in the log; the Designer is not run.
+- `type: bug`: writes the bug facts under **Requirements** (see **Spec**). Whether an `unknown` fact becomes a `Q<n>` follows the mode rules. The Architect does not reproduce the defect (read-only on application code, no worktree).
 - Does not create or switch branches. Calls no git script except `next-task` (new files basename; no git writes). Does not use worktrees.
 - Interactive: confirm title, then spec+prompt, before write. Critical/autonomous: write once Questions is satisfied. Approval for an overwrite of an existing spec counts when the user says it in this session or the launch passes `User approval: <the user's own words>` verbatim; the same rule as the Reviewer acceptance.
 
@@ -447,11 +539,12 @@ Conditional: runs only when the spec has `ui: true` **and** `agents.designer.ena
 
 ### Implementer
 
-- Implements whatever the Architect specified, including tasks with `type: bug`. There is no separate bug agent.
+- Implements whatever the Architect specified, including tasks with `type: bug`. There is no separate bug agent. A bug task is reproduced first (below).
 - Git disabled (empty `agents.baseBranch`): skip `start-task`; work in the launch checkout; no branch or worktree.
 - `worktree` operation disabled: `start-task` answers `UNCHANGED` with the launch checkout; work there, as with git disabled.
 - Before work: run `.seh/scripts/start-task` with the task basename (see Git). That script reads `agents.baseBranch` from `harness.config.json`, creates the branch named as the basename from that base (with a target branch, `--target <branch>`: from the target) in a git worktree, and does not commit, push, or switch the caller’s checkout. A launch may name `Worktree: <abs>`; all file edits, project tests, and `.seh/scripts/` calls happen there. Do not guess `main`, `master`, or the current checkout. Do not compose that git yourself.
 - Set status `in progress`.
+- `type: bug`: **Reproduction before the fix** (below), before phase 1.
 - Plan 2–6 phases. A phase is a coherent slice (e.g. model + tests, then API), not one file.
 - After **each** phase: launch Consultant (see below). Do not start the next phase until the Consultant protocol says `continue`.
 - Do not edit `CHANGELOG.md`, even when project rules ask for a changelog line with every change; the Reviewer records the change after acceptance.
@@ -459,13 +552,38 @@ Conditional: runs only when the spec has `ui: true` **and** `agents.designer.ena
 - If the **project** test/lint command fails on code they did not touch: stop and tell the user. Do not label it unrelated and continue.
 - When all phases have `continue`, set status `implemented`. The Reviewer moves it to `in review` when it starts.
 
+#### Reproduction before the fix
+
+`type: bug` only; `feature` tasks are unchanged. No new agent, skill, script, CLI command or config key. The step runs after status `in progress` and before phase 1. It is not a phase: it does not count in the 2–6 and launches no Consultant. No production code changes before the defect is reproduced, or before one of the paths under **Not reproduced** allows the fix.
+
+- **The project has a test command** (`package.json` or equivalent): write a test that **fails with the reported symptom**. A failure from setup, import or syntax is not a reproduction.
+- **No test command, or the defect cannot sensibly be tested** (visual, environment, timing): substitute evidence (a script or command with its output, a log excerpt, or manual steps with the observed result) plus the reason there is no test. Do not add a test framework the project does not have.
+- **Docs bug:** the evidence is the contradiction between the page (`path:line`) and the source of truth; no test.
+- **Log** (note starts `repro:`, plain text, no markdown table): the command or steps, the observed failure, and the root cause as `path:line` with why it produces the symptom.
+- **After the fix** the same test or evidence passes: log `repro: fixed — <command or steps>, <result>`. The assertions of the reproducing test are not weakened to get there.
+- **Expected failure.** The reproducing test is expected to fail until the phase that fixes the defect. Until then it is not a test broken by a phase (Consultant, debt protocol) and not a project check failing on untouched code. After that phase it is an ordinary test.
+- A root cause that contradicts the spec’s **Architectural decisions** follows Questions.
+- Temporary reproduction scripts are not part of the change.
+
+**Not reproduced**
+
+| Mode | Behaviour |
+|------|-----------|
+| `interactive` | One question: provide the missing data, or consent to a fix based on a stated hypothesis. Record `Q<n>`. With consent, log `repro: not reproduced — <attempts>; hypothesis: <path:line, why>`. Without data or consent, no production change. |
+| `critical` | The same question, once, then stop. A later run with the recorded answer follows it as in `interactive`. |
+| `autonomous` | Fix only when the cause can be shown from the code: log `repro: not reproduced — <attempts>; cause: <path:line, why>`. Otherwise `BLOCKED: <task> could not be reproduced — add steps or data to the spec`. |
+
+On a stop the status stays `in progress`. On an allowed not-reproduced fix there is no `repro: fixed` row; the project checks still run.
+
 ### Consultant (quality loop)
 
-Consultant exists so cheap, frequent quality feedback happens **during** implementation, while Reviewer stays spec-only. It is not optional in v1.
+Consultant exists so cheap, frequent quality feedback happens **during** implementation, while Reviewer stays spec-only (plus the reproduction evidence of a bug task). It is not optional in v1.
 
-**Not a user skill.** The session that runs the Implementer launches it as a subagent. The Implementer itself runs inline in that session, not as a subagent, because subagents cannot launch subagents.
+In a `type: bug` task the Consultant launch names the reproducing test, when there is one, and whether it is expected to fail in this phase. An expected failure is not a `must-fix`.
 
-**May:** read the phase diff, the touched files, the generated rules, tests for those files, and `docs/designs/ux-conventions.md` (only its **Deviations from ux-a11y** section matters; see Pack `ux-a11y`). Return a structured report.
+**Not a user skill.** The Implementer runs inline in the session that runs `/<prefix>doit` or `/<prefix>runit`, not as a subagent, because subagents cannot launch subagents. That session launches Consultant after each phase (`references/orchestration.md`, R4).
+
+**May:** read the phase diff, the touched files, the generated rules, tests for those files, in a docs task the source of truth named in its launch, and `docs/designs/ux-conventions.md` (only its **Deviations from ux-a11y** section matters; see Pack `ux-a11y`). Return a structured report.
 
 **Must not:** edit product code, run git writes, change the spec or prompt, talk to the user, re-open architectural decisions already in the spec, review files outside the phase (except tests of touched code).
 
@@ -482,7 +600,7 @@ notes:
 VERDICT: rework | continue
 ```
 
-- `must-fix`: correctness, tests broken **by this phase**, generated-rule violations that are objective (e.g. forbidden API, missing test for new behaviour). These can block the phase.
+- `must-fix`: correctness, tests broken **by this phase**, generated-rule violations that are objective (e.g. forbidden API, missing test for new behaviour). In a docs task also: a docs build or link check broken by this phase, a statement that contradicts the source of truth, a code sample or command that does not match the source of truth (judged by reading; the Consultant does not execute it). These can block the phase.
 - `should-fix`: naming, duplication, structure. Never block. Implementer may apply or skip; skipped items get one log line.
 - `notes`: observations. Never block.
 - `VERDICT: rework` only when at least one `must-fix` is open. Otherwise `continue`.
@@ -520,14 +638,24 @@ phase work → Consultant pass 1
 
 - Log `C<id>: accepted — <reason>`.
 - `interactive`: one question, list the remaining must-fix. Options: grant one extra pass for this phase, or accept debt and continue. No lists of other topics.
-- `critical`: if tests **this phase changed or added** still fail → stop (not taste; the phase is broken). Otherwise accept debt, record, continue.
+- `critical`: if tests **this phase changed or added** still fail → stop (not taste; the phase is broken). The reproducing test of a bug task does not count while it is expected to fail (see **Reproduction before the fix**). Otherwise accept debt, record, continue.
 - `autonomous`: same as critical.
 
 Reviewer **does not** turn leftover `should-fix` into ❌. Reviewer **may** ❌ leftover `must-fix` when it actually misses an acceptance criterion. Quality leftovers that are not AC stay in the log.
 
 ### Reviewer
 
-Checks the finished implementation against the spec. Not formatting, not Consultant’s `should-fix` list.
+Checks the finished implementation against the spec, and in a `type: bug` task also the reproduction evidence. Not formatting, not Consultant’s `should-fix` list.
+
+**Reproduction evidence** (`type: bug`):
+
+- ❌ when: there is no `repro:` log entry; it names no root cause with `path:line`; there is no `repro: fixed` result; the reproducing test does not match the reported symptom; its assertion no longer checks what the logged failure showed; or the test fails on the task branch.
+- The Reviewer runs the reproducing test on the task branch. It does not run it against the base.
+- Substitute evidence with its stated reason is acceptable; the test criteria then apply to that evidence.
+- An allowed not-reproduced fix (consent in `interactive` or `critical`, cause shown from the code in `autonomous`) is ⚠️, not ❌; it needs no `repro: fixed` row, and a stated hypothesis stands in for the proven root cause.
+- Fix round for missing evidence: the Implementer may undo the fix by editing files to observe the failure, restore it, and log both. No git operations. A new `repro:` entry counts as a change for the “same ❌ with no code change” rule.
+
+**Gate and rounds** (every task):
 
 - Gate: status `implemented` (first round, or after a fix) or `in review` (later round with no fix between). Set `in review` before the review. ❌ → set `in progress`.
 - ❌ → back to Implementer with only those items (Consultant runs again only on phases those fixes belong to, still under the same caps). ⚠️ do not start a round.
@@ -577,6 +705,8 @@ Allowlisted git/`gh` operations run through POSIX `sh` scripts in `.seh/scripts/
 
 The scripts are the **how**. Agent markdown is the **when**. A script name is stable across package versions so a later `seh install` can replace the script body without renaming the call.
 
+In a workspace, project-scoped scripts also take `--project <name>` (and `--worktree <abs>`), and `dep-state` exists only there (see **Workspace**, **Scripts**). This applies to every row of the script tables below, `next-task` included.
+
 **Contract.** Success prints `OK` or `UNCHANGED` and `key: value` lines. Refusal ends with a `BLOCKED:` line (see Stops). The agent copies that line into its report, stops that path, and does not work around it with raw git, `gh`, or `curl`.
 
 The base git branch is `agents.baseBranch` (set on first `/<prefix>setit-se`, changeable later). Scripts cut task branches from it, open PRs against it, and merge it into a task branch on an auto-merge conflict. Changing that key in config does not require regenerating agents. A run with a target branch uses that branch in its place for these operations.
@@ -596,6 +726,7 @@ With git and the `worktree` operation enabled, Implementer and Reviewer always u
 
 | Script | Who | Reads from config | Does |
 |--------|-----|-------------------|------|
+| `config [get\|where <key>]` | Skills, agents, the user | merged config | Read-only. See **Local user settings**. |
 | `start-task` | Implementer at start; Reviewer (and the `checkit` parent) if the worktree is missing, with `--existing` | `agents.baseBranch`, `agents.git` | Create or reuse a worktree on `<task>` from that base (or attach an existing local/remote branch). `--target <branch>`: a new task branch starts from the target (the fetched `origin` ref when there is one, as for the base); target missing locally: `BLOCKED: target branch <branch> does not exist — run start-target <branch>`. Do not switch the caller. Print `worktree: <abs>`. Copy this task’s file-tracker files from the launch working tree into the worktree when they exist; a worktree copy that git does not track (ignored included) or that is dirty is never overwritten, and its launch copy stays. Then, for those three paths only: delete them on launch if they are untracked; `git restore` them on launch if they are tracked and dirty; leave them if they are tracked and clean. Do not touch other dirty files. If `.seh/` or `harness.config.json` is missing in the worktree but present in the launch tree, symlink them. No commit, no push, no uncommit. `--existing` (every review call: `checkit`, Reviewer, `runit` entering at review): only reuse or attach; where a new branch would be created, `BLOCKED:` with no branch, worktree or file change. Disabled: `UNCHANGED` unless `--user-request`. |
 | `start-target <branch> [--check]` | The parent of `/<prefix>runit`, `/<prefix>doit`, `/<prefix>shipit`, once, before the first `start-task` or child | `agents.baseBranch`, `agents.git` | Reuse the local branch; a branch only on `origin` gets a local tracking branch; a missing one is created from `agents.baseBranch` (the base ref `start-task` uses). With `push` on, a branch not on `origin` is pushed with upstream; off: local only, `git: push disabled`. No force, does not switch the caller. `OK` with `branch:`, `created: yes\|no`; nothing to do: `UNCHANGED`, `branch:`, `created: no`. `--check`: read-only, `OK` with `branch:`, `exists: yes\|no` (local or `origin`) and, when it exists, `commit:` (its tip on `origin`, else local; the `/<prefix>shipit` run report takes the target’s commits from it). Equal to the base or an invalid name: `BLOCKED:`. |
 | `commit-task` | Reviewer, after Acceptance, or after resolving an auto-merge conflict | `agents.git`, `agents.reportChange` | `git add` of the listed paths and `git commit` on the task branch (run from the worktree). Disabled: `UNCHANGED` unless `--user-request`. |
@@ -603,7 +734,7 @@ With git and the `worktree` operation enabled, Implementer and Reviewer always u
 | `open-pr` | Reviewer, after Acceptance | `agents.baseBranch`, `agents.git` | `gh pr create --base <base> --head <task>`; `--target <branch>`: `--base <branch>`. Disabled: `UNCHANGED` unless `--user-request`. |
 | `open-target-pr <branch> [--title <text>] [--body <text>]` | `/<prefix>shipit` parent when the fan-out ends, only when asked at launch | `agents.baseBranch`, `agents.git` | `gh pr create --base <agents.baseBranch> --head <branch>`. `OK` with `url:`; an open PR already: `UNCHANGED`, `url:`; `pr` off: `UNCHANGED`, `git: pr disabled`. Equal to the base, an invalid name or a `gh` failure: `BLOCKED:`. Never merges. |
 | `update-from-base` | Reviewer, only on an auto-merge conflict | `agents.baseBranch` | Merge that base into the task branch; `--target <branch>`: merge the target instead (the fetched `origin/<branch>` when `origin` has it, else the local branch). Stop on conflicts. |
-| `return-to-base` | Reviewer, after the last enabled git operation | `agents.baseBranch`, `agents.git` | From a seh worktree: drop launch-only symlinks (`.seh`, `harness.config.json`) then `git worktree remove` when clean (does not switch the primary checkout). Dirty with `commit` disabled: `UNCHANGED`, `worktree:`, `branch:`, nothing removed. From the primary checkout: `git checkout` that base (legacy). `--target <branch>`: the target takes the base’s place. |
+| `return-to-base` | Reviewer, after the last enabled git operation | `agents.baseBranch`, `agents.git` | From a seh worktree: drop launch-only symlinks (`.seh`, `harness.config.json`, `harness.config.local.json`) then `git worktree remove` when clean (does not switch the primary checkout). Dirty with `commit` disabled: `UNCHANGED`, `worktree:`, `branch:`, nothing removed. From the primary checkout: `git checkout` that base (legacy). `--target <branch>`: the target takes the base’s place. |
 | `merge-pr` | Reviewer, after `open-pr`, only with launch line `Auto-merge: yes` | `agents.baseBranch`, `agents.git` | `gh pr merge <number> --squash` for the open PR of the task branch into that base (`--target <branch>`: only a PR into the target). No `--auto`, `--admin`, `--delete-branch`, rebase, or force. Conflict → `BLOCKED:` naming `update-from-base`. Already merged → `UNCHANGED`, `state: merged`. |
 | `pr-state` | `/<prefix>shipit` (parent); `planit`, `doit`, `checkit`, `runit` (**Local task branch**, `depends` with a target) | `agents.baseBranch`, `agents.git` | Read-only. Prints `state: merged\|open\|none` for the PR of `<task>` or `<task>-N` (N ≥ 2), looked up by head into **any** base (open beats merged, also across bases; closed-only is `none`), `base:` (the branch that PR goes into), `url:`, and for `merged` also `merged_at:` and `merge_commit:`. With `none`, `local_branch:` names a local `<task>` / `<task>-N` (highest N) holding commits not on the base (`--target <branch>`: not on the target). With `--target`, a `merged` PR whose `base:` is not the target also prints `in_target: yes\|no` (the target contains the merge commit). With `pr` off, a missing or failing `gh` is `state: none`, not `BLOCKED:`. |
 | `next-task` | Architect (new files basename) | `agents.baseBranch` | No arguments. Prints `number: <NNN>` (at least three digits): `max + 1` over the `NNN-` names in the three task directories, the local and remote-tracking branches named like a files basename (`NNN-` plus a slug with a letter, optional `-N`; `1234-2` does not count), and the counter `seh-next-task` in the git common dir (one per clone, shared by its worktrees). No fetch. Reads refs; each successful call allocates by writing the counter, under the lock `seh-next-task.lock`. `BLOCKED:` when the lock stays held for about 5 s, or the counter is not a positive integer. Git disabled or no git repo: directories only, no counter, `OK` with `git: disabled`. `agents.git` does not affect it. |
@@ -641,16 +772,31 @@ A refused write verb (action OFF, see **Tracker write actions**) is decided befo
 
 ---
 
+## Local user settings
+
+A user’s own settings never need a change in a project repo. `harness.config.local.json`, next to `harness.config.json` and ignored by git, is a partial config that may set only:
+
+`agents.git`, `agents.roles.<role>.model`, `agents.lessons.enabled`, `agents.brainstorm.consult`, `agents.brainstorm.model`, `agents.commitTrailer`, `agents.tracker.user` (only when the project has `agents.tracker`).
+
+Every other key belongs to the team: in the local file it is `BLOCKED:` by name, as is unreadable JSON or a value of the wrong shape; git scripts stop before they act. Merge: objects deeply, arrays and other values replace, no removal. A partial `agents.git` over a config without that block keeps the other operations on. Team values, role models included, stay in `harness.config.json` as defaults.
+
+- **One merge place.** `.seh/scripts/config` (read-only) prints the merged config; `config get <key>` one value (strings raw, else JSON); `config where <key>` the file that supplies it; an unset key: no output, exit 3. Skills, agents and scripts take these settings from it, not from the JSON files.
+- **Worktrees.** `start-task` links the local file into the task worktree like `harness.config.json`; a worktree without one reads the primary checkout’s file.
+- **Workspace.** The only local file is the root `harness.config.local.json`; it applies to every project. A `harness.config.local.json` in a project is `BLOCKED:`.
+- **Setup.** The first `/<prefix>setit-se` run creates and changes no local file. On a later run (a fresh clone with a committed config included) every write of one of these keys asks: project or local. The local file appears with the first local choice. In a workspace “local” is the root file. Whether projects agree on a shared model is judged on the merged values. For models and `agents.git` the recommended answer is local.
+- **Agent files.** Live agents carry the effective models, so they are not committed: install ignores them and each developer generates them with `/<prefix>setit-se`. When some are already tracked, setup asks once to remove them from the index (`git rm --cached`); the user commits.
+- Skills, rule packs, lessons and hooks hold no user settings and stay as before. Credentials stay in `harness.credentials.local.json`.
+
 ## Runtime config and generated files
 
-`harness.config.json` is the source of truth for project parameters. Generated agent markdown must not contain a literal `agents.baseBranch`, `agents.git` or tracker `write` value, status string, external tracker map, `fetchFields` list, content language, or product line. Those files say to **read** `harness.config.json` (and, for git and the active tracker script, to **call** `.seh/scripts/`).
+`harness.config.json` is the source of truth for project parameters, with the user’s overrides above. Generated agent markdown must not contain a literal `agents.baseBranch`, `agents.git` or tracker `write` value, status string, external tracker map, `fetchFields` list, content language, or product line. Those files say to **read** the config through `.seh/scripts/config` (and, for git and the active tracker script, to **call** `.seh/scripts/`).
 
 `/<prefix>setit-se` still generates live files from `.seh/`:
 
 | Live file | What setup writes |
 |-----------|-------------------|
-| Host agent files | Copy of `.seh/agents/` plus `model:` from `agents.roles.<role>.model[<host.id>]` into **each** `agentsDir` in `.seh/references/hosts.json`. Not a symlink. Do not copy another host’s model. Cursor `consultant` copies also get `readonly: true`. OpenCode copies drop `name` and `tools` (OpenCode V2 names agents by file and skips a file with a string `tools:`) and get `mode: subagent`; OpenCode `consultant` copies also get `permissions` deny `edit`. Codex copies are TOML (`.codex/agents/<name>.toml`: `name`, `description`, `developer_instructions` from the agent body; `model` only when a model is set, absent = the session model is inherited; no `model_reasoning_effort`). A Codex subagent inherits the parent sandbox, so the agent file cannot enforce read-only: Consultant (and Architect) read-only is instruction text only, and the PRD does not promise more. OMP copies (`agentFormat: "omp-md"`, `.omp/agents/<name>.md`) are markdown with `name`, `description`, `model` (from `agents.roles.<role>.model[omp]`), and `tools` mapped to OMP tool names (lowercase). OMP has no read-only field: Consultant read-only is the absence of `edit` and `write` plus instruction text. The seh `reviewer` overrides OMP’s bundled `reviewer` agent in that repo (accepted). |
-| Work skills (`/<prefix>planit`, `/<prefix>designit`, `/<prefix>doit`, `/<prefix>checkit`, `/<prefix>runit`, `/<prefix>shipit`, `/<prefix>scopeit`, `/<prefix>grillit`, `/<prefix>learnthelesson`) | From `.seh/skills/` into every `skillsDir`. Do not overwrite install-owned `/<prefix>setit-se`. Copies on rows with `skillHide: "frontmatter"` (Cursor, OpenCode, OMP) also get `disable-model-invocation: true`, field-driven (OpenCode: not advertised to the model, still loadable by id, so the host command still works). On the OMP row (`skillDedupe: "omp-settings"`), setup merges `skills.ignoredSkills` in `.omp/settings.json` with `claude/<prefix><name>` and `agents/<prefix><name>` for every seh skill name; other keys and user entries are untouched; uninstall does not remove them. Why: OMP also reads `.claude/skills` and `.agents/skills`, and differing copies appear as aliases visible to the model. Codex has no such frontmatter: where the row has `skillHide: "openai-yaml"`, each work skill gets `<skill>/agents/openai.yaml` with `policy.allow_implicit_invocation: false`. Exception: `/<prefix>learnthelesson` stays model-invocable on every host (no `disable-model-invocation`, no `openai.yaml`), because it triggers on intent. For every row with `commandsDir`, also write `<commandsDir>/<prefix><name>.md` from `.seh/references/host-command.md` (same wrapper as the install-owned setup command). On generate, delete leftover `seh-feature` from each `skillsDir` if it exists, and remove host commands made with an earlier prefix. |
+| Host agent files | Copy of `.seh/agents/` plus `model:` from the effective (**Local user settings**) `agents.roles.<role>.model[<host.id>]` into **each** `agentsDir` in `.seh/references/hosts.json`. Not a symlink. Do not copy another host’s model. Cursor `consultant` copies also get `readonly: true`. OpenCode copies drop `name` and `tools` (OpenCode V2 names agents by file and skips a file with a string `tools:`) and get `mode: subagent`; OpenCode `consultant` copies also get `permissions` deny `edit`. Codex copies are TOML (`.codex/agents/<name>.toml`: `name`, `description`, `developer_instructions` from the agent body; `model` only when a model is set, absent = the session model is inherited; no `model_reasoning_effort`). A Codex subagent inherits the parent sandbox, so the agent file cannot enforce read-only: Consultant (and Architect) read-only is instruction text only, and the PRD does not promise more. OMP copies (`agentFormat: "omp-md"`, `.omp/agents/<name>.md`) are markdown with `name`, `description`, `model` (from `agents.roles.<role>.model[omp]`), and `tools` mapped to OMP tool names (lowercase). OMP has no read-only field: Consultant read-only is the absence of `edit` and `write` plus instruction text. The seh `reviewer` overrides OMP’s bundled `reviewer` agent in that repo (accepted). |
+| Work skills (`/<prefix>planit`, `/<prefix>designit`, `/<prefix>doit`, `/<prefix>checkit`, `/<prefix>runit`, `/<prefix>shipit`, `/<prefix>scopeit`, `/<prefix>grillit`, `/<prefix>learnthelesson`, `/<prefix>testit`, `/<prefix>startit`) | From `.seh/skills/` into every `skillsDir`. Do not overwrite install-owned `/<prefix>setit-se`. Copies on rows with `skillHide: "frontmatter"` (Cursor, OpenCode, OMP) also get `disable-model-invocation: true`, field-driven (OpenCode: not advertised to the model, still loadable by id, so the host command still works). On the OMP row (`skillDedupe: "omp-settings"`), setup merges `skills.ignoredSkills` in `.omp/settings.json` with `claude/<prefix><name>` and `agents/<prefix><name>` for every seh skill name; other keys and user entries are untouched; uninstall does not remove them. Why: OMP also reads `.claude/skills` and `.agents/skills`, and differing copies appear as aliases visible to the model. Codex has no such frontmatter: where the row has `skillHide: "openai-yaml"`, each work skill gets `<skill>/agents/openai.yaml` with `policy.allow_implicit_invocation: false`. Exception: `/<prefix>learnthelesson` stays model-invocable on every host (no `disable-model-invocation`, no `openai.yaml`), because it triggers on intent. For every row with `commandsDir`, also write `<commandsDir>/<prefix><name>.md` from `.seh/references/host-command.md` (same wrapper as the install-owned setup command). On generate, delete leftover `seh-feature` from each `skillsDir` if it exists, and remove host commands made with an earlier prefix. |
 | Designer config | `agents.roles.designer.model` (map by host `id`, same as other roles; the Designer agent file is generated like the others) and `agents.designer.enabled` (boolean) in `harness.config.json`. The `ux-a11y` pack is generated only when a UI stack is detected. |
 | Rule packs | From `.seh/packs/`, filtered by detection and `packsIgnored`, into every `rulesDir` using that host’s `rulesExt` (`.md` + `paths:` vs `.mdc` + `description` / `globs` / `alwaysApply: false`). OMP uses `.mdc` in `.omp/rules/` with `description`, `globs`, `alwaysApply`; `globs` is advisory there (listed with the description, body read on demand), like Codex scope. For OpenCode, also merge the glob `.opencode/rules/*.md` into `.opencode/opencode.json` `instructions` (create the file if missing; do not edit project-root `opencode.json`). Codex reads only `AGENTS.md` for instructions, so its packs go to `.codex/rules/*.md` (with `paths:`; scope is soft, instruction only) and `/<prefix>setit-se` maintains one seh-managed section in project-root `AGENTS.md` that points at that directory; content outside that section is never touched. |
 | Lesson rules | `lesson-<group>-<topic><rulesExt>` in every `rulesDir`, rendered from `docs/lessons/` by `.seh/scripts/lessons-render` (see Coding standards). Regenerating packs never deletes them. |
@@ -660,6 +806,8 @@ A refused write verb (action OFF, see **Tracker write actions**) is decided befo
 
 `.seh/scripts/` are install-owned. A later `seh install` replaces them immediately. Live agents, work skills, and rules stay until `/<prefix>setit-se` regenerates them.
 
+In a workspace the live files above are written once into the root host trees, rules are scoped per project, and `harness.config.json` and `docs/lessons/` are per project (see **Workspace**).
+
 ---
 
 ## Skills
@@ -668,7 +816,7 @@ A refused write verb (action OFF, see **Tracker write actions**) is decided befo
 
 Single-stage skills do not chain. Only `/<prefix>runit` runs the full path.
 
-Work skills (`/<prefix>planit`, `/<prefix>designit`, `/<prefix>doit`, `/<prefix>checkit`, `/<prefix>runit`, `/<prefix>shipit`, `/<prefix>scopeit`, `/<prefix>grillit`, `/<prefix>learnthelesson`) stop before doing work when `harness.config.json` is missing **or** `.seh/VERSION` does not match `seh.generatedFrom`. The message is to run `/<prefix>setit-se` (and `seh install` first if `.seh/` or `.seh/VERSION` is missing).
+Work skills (`/<prefix>planit`, `/<prefix>designit`, `/<prefix>doit`, `/<prefix>checkit`, `/<prefix>runit`, `/<prefix>shipit`, `/<prefix>scopeit`, `/<prefix>grillit`, `/<prefix>learnthelesson`, `/<prefix>testit`, `/<prefix>startit`) stop before doing work when `harness.config.json` is missing **or** `.seh/VERSION` does not match `seh.generatedFrom`. The message is to run `/<prefix>setit-se` (and `seh install` first if `.seh/` or `.seh/VERSION` is missing).
 
 | Skill | Does |
 |-------|------|
@@ -682,10 +830,14 @@ Work skills (`/<prefix>planit`, `/<prefix>designit`, `/<prefix>doit`, `/<prefix>
 | `/<prefix>scopeit` | Creates or updates the project PRD (see `/<prefix>scopeit` below). |
 | `/<prefix>grillit` | Project-local. Members CRUD, app context, run a consult: personae → facilitator (collect only) → Architect (PART A). |
 | `/<prefix>learnthelesson` | Turns what the conversation taught into project lessons in `docs/lessons/` or in the place that serves their purpose. Triggers on intent; on its own initiative it only proposes. Writes nothing without acceptance (see `/<prefix>learnthelesson` below). |
+| `/<prefix>startit` | Guide by team role: shows what the role can do and offers one skill (see `/<prefix>startit` below). |
+| `/<prefix>testit` | Manual tests for one task, for a tester: writes scenarios to `docs/tests/<KEY>.test.md`, records results, offers `/<prefix>runit` for a failed one (see `/<prefix>testit` below). |
 
 **Local task branch** (`planit`, `doit`, `checkit`, `runit`). With `push` or `pr` off, a task’s files may exist only on its local branch. Before a spec that is in no worktree and not in the launch checkout counts as missing (git enabled; spec or status in repo files), the skill runs `pr-state`; a PR into any base counts. `local_branch:` → with `worktree` on, `start-task` attaches that branch and the task is read from its worktree; with `worktree` off, or when `start-task` prints another branch, `BLOCKED:` naming the branch to check out.
 
 There is no user-facing Consultant skill.
+
+**Plain language** (skills for roles other than developer: `/<prefix>scopeit`, `/<prefix>planit`, `/<prefix>designit`, `/<prefix>grillit`, `/<prefix>testit`, `/<prefix>startit`). Messages, questions, reports and next-step offers to the user use everyday words. Developer jargon (worktree, branch, commit, push, pull request (PR), merge, frontmatter, fan-out, session, host, tracker, basename, spec, PRD, config and the like) is left out; a technical term the user needs gets a short explanation in the same sentence. Unchanged: the `OK` / `UNCHANGED` / `BLOCKED:` contract and its lines, file paths, commands, status and field values, `Q<n>` / `D<n>` ids, and text written into specs, prompts and logs. No config key. In the installed templates the rule is X5 of `references/orchestration.md`.
 
 ### `/<prefix>setit-se` (detail)
 
@@ -697,8 +849,9 @@ If `harness.config.json` is missing: first-run path below. If it is present: lat
 
 - Read the repo first; state inferred choices so the user can object.
 - **Project PRD.** Look for an existing product requirements document (typical `docs/prd.md`, or a path the repo already treats as the PRD). If one exists, use it and do not rewrite it. If none exists, ask nothing yet: the last step of the first run (**Project PRD (create)**) reads `.seh/skills/scopeit/SKILL.md`, runs its create procedure, then puts `docs/prd.md` in `agents.docs` and sets `product`. Do not put the PRD body into `harness.config.json`. One-line product + paths to docs are enough in config.
-- Detect frameworks; generate rule packs from `.seh/` (JS/TS, React Native, Angular, Next.js, Python, Django, FastAPI, C#, ASP.NET Core, EF Core). Monorepo: pack only on trees that use it. Ignore list: `packsIgnored`.
-- Detect a UI stack (`react-native`, `angular`, or `nextjs` matched; React, Vue, or Svelte in the manifest; Django templates, or Razor / Blazor in an ASP.NET Core tree): then generate the `ux-a11y` pack and recommend `true` for the Designer switch below; otherwise no pack and recommend `false`. State the result so the user can object.
+- Detect frameworks; generate rule packs from `.seh/` (JS/TS, React Native, Angular, Next.js, Python, Django, FastAPI, C#, ASP.NET Core, EF Core, MkDocs from `mkdocs.yml` / `mkdocs.yaml`, Docusaurus from `docusaurus.config.*` or `@docusaurus/core` in the manifest). Monorepo: pack only on trees that use it. Ignore list: `packsIgnored`.
+- A matched docs generator also gets the generator-neutral `docs` pack. Docs packs are scoped to that generator’s docs directory only (plus the Docusaurus blog directory when present), never `**/*.md`; no generator detected means no docs pack. Name the detected docs check commands so the user can object. When a docs directory also holds seh’s own files (typically `docs/`), setup shows the generator config change that excludes them from the site (`exclude_docs`, or the Docusaurus docs `exclude`) and applies it only after a yes.
+- Detect a UI stack (`react-native`, `angular`, or `nextjs` matched; React, Vue, or Svelte in the manifest; Django templates, or Razor / Blazor in an ASP.NET Core tree): then generate the `ux-a11y` pack and recommend `true` for the Designer switch below; otherwise no pack and recommend `false`. A docs generator alone is not a UI stack (Docusaurus matches through React in the manifest). State the result so the user can object.
 - Generate live agents and work skills from `.seh/` as copies into every host tree (see Runtime config and generated files). Write `seh.generatedFrom` from `.seh/VERSION`. If `.seh/VERSION` is missing, stop and tell the user to run `seh install` here, then `/<prefix>setit-se` again.
 - Roles: architect, designer, implementer, consultant, reviewer. For each host in `.seh/references/hosts.json`, one question per host: prefill all five roles from that row’s `modelSuggest`, show the table, ask whether to change any (optional overrides in one reply). The question must be framed as **change**, not “keep these models” — **no** / skip = accept the table, **yes** = overrides. `agents.roles.<role>.model` is a map keyed by that host’s `id`. Do not translate a Claude alias into a Cursor id. No other roles. No brainstorm-facilitator model question.
 - `agents.designer.enabled` (boolean): turns the Designer stage on. First run: one question, recommended `true` when a UI stack was detected, else `false`. A config without the key means `false`.
@@ -815,6 +968,27 @@ Turns what the conversation taught into project lessons, so agents do not repeat
 **Write.** After acceptance the skill writes the lessons, updates the index and runs `.seh/scripts/lessons-render` (see Coding standards). On a `rulesIndex: "agents-md"` host the seh-managed `AGENTS.md` section is derived from the accepted lessons: the script writes it without a second acceptance, and the acceptance table names that file. A pack regenerate in `/<prefix>setit-se` keeps its own acceptance step. The skill does not commit and writes nothing outside the project.
 
 **Disabled** (`agents.lessons.enabled: false`): no proactive offers; recording is `BLOCKED: lessons are disabled — enable them in /<prefix>setit-se`; existing lessons stay loaded; listing and removal still work.
+
+### `/<prefix>startit`
+
+A guide for any team role. It is a work skill (same guard as the others). It writes nothing, uses no git or tracker, launches no agent, adds no config key and does not remember the role.
+
+- **Role.** From intent; unclear → one question: product owner / analyst, designer / UX, tech writer, tester (QA), developer.
+- **Map.** Product owner / analyst: `/<prefix>scopeit` (PRD), `/<prefix>grillit` (persona consult), `/<prefix>planit` (spec). Designer: `/<prefix>designit` (design, UX conventions), then `/<prefix>planit` with the design file. Tech writer: `/<prefix>runit` with a docs task (new or changed content, or wrong content; see **Spec**). Tester: `/<prefix>testit`, and `/<prefix>runit` to report a bug. Developer: one line pointing to `/<prefix>runit` and `/<prefix>doit`.
+- **Output.** 2–4 tasks for the role, each with one sentence on the result and a ready command (written with the host's `invokePrefix`).
+- **Only what works here.** `/<prefix>designit` is offered only when `agents.designer.enabled` is `true`; otherwise the designer is told a developer can enable it in `/<prefix>setit-se`.
+- **End.** Offers one next step; does **not** start it.
+- **Language.** **Plain language** (see **Skills**).
+
+### `/<prefix>testit`
+
+Manual testing of one task, for a tester (QA). It is a work skill (same guard as the others). It launches no agent and adds no role. It does not use git, change the task's status, or write to the tracker, spec, prompt or log; the only file it writes is `docs/tests/<KEY>.test.md` (see **Test**).
+
+- **Input.** One task: basename, Jira key or ADO work item id (workspace: `<project>/<basename>`). Several → the first, and the user runs the skill again.
+- **Spec.** Read from its store (tracker for a bound task with `spec` ON, else the file; in the task worktree when one exists). Missing → `BLOCKED:` offering `/<prefix>planit <KEY>`. No acceptance criteria and, for a bug, no steps to reproduce → `BLOCKED:` the same way.
+- **Mode from intent.** **Create** (no file): scenarios for every acceptance criterion, `UX:` ones included; `type: bug` adds a scenario from the steps to reproduce. Unknown facts are `unknown`. **Record results**: the results the user gives are written to the named scenarios; nothing is guessed. **Update** (spec changed): new criteria are appended, changed ones updated and marked to test again, removed ones marked; no scenario, id, result or note is deleted. The test file is always in the project folder, never in a task worktree.
+- **Failed scenario.** The skill offers `/<prefix>runit` with a ready request for a **new** bug task (steps, expected, actual, environment; the tested task only as context) and says that `/<prefix>runit` also builds and reviews the fix. It does **not** start it.
+- **Language.** **Plain language** (see **Skills**), in the test file too.
 
 ### `/<prefix>shipit`
 
@@ -937,7 +1111,7 @@ Examples: `seh install` missing, `/<prefix>setit-se` not run yet, `.seh/VERSION`
 3. **The binding user flow is the only adoption path:** `seh install` (npm or GitHub) → `/<prefix>setit-se` → work skills. Reverse of install is `seh uninstall` with the same source. No extra CLI for setup or config, no global install, no skip of `/<prefix>setit-se`.
 4. **CLI is only install/uninstall, always in the current project.** Install writes `.seh/` (including `scripts/` and `.seh/VERSION`), `/<prefix>setit-se` into every supported host `skillsDir`, and the session-start hook command into every host `hooksFile`. It does not generate live agents, work skills, or rule packs. Generation of those is `/<prefix>setit-se`. Verify is the project’s script. Git/`gh` on the allowlist and the session update check are invoked by `.seh/scripts/`.
 5. **Consultant is in the default pipeline** — haiku, per phase, structured verdict, 2-pass cap, debt protocol. That is the finite loop (see the table under Consultant).
-6. **Reviewer stays spec-only** — split of duties: Consultant = how the code is written; Reviewer = whether it matches the spec.
+6. **Reviewer stays spec-only** — split of duties: Consultant = how the code is written; Reviewer = whether it matches the spec (for a bug task also whether the reproduction evidence holds, Decision 33).
 7. **Mode names** — `interactive` / `critical` / `autonomous` (same meaning as default / semi-standalone / standalone).
 8. **Five statuses** — drop `backlog` / `reviewReady` / `reviewDone` as duplicate labels.
 9. **Git allowlist via `.seh/scripts/`, not a `seh` wrapper CLI** (when git is enabled; empty `agents.baseBranch` disables it, `agents.git` switches single operations) — Implementer calls `start-task` only. Reviewer calls `commit-task` / `push-task` / `open-pr` / `update-from-base` / `return-to-base`. Scripts read `agents.baseBranch` from `harness.config.json`. Agents do not compose those git/`gh` commands. Merge of the PR is human unless the run was launched by `/<prefix>shipit` (`Auto-merge: yes` on a fan-out child); then the Reviewer merges through `merge-pr`. `start-task` always uses a worktree and does not switch the caller.
@@ -963,6 +1137,10 @@ Examples: `seh install` missing, `/<prefix>setit-se` not run yet, `.seh/VERSION`
 29. **Lessons live in the repo and load as rules.** `/<prefix>learnthelesson` stores a lesson by purpose; `docs/lessons/` is the source of truth with the index `LESSONS.md`, and a script (not prose in the skill) renders it as `lesson-` rule files for every host. It triggers on intent, so it is the one work skill that stays model-invocable; on its own initiative it only proposes. `agents.lessons.enabled` is on unless set to `false`, is a runtime key, and is never asked on first run.
 30. **A target branch is opt-in and never reaches the base by itself.** It serves projects that do not allow automatic merges into the main branch (see **Target branch**). The task log remembers it, not the config or the spec.
 31. **OMP is the fifth host: a row plus adapters.** Verified 2026-12-01 against omp 19.4.0 (spike and docs; see `docs/archive/omp-support/README.md`). (a) Skills go to `.omp/skills`. OMP also reads `.claude/skills`, `.opencode/skills`, `.codex/skills` and `.agents/skills`; setup suppresses the resulting aliases (`claude/<name>`, `agents/<name>`) with `skills.ignoredSkills` in `.omp/settings.json` (`skillDedupe: "omp-settings"`, Q1). Uninstall leaves those entries. (b) Commands go to `.omp/commands/`, which beats `.opencode/commands` and `.claude/commands`; `invokePrefix` is `/`. Work skills are hidden with `skillHide: "frontmatter"` (Q2). (c) Agents use `agentFormat: "omp-md"` into `.omp/agents`; `tools` are the template list mapped to lowercase OMP names; Consultant read-only is instruction text, not a field (Q3). The seh `reviewer` overrides OMP’s bundled `reviewer` in a seh repo (Q5). (d) Rules go to `.omp/rules/*.mdc` (`rulesExt: ".mdc"`); `alwaysApply: true` is injected, `globs` is advisory. (e) The update check is the extension `.omp/extensions/seh-check-update.js` (`hooksShape: "omp-extension"`): `session_start`, `ctx.ui.notify`, no trust prompt; no build step. (f) `modelSuggest` equals OpenCode’s: architect `anthropic/claude-opus-5-5`, consultant `anthropic/claude-haiku-5-5`, implementer, designer, reviewer and brainstorm `anthropic/claude-sonnet-5-5` (Q4). (g) OMP’s bundled `reviewer` clash is accepted and stated here, in the guide and in the setit-se notice (Q5).
+32. **Docs-as-code is a project kind, not a second product.** Same flow and agents; no new agent, skill, CLI command or config key. (a) Support is rule packs plus detection: `docs`, `mkdocs`, `docusaurus`. (b) Docs packs apply only inside the generator’s docs directories, so markdown elsewhere in the repo is not hit; where seh’s own files sit inside a docs directory, the packs exempt them and setup offers to exclude them from the site build. (c) A project with no check command is allowed: logged as `no project checks`, Consultant is the only quality gate during implementation. (d) Docs tasks are `type` `feature` or `bug`. (e) Out: other generators, non-file outputs (Google Docs, Confluence, Notion), seh-shipped linters or link checkers, translation workflows.
+33. **A bug is reproduced before it is fixed.** For `type: bug` the Implementer reproduces the defect and logs its root cause before changing production code: a failing test first when the project has tests, otherwise substitute evidence; what happens when it cannot be reproduced depends on the mode. The Reviewer checks that evidence and runs the test on the task branch only, so no new git script is needed. Rejected: full test-first for features; always `BLOCKED` without a reproduction; fixing with only a note; a red run against the base.
+34. **A workspace is many projects under one seh install.** (a) A non-git root holding separate git repos; each keeps its own seh artifacts, the root holds `.seh/`, host files and `seh.workspace.json`. (b) Setup runs in the root, lists the repos, writes the registry after acceptance, configures project by project with the previous answers as defaults, and generates once with `<project dir>/**` scoping. (c) A project with its own `.seh/` is left out with a warning. (d) Work skills pick the project from the request and the registry; tasks are `<project>/<key>`; cross-project work is one task per project with cross-repo `depends`, and `/<prefix>shipit` runs them across repos. (e) Scripts take `--project <name>` from the root, so the script path is the single-project one; a project is still a git top level and no script guesses it. (f) Every project gets `CLAUDE.md` → `AGENTS.md`. (g) Hosts that do not load a project’s `AGENTS.md` get a pointer rule per project; content is not copied. (h) Host limits are stated as observed on 2026-12-04, Codex as documented only. Rejected: one monorepo; all artifacts or a shared config in the root; auto-detecting projects on each run; a project argument on every skill; selecting scripts’ project by `cd`; a project used both standalone and through the workspace.
+35. **User settings stay out of the repo.** A git-ignored `harness.config.local.json` overrides a closed list of keys, merged in one script. Live agent files carry models, so they are ignored rather than committed. Team model defaults stay in `harness.config.json`: no migration.
 
 ## Deferred
 
@@ -976,3 +1154,7 @@ These are **out of v1 on purpose**. The list is a scope boundary, not a backlog:
 - Local git without remote/`gh` as its own mode (connecting git still needs `origin`; `agents.git` switches operations off but adds no such mode).
 - Running `.seh/scripts/` on Windows (`sh` hosts only in v1).
 - Symlinking live agents to `.seh/agents/` instead of copying them.
+- A workspace project that also has its own seh install, usable standalone and through the workspace.
+- A monorepo as a workspace (projects as subtrees of one repo) beyond pack scoping.
+- Shared or inherited config defaults across workspace projects.
+- Nested workspaces.

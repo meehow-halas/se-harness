@@ -20,6 +20,8 @@ If Architect needs a persona round, work skills **stop and ask** `/_grillit`. `/
 | `/_scopeit` | Project PRD | Creates or updates the PRD (`docs/prd.md`): purpose, users, scope, non-goals, then optional deepening. Create is also the last step of the first `/_setit-se`. Update shows before/after of one section at a time and writes after your OK. Never writes config. Agents treat `TBD` sections as no constraint; the Architect adds one line when a decision depended on one. | "update the PRD" · "fill in the TBD sections" |
 | `/_learnthelesson` | A correction, fixed review comments, a resolved conflict or CI failure, a repeated mistake, "remember this" | Proposes [project lessons](lessons.md) and writes only what you accept; no commit. The one skill the assistant may start on its own, and then it only offers in one line. Also lists, changes, removes and merges lessons | "remember this" · "turn the review fixes into lessons" · "list the lessons" |
 | `/_grillit` | Personae | CRUD members, app context, consult round; does not role-play. See [Brainstorm](brainstorm.md). | "consult this spec with the personae" · "build the app context" |
+| `/_startit` | You do not know where to begin | Asks or reads your role, lists what that role can do with ready commands, and offers one; writes nothing and **does not start it** | "I'm a tester, what can I do?" · "I want to describe requirements" |
+| `/_testit` | Manual tests (QA) for one task with a spec | Writes scenarios from the acceptance criteria to `docs/tests/<KEY>.test.md`, records `pass` / `fail` / `blocked`, and for a failed one offers `/_runit` with a ready bug description; **does not start it**. No git, no tracker write, no status change | "prepare tests for 001-login" · "T1 passed, T2 failed: the button does nothing" · "the spec of PROJ-12 changed, update the tests" |
 
 ```mermaid
 flowchart LR
@@ -35,9 +37,21 @@ flowchart LR
   runit --> reviewer
   reviewer --> prDone["PR opened, status done"]
   prDone --> humanMerge[You merge on GitHub]
+  testit["/_testit"] -.->|bug offer| runit
   shipit["/_shipit"] -->|one session per task| runit
   reviewer -->|"/_shipit only"| autoMerge[Reviewer merges the PR]
 ```
+
+## seh for your role
+
+Not a developer? Run `/_startit` and say what you do. It works in a project where a developer has already installed and set up seh.
+
+| Role | Start with |
+|------|------------|
+| Product owner / analyst | `/_scopeit` (product description), `/_grillit` (persona opinions), `/_planit` (task description) |
+| Designer / UX | `/_designit` (needs the Designer enabled), then `/_planit` with the design file |
+| Tech writer | `/_runit` with a documentation task: new or changed content, or an error to fix |
+| Tester (QA) | `/_testit` (test scenarios and results), `/_runit` to report and fix a bug |
 
 ## Target branch
 
@@ -63,6 +77,20 @@ For a project that does not allow automatic merges into its main branch, a run c
 | `<KEY> targets <logged> — rerun /_shipit naming that branch` | `/_shipit` without a branch, for a task that has one logged |
 | `<task> has a PR into <other>, not into <branch> — …` | The task's PR goes into a branch this run does not work against |
 
+## Workspace
+
+In a [workspace](setup.md#workspace-several-projects), open the assistant on the root.
+
+- **Choosing a project.** Name it or the task: "add a health endpoint in api", `/_doit web/003-banner`. A skill takes the project from your words and the registry. Unclear: it asks once; with "don't ask me" it stops with `BLOCKED: project is ambiguous`.
+- **Task names** are `<project>/<basename>`. Numbers are per project, so `api/001-…` and `web/001-…` are different tasks.
+- **A request across projects.** "Add endpoint X in api and show it in web" gives one task per project; the `web` spec has `depends: [api/<basename>]`. `/_runit` stops after the specs and offers `/_shipit` or one `/_runit` per task.
+- **Several keys** may span projects: `/_runit api/001-endpoint web/001-show`. A project with git or `worktree` off runs its tasks one at a time in your session.
+- **`/_shipit`** needs all four git operations in every project with a task in the run. A `web` task starts after the `api` task it depends on is merged. The run report is written into each of those projects. A [target branch](#target-branch) has the same name in all of them.
+- **`/_grillit`**, **`/_scopeit`**, **`/_learnthelesson`** work on one project: its members, PRD and lessons.
+- **Scripts** by hand, from the root: `.seh/scripts/next-task --project api`.
+
+Known limit: with a target branch, an old branch of the same name in a project outside the run can keep a dependency on that project from passing. Use a new branch name or delete the old branch.
+
 ## Agents
 
 Exactly five product agents. Brainstorm members are not agents and are not `@`-addressable. Interview defaults depend on the host (see [Models per host](hosts.md#models-per-host)); config stores a map, not one string per role.
@@ -71,9 +99,9 @@ Exactly five product agents. Brainstorm members are not agents and are not `@`-a
 |-------|-----|----------|
 | **Architect** | Spec + prompt + first log row, each on the tracker or in repo files per [write action](trackers.md#write-actions). Status stays `todo`. Read-only on application code. No worktrees. | Write app code; git; a file-by-file recipe |
 | **Designer** | Only for a spec with `ui: true` when `agents.designer.enabled` is `true`. Adds the **UX/UI decisions** section and `UX:` acceptance criteria to the spec, plus `D<n>` log rows. Same modes as the Architect. Through `/_designit`: writes one design file `docs/designs/<slug>.design.md` instead, with no tracker. Reads `docs/designs/ux-conventions.md` when it exists: it wins over the generic WCAG / HIG baseline in what it describes. `/_designit` "learn conventions" writes that file (about 50 rules with `path:line` evidence; `draft` → `ready`; deviations from `ux-a11y` only after you accept them). Read-only on application code; status unchanged. | Change requirements or Architect decisions; write app code; git |
-| **Implementer** | Implements the spec (`feature` or `bug`). Own 2–6 phase plan. After each phase, launches Consultant. Calls `.seh/scripts/start-task` (worktree; does not switch your checkout; skipped with `worktree` off). Works under `Worktree:`. | Edit `CHANGELOG.md`; open the PR; invent architecture past Questions |
+| **Implementer** | Implements the spec (`feature` or `bug`; a bug is reproduced before the fix). Own 2–6 phase plan. After each phase, launches Consultant. Calls `.seh/scripts/start-task` (worktree; does not switch your checkout; skipped with `worktree` off). Works under `Worktree:`. | Edit `CHANGELOG.md`; open the PR; invent architecture past Questions |
 | **Consultant** | Code **quality** on the **phase diff**. Structured `CONSULT` report. Not a user skill. | Edit product code; talk to the user; judge spec compliance |
-| **Reviewer** | Spec compliance (requirements + acceptance criteria) only. After acceptance: [change record](setup.md#change-record) when on, then the enabled [git operations](setup.md#git-operations) (commit, push, PR) from the worktree. `return-to-base` **removes** that worktree; it does not switch your primary checkout. In a `/_shipit` session only: merges the PR through `merge-pr`. | Merge the PR outside `/_shipit`; treat Consultant `should-fix` as ❌ |
+| **Reviewer** | Spec compliance (requirements + acceptance criteria) only, plus the reproduction evidence of a bug. After acceptance: [change record](setup.md#change-record) when on, then the enabled [git operations](setup.md#git-operations) (commit, push, PR) from the worktree. `return-to-base` **removes** that worktree; it does not switch your primary checkout. In a `/_shipit` session only: merges the PR through `merge-pr`. | Merge the PR outside `/_shipit`; treat Consultant `should-fix` as ❌ |
 
 ### Architect
 
@@ -103,13 +131,19 @@ flowchart LR
   implementer --> nextPhase[Next phase or debt]
 ```
 
-Consultant reads the **phase diff**, touched files, generated rules, and tests for those files. It returns a structured report: `must-fix` can block the phase; `should-fix` never blocks (Implementer may apply or skip; skipped items get one log line); `notes` never block.
+Consultant reads the **phase diff**, touched files, generated rules, and tests for those files. It returns a structured report: `must-fix` can block the phase; `should-fix` never blocks (Implementer may apply or skip; skipped items get one log line); `notes` never block. In a [docs task](setup.md#docs-as-code-projects) it also gets the source of truth and the output of the docs checks; a broken docs build or link check, or a statement, command or code sample that does not match the source of truth, is `must-fix`. It judges samples by reading and does not execute them.
 
 Consultant never talks to the user. In interactive mode, if `must-fix` is still open after pass 2, the **Implementer** asks whether to grant one extra pass or accept debt. Caps, stale findings, and the full report shape: [`docs/prd.md`](../prd.md) (Agents / Consultant).
 
+#### Bugs: reproduce first
+
+For `type: bug` the Implementer reproduces the defect before changing production code. With a test command in the project it writes a test that fails with the reported symptom; otherwise it records substitute evidence (command output, log excerpt, manual steps) and why there is no test. The task log gets `repro:` entries with the root cause (`path:line`) and, after the fix, the passing result. The Architect puts steps to reproduce, expected and actual behaviour and environment under the spec's Requirements.
+
+When the defect cannot be reproduced: `interactive` asks for data or your consent to a fix based on a hypothesis; `critical` asks that once and stops; `autonomous` fixes only when the cause can be shown from the code, otherwise `BLOCKED:`.
+
 ### Reviewer
 
-A different axis from Consultant: **does this match the spec** (requirements + acceptance criteria), not how the code is written. Leftover Consultant `should-fix` is not ❌. Leftover `must-fix` may be ❌ only when it actually misses an acceptance criterion.
+A different axis from Consultant: **does this match the spec** (requirements + acceptance criteria), not how the code is written. Leftover Consultant `should-fix` is not ❌. Leftover `must-fix` may be ❌ only when it actually misses an acceptance criterion. For a bug it also checks the `repro:` entries and runs the reproducing test on the task branch; missing or unconvincing evidence is ❌, an allowed not-reproduced fix is ⚠️.
 
 The Reviewer starts from `implemented` (or from `in review` on a later round without a fix in between) and sets `in review`. ❌ sets `in progress` and sends those items back to the Implementer, who sets `implemented` again. After acceptance: changelog (when on), `done`, then commit, push, PR from the worktree (those [enabled](setup.md#git-operations); with `status` on, the tracker moves to `done` after them); `return-to-base` removes that worktree. You merge on GitHub, except in `/_shipit`, where the Reviewer merges; on a conflict it merges the base in, resolves it, runs the project's checks, and retries (at most 3 attempts). Max three Reviewer rounds.
 
@@ -120,6 +154,8 @@ Two axes. Do not mix them.
 ### Interaction
 
 From **intent**, not a required slash flag. Default: `interactive`. Architect, Implementer, and Reviewer take `Mode:` on launch. `/_planit`, `/_doit`, and `/_checkit` pass that mode to the role they launch. You may name the mode in the request so every agent in a `/_runit` or `/_shipit` run shares it; you do not assemble it like a CLI flag. Consultant does not take `Mode:`.
+
+The session that runs a work skill follows the orchestration contract, `references/orchestration.md` (installed as `.seh/references/orchestration.md`). It sets the reply and conversation language, the mode for every agent in a run, what each launch carries, how to stop on `BLOCKED:` or `Q<n>`, that state is read from the store after an agent finishes, the guard, and the fan-out child line. Each skill names only what is specific to it. The PRD wins.
 
 | Mode | Ask the user |
 |------|----------------|

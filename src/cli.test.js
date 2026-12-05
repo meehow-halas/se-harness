@@ -8,9 +8,12 @@ const path = require("path");
 const {
   PAYLOAD_DIRS,
   REPO_ROOT,
+  git,
+  initGitRepo,
   makePackageRoot,
   runCli,
   withTempDir,
+  writeFile,
 } = require("../test/helpers");
 
 const USAGE_FIRST_LINE = "Usage: seh <install|uninstall> [--prefix P]";
@@ -279,6 +282,18 @@ describe("seh install", () => {
     });
   });
 
+  test("copies the orchestration contract with the prefix rendered", () => {
+    withTempDir((project) => {
+      const result = runCli(["install"], { cwd: project, packageRoot: REPO_ROOT });
+      assert.equal(result.status, 0, result.stderr);
+      const installed = path.join(project, ".seh", "references", "orchestration.md");
+      assert.equal(exists(installed), true);
+      const source = read(path.join(REPO_ROOT, "references", "orchestration.md"));
+      assert.ok(source.includes("{{prefix}}"));
+      assert.equal(read(installed), source.replaceAll("{{prefix}}", "_"));
+    });
+  });
+
   test("installs the Designer agent and ships hosts.json designer suggestions equal to the implementer's", () => {
     withTempDir((project) => {
       const result = runCli(["install"], { cwd: project, packageRoot: REPO_ROOT });
@@ -350,6 +365,32 @@ describe("seh install", () => {
     });
   });
 
+  test("installs the docs packs: every rule file scoped to docs paths, never repo-wide markdown", () => {
+    const expected = {
+      docs: ["content.md", "structure.md"],
+      mkdocs: ["site.md"],
+      docusaurus: ["site.md"],
+    };
+    withTempDir((project) => {
+      const result = runCli(["install"], { cwd: project, packageRoot: REPO_ROOT });
+      assert.equal(result.status, 0, result.stderr);
+      for (const [pack, list] of Object.entries(expected)) {
+        const dir = path.join(project, ".seh", "packs", pack);
+        const files = fs.readdirSync(dir).sort();
+        assert.deepEqual(files, list, pack);
+        for (const f of files) {
+          const body = read(path.join(dir, f));
+          const head = body.match(/^---\npaths:\n((?:  - ".+"\n)+)---\n\n# .+\n/);
+          assert.ok(head, `${pack}/${f}`);
+          for (const glob of head[1].match(/"[^"]+"/g)) {
+            assert.doesNotMatch(glob, /^"(\*|[^"]*\{)/, `${pack}/${f}: ${glob}`);
+          }
+          assert.equal(body, read(path.join(REPO_ROOT, "packs", pack, f)), `${pack}/${f}`);
+        }
+      }
+    });
+  });
+
   test("install prints a confirmation naming the project folder and the next step", () => {
     withTempDir((project) => {
       const result = runCli(["install"], { cwd: project, packageRoot: REPO_ROOT });
@@ -413,7 +454,7 @@ describe("seh install", () => {
       assert.equal(result.status, 0, result.stderr);
       assert.equal(
         read(path.join(project, ".gitignore")),
-        ".seh/\nharness.credentials.local.json\n"
+        ".seh/\nharness.credentials.local.json\nharness.config.local.json\n"
       );
     });
   });
@@ -431,7 +472,7 @@ describe("seh install", () => {
       assert.equal(result.status, 0, result.stderr);
       assert.equal(
         read(path.join(project, ".gitignore")),
-        "node_modules/\n*.log\n.seh/\nharness.credentials.local.json\n"
+        "node_modules/\n*.log\n.seh/\nharness.credentials.local.json\nharness.config.local.json\n"
       );
     });
   });
@@ -451,7 +492,7 @@ describe("seh install", () => {
         assert.equal(result.status, 0, result.stderr);
         assert.equal(
           read(path.join(project, ".gitignore")),
-          `${body}harness.credentials.local.json\n`,
+          `${body}harness.credentials.local.json\nharness.config.local.json\n`,
           existing
         );
       }
@@ -470,7 +511,7 @@ describe("seh install", () => {
 
       const result = runCli(["install"], { cwd: project, packageRoot: pkg });
       assert.equal(result.status, 0, result.stderr);
-      assert.equal(read(path.join(project, ".gitignore")), `${body}.seh/\n`);
+      assert.equal(read(path.join(project, ".gitignore")), `${body}.seh/\nharness.config.local.json\n`);
     });
   });
 
@@ -486,23 +527,48 @@ describe("seh install", () => {
 
       const result = runCli(["install"], { cwd: project, packageRoot: pkg });
       assert.equal(result.status, 0, result.stderr);
-      assert.equal(read(path.join(project, ".gitignore")), `${body}.seh/\n`);
+      assert.equal(read(path.join(project, ".gitignore")), `${body}.seh/\nharness.config.local.json\n`);
     });
   });
 
-  test("does not rewrite .gitignore when both owned entries are already present", () => {
+  test("does not rewrite .gitignore when all owned entries are already present", () => {
     withTempDir((root) => {
       const pkg = path.join(root, "pkg");
       const project = path.join(root, "project");
       fs.mkdirSync(pkg);
       fs.mkdirSync(project);
       makePackageRoot(pkg);
-      const body = "/.seh/\n/harness.credentials.local.json\nnode_modules/\n";
+      const body = "/.seh/\n/harness.credentials.local.json\n/harness.config.local.json\nnode_modules/\n";
       fs.writeFileSync(path.join(project, ".gitignore"), body);
 
       const result = runCli(["install"], { cwd: project, packageRoot: pkg });
       assert.equal(result.status, 0, result.stderr);
       assert.equal(read(path.join(project, ".gitignore")), body);
+    });
+  });
+
+  test("after install, a local override and the generated agent files leave git status clean", () => {
+    withTempDir((project) => {
+      initGitRepo(project, { config: false });
+      assert.equal(runCli(["install"], { cwd: project }).status, 0);
+      writeFile(project, "harness.config.json", "{}\n");
+      git(project, ["add", "-A"]);
+      git(project, ["commit", "-m", "setup"]);
+
+      const written = ["harness.config.local.json"];
+      for (const role of ["architect", "designer", "implementer", "consultant", "reviewer"]) {
+        for (const dir of [".claude", ".cursor", ".opencode", ".omp"]) {
+          written.push(`${dir}/agents/${role}.md`);
+        }
+        written.push(`.codex/agents/${role}.toml`);
+      }
+      for (const rel of written) {
+        writeFile(project, rel, "model: mine\n");
+      }
+      assert.equal(git(project, ["status", "--porcelain", "--untracked-files=all"]).stdout, "");
+      // Only seh's five agents are ignored, not the user's own.
+      writeFile(project, ".claude/agents/my-own.md", "mine\n");
+      assert.match(git(project, ["status", "--porcelain", "--untracked-files=all"]).stdout, /my-own\.md/);
     });
   });
 
@@ -710,7 +776,7 @@ describe("seh uninstall", () => {
       );
       assert.equal(
         read(path.join(project, ".gitignore")),
-        ".seh/\nharness.credentials.local.json\n"
+        ".seh/\nharness.credentials.local.json\nharness.config.local.json\n"
       );
     });
   });
@@ -896,6 +962,42 @@ describe("seh uninstall", () => {
         assert.equal(result.status, 0, result.stderr);
         assert.match(read(path.join(project, ".agents", "skills", "q_setit-se", "SKILL.md")), /Run \$q_scopeit; not \/q_scopeitx\./);
         assert.match(read(path.join(project, ".claude", "skills", "q_setit-se", "SKILL.md")), /Run \/q_scopeit;/);
+      });
+    });
+
+    test("testit is an invoke skill: its slash form gets the row's invokePrefix", () => {
+      withTempDir((root) => {
+        const { pkg, project } = setup(root);
+        fs.writeFileSync(
+          path.join(pkg, "skills", "setit-se", "SKILL.md"),
+          "---\nname: setit-se\ndescription: x\n---\nRun /{{prefix}}testit; not /{{prefix}}testitx.\n"
+        );
+        const hostsFile = path.join(pkg, "references", "hosts.json");
+        const table = JSON.parse(read(hostsFile));
+        for (const h of table.hosts) if (h.id === "codex") h.invokePrefix = "$";
+        fs.writeFileSync(hostsFile, JSON.stringify(table));
+        const result = runCli(["install", "--prefix", "q_"], { cwd: project, packageRoot: pkg });
+        assert.equal(result.status, 0, result.stderr);
+        assert.match(read(path.join(project, ".agents", "skills", "q_setit-se", "SKILL.md")), /Run \$q_testit; not \/q_testitx\./);
+        assert.match(read(path.join(project, ".claude", "skills", "q_setit-se", "SKILL.md")), /Run \/q_testit;/);
+      });
+    });
+
+    test("startit is an invoke skill: its slash form gets the row's invokePrefix", () => {
+      withTempDir((root) => {
+        const { pkg, project } = setup(root);
+        fs.writeFileSync(
+          path.join(pkg, "skills", "setit-se", "SKILL.md"),
+          "---\nname: setit-se\ndescription: x\n---\nRun /{{prefix}}startit; not /{{prefix}}startitx.\n"
+        );
+        const hostsFile = path.join(pkg, "references", "hosts.json");
+        const table = JSON.parse(read(hostsFile));
+        for (const h of table.hosts) if (h.id === "codex") h.invokePrefix = "$";
+        fs.writeFileSync(hostsFile, JSON.stringify(table));
+        const result = runCli(["install", "--prefix", "q_"], { cwd: project, packageRoot: pkg });
+        assert.equal(result.status, 0, result.stderr);
+        assert.match(read(path.join(project, ".agents", "skills", "q_setit-se", "SKILL.md")), /Run \$q_startit; not \/q_startitx\./);
+        assert.match(read(path.join(project, ".claude", "skills", "q_setit-se", "SKILL.md")), /Run \/q_startit;/);
       });
     });
 
@@ -1450,9 +1552,18 @@ describe("seh install --prefix", () => {
       for (const f of walk(path.join(project, ".seh"))) {
         assert.equal(read(f).includes("{{prefix}}"), false, f);
       }
-      for (const name of ["planit", "designit", "doit", "checkit", "runit", "shipit", "scopeit", "grillit", "learnthelesson", "setit-se"]) {
+      for (const name of ["planit", "designit", "doit", "checkit", "runit", "shipit", "scopeit", "grillit", "learnthelesson", "testit", "startit", "setit-se"]) {
         assert.equal(exists(path.join(project, ".seh", "skills", name, "SKILL.md")), true, name);
       }
+      const testit = read(path.join(project, ".seh", "skills", "testit", "SKILL.md"));
+      assert.match(testit, /^---\nname: testit\n/);
+      assert.match(testit, /\/q_planit <KEY>/);
+      assert.match(testit, /\.seh\/references\/test\.test\.md/);
+      assert.match(read(path.join(project, ".seh", "references", "test.test.md")), /\/q_testit/);
+      const startit = read(path.join(project, ".seh", "skills", "startit", "SKILL.md"));
+      assert.match(startit, /^---\nname: startit\n/);
+      assert.match(startit, /\/q_testit/);
+      assert.match(startit, /agents\.designer\.enabled/);
       const scopeit = read(path.join(project, ".seh", "skills", "scopeit", "SKILL.md"));
       assert.match(scopeit, /^---\nname: scopeit\n/);
       assert.match(scopeit, /\/q_planit/);

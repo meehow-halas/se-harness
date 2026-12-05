@@ -40,6 +40,7 @@ require_tracker_config() {
   if [ ! -f "$_cfg" ]; then
     blocked "harness.config.json is missing" "run /{{prefix}}setit-se in this project"
   fi
+  require_local_config
   if ! jira_json project-key "$_cfg" >/dev/null 2>&1; then
     blocked "Jira is not connected" "run /{{prefix}}setit-se and connect Jira"
   fi

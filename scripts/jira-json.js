@@ -4,6 +4,7 @@
 const fs = require("fs");
 const path = require("path");
 const md = require("./md");
+const { load } = require("./config.cjs");
 
 function fail(msg) {
   process.stderr.write(`${msg}\n`);
@@ -163,7 +164,13 @@ if (cmd === "curl-config") {
   const cfgPath = process.argv[3];
   const credsPath = process.argv[4];
   const outPath = process.argv[5];
-  const cfg = readJson(cfgPath);
+  // Merged: agents.tracker.user may be the user's local override.
+  let cfg;
+  try {
+    cfg = load(path.dirname(cfgPath)).config;
+  } catch (err) {
+    fail(err.message);
+  }
   const t = trackerFrom(cfg);
   const url = typeof t.url === "string" ? t.url.trim().replace(/\/+$/, "") : "";
   const user = typeof t.user === "string" ? t.user.trim() : "";

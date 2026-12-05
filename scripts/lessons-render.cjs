@@ -88,14 +88,14 @@ function parseLesson(text, rel, group, topic) {
   return { paths: paths || [], body, description: title ? title[1] : topic };
 }
 
-function readLessons(root) {
+function readLessons(root, prefix = "") {
   const base = path.join(root, "docs", "lessons");
   const lessons = new Map();
   for (const group of list(base)) {
     const dir = path.join(base, group);
     if (!fs.statSync(dir).isDirectory()) continue;
     for (const entry of list(dir)) {
-      const rel = `docs/lessons/${group}/${entry}`;
+      const rel = `${prefix}docs/lessons/${group}/${entry}`;
       const file = path.join(dir, entry);
       const isDir = fs.statSync(file).isDirectory();
       if (!isDir && !entry.endsWith(".md")) continue;
@@ -111,6 +111,28 @@ function readLessons(root) {
         throw new Blocked(`${rel} and ${lessons.get(name).rel} both render as ${name}`, "rename one topic");
       }
       lessons.set(name, { rel, ...parseLesson(fs.readFileSync(file, "utf8"), rel, group, topic) });
+    }
+  }
+  return lessons;
+}
+
+// Lessons of every project, scoped inside its directory: the rule files live in
+// the workspace root, so the name and the body carry the project.
+function readWorkspaceLessons(root) {
+  const workspace = require("./workspace.cjs");
+  const lessons = new Map();
+  for (const { name: project, rel } of workspace.projects(root)) {
+    const dir = rel.split(path.sep).join("/");
+    for (const [name, lesson] of readLessons(path.join(root, rel), dir + "/")) {
+      const full = `lesson-${project}-${name.slice("lesson-".length)}`;
+      if (lessons.has(full)) {
+        throw new Blocked(`${lesson.rel} and ${lessons.get(full).rel} both render as ${full}`, "rename one topic");
+      }
+      lessons.set(full, {
+        ...lesson,
+        paths: lesson.paths.length ? lesson.paths.map((p) => `${dir}/${p.replace(/^(\.?\/)+/, "")}`) : [`${dir}/**`],
+        body: `Project \`${project}\` (\`${dir}/\`) only.\n\n${lesson.body}`,
+      });
     }
   }
   return lessons;
@@ -182,9 +204,9 @@ function sectionEntries(root, rulesDir, planned) {
   return entries;
 }
 
-function plan(root) {
+function plan(root, isWorkspace) {
   const hosts = readHosts(root);
-  const lessons = readLessons(root);
+  const lessons = isWorkspace ? readWorkspaceLessons(root) : readLessons(root);
 
   // rulesDir -> file name -> content; rows may share a directory.
   const dirs = new Map();
@@ -241,8 +263,8 @@ function plan(root) {
   return { writes, removes };
 }
 
-function main(root) {
-  const { writes, removes } = plan(root);
+function main(root, flag) {
+  const { writes, removes } = plan(root, flag === "--workspace");
   for (const [rel, content] of writes) {
     const file = path.join(root, rel);
     fs.mkdirSync(path.dirname(file), { recursive: true });
@@ -254,7 +276,7 @@ function main(root) {
 }
 
 try {
-  main(process.argv[2]);
+  main(process.argv[2], process.argv[3]);
 } catch (err) {
   const message = err instanceof Blocked ? err.message : `${err.message} — fix it, then rerun lessons-render`;
   process.stdout.write("BLOCKED: " + message + "\n");

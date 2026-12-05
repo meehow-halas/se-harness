@@ -39,6 +39,8 @@ These are the only two reasons for that stop. Check each with its own plain comm
 
 Git is optional. A project that is not a git repository is normal (git disabled, `agents.baseBranch` empty), never a `BLOCKED`. When a later step needs to know, probe git alone with `git rev-parse --is-inside-work-tree 2>/dev/null || echo no-git` and treat `no-git` as “git not detected”.
 
+**Workspace check (before step 3).** One seh install can serve several projects. If `seh.workspace.json` exists here → **Workspace** → **Later run**. If it is missing, `harness.config.json` is missing, this directory is not a git repository and at least one first-level subdirectory is a git repository → **Workspace** → **Detection**. Otherwise, and when the user declines the workspace, continue with step 3: nothing in **Workspace** applies.
+
 3. If `harness.config.json` is **missing** → **First run**. If it is **present** → **Later run**.
 
 Do not overwrite keys the user did not confirm. Do not regenerate generated files as a silent first-run repeat. A later-run template mismatch (`.seh/VERSION` ≠ `seh.generatedFrom`) is not a first-run repeat: finish incomplete role `model` maps first, then regenerate live agents, work skills, and rules, then continue the later-run path.
@@ -112,6 +114,22 @@ Nothing is preselected. An empty or unclear reply: ask once more for the unclear
 A reply that breaks the chain (for example `worktree, push`): in the same turn, state the corrected set with the missing earlier operations added (`worktree, commit, push`) and ask the user to confirm it or to reply with another set. Do not write a set that breaks the chain.
 
 Write all four booleans: `agents.git` = `{ "worktree", "commit", "push", "pr" }`.
+
+---
+
+## Local overrides
+
+`harness.config.local.json` holds the user’s own settings; the keys it may set, the merge and the workspace placement are in `.seh/references/harness.config.md` → **Local override**. Read effective values with `.seh/scripts/config get <key>` and their file with `config where <key>`.
+
+- **First run:** never create or change a local file. Every answer goes into `harness.config.json`.
+- **Later run** (a fresh clone with a committed config is one): every time you are about to write one of those keys (a change the user asked for, or a missing key you asked about), ask one question per key: **project** (`harness.config.json`, shared with the team) or **local** (only this user, not in git). Show the current effective value and its file. For `agents.roles.<role>.model`, `agents.brainstorm.model` and `agents.git` put **local (Recommended)** first. Format migrations and completing the project’s own role maps (**Role model maps**) are project writes and are not asked.
+- **Local:** write only that key into `harness.config.local.json`, creating the file at that moment; keep its other keys; leave `harness.config.json` unchanged. First make sure the project `.gitignore` has the line `harness.config.local.json`.
+- **Project,** while the local file also sets the key: say the local value still wins here and ask whether to remove it from the local file.
+- Role maps are complete or missing on the **effective** value. Never copy local values into `harness.config.json`.
+
+### Agent files in git
+
+The live agent files carry this user’s role models; `seh install` lists them in `.gitignore`. On every run in a git repository, after generation, check with `git ls-files -- <the five agent files of every row>`. When some are tracked, ask once whether to remove them from the index (`git rm --cached`; the files stay on disk, the user commits the removal; every developer then generates them with this skill). On no: say that a different local model will show in `git status`.
 
 ---
 
@@ -242,13 +260,14 @@ Then **one change at a time**. Show current and new value, wait for confirmation
 
 | Change | Effect |
 |--------|--------|
-| Role `model` cell `(role, host)` | Rewrite that live agent’s **frontmatter** `model:` only, in **that** host’s `agentsDir`. If the user names a role without a host, ask which host. Do not regenerate the body. Do not rewrite other hosts. |
+| Role `model` cell `(role, host)` | Ask project or local (**Local overrides**). Rewrite that live agent’s **frontmatter** `model:` only, with the effective value, in **that** host’s `agentsDir`. If the user names a role without a host, ask which host. Do not regenerate the body. Do not rewrite other hosts. |
 | `packsIgnored` or detected frameworks | Regenerate rule packs. |
 | `agents.baseBranch` | `harness.config.json` only. **Connect** (empty → branch): only when git is detected (repo + `origin`); otherwise refuse and say what is missing. **Disconnect** (branch → empty): always allowed, including when git is no longer detected; confirm that worktrees, commits and PRs stop and runs become sequential. If the value is set but git is no longer detected, say so and offer to disconnect. After a connect, if `agents.git` is missing, ask the **Git operations question** next. Disconnect keeps `agents.git`; it is ignored while git is disabled. When the value is empty and git is detected, offer to connect only if the user names git or the base branch; do not nag on other runs. Existing task branches and worktrees are left alone either way. |
 | `agents.reportChange` | **Changelog question**, showing the current value. Config only. |
-| `agents.git` | Only when git is connected and `agents.baseBranch` is set: **Git operations question**, showing the current set. Config only. |
+| `agents.git` | Only when git is connected and `agents.baseBranch` is set: **Git operations question**, showing the current effective set. Ask project or local. Config only. |
 | Tracker write actions (`agents.tracker.write`) | See **Tracker** → **Change**. Config only. |
-| `agents.lessons.enabled` | Only when the user asks to turn lessons on or off; never offer it. Show the current value (missing = `true`) and the new one, write after confirmation. Config only: regenerate nothing and leave lesson files in place. `false` stops proactive offers and recording; existing lessons stay loaded, listing and removal still work. |
+| `agents.lessons.enabled` | Only when the user asks to turn lessons on or off; never offer it. Show the current value (missing = `true`) and the new one, ask project or local, write after confirmation. Config only: regenerate nothing and leave lesson files in place. `false` stops proactive offers and recording; existing lessons stay loaded, listing and removal still work. |
+| `agents.commitTrailer`, `agents.tracker.user` | Ask project or local. Config only. |
 | Statuses, tracker maps, `fetchFields`, content language, product line | Config only. Do **not** regenerate agent bodies. |
 
 - Do not touch `agents.brainstorm` (that is `/{{prefix}}grillit`).
@@ -275,6 +294,8 @@ First-run offer and every later run. Exactly one external tracker per project: `
 Do not offer Jira and ADO together after one is chosen. If a tracker is already connected and the user asks for the other kind, treat it as **Remove** then **Add** (confirm; no migration).
 
 Credentials live in the project-local ignored file `harness.credentials.local.json` (`seh install` already ignores that filename). Never paste a token or PAT in chat. Never write a real token into `harness.config.json`. Keys: Jira `{"jiraToken":"…"}`, ADO `{"adoPat":"…"}`. Only the active kind's key is required; on connect, create the file with the active kind's key set to `""` only when it is missing; if it exists, keep other keys of that kind and do not overwrite an existing token. When switching kind, drop the old kind's key from the file (and `agents.tracker`) as part of Remove.
+
+**Jira `user`.** It is the person’s own login. On a later run, after asking it, ask project or local (**Local overrides**). Local: the other connection keys, `kind` included, still go into `harness.config.json`.
 
 **Token step (Add and token rotation on Change).** After the connection keys are in `agents.tracker` (Jira: `url`, `user`, `projectKey`; ADO: `organizationUrl`, `project`; write to `harness.config.json` as needed so `meta` can run):
 
@@ -342,7 +363,7 @@ Copy `.seh/agents/` files into **each** `agentsDir`. **Copies, not symlinks.**
 | `.seh/agents/consultant.md` | `<agentsDir>/consultant.md` | `consultant` |
 | `.seh/agents/reviewer.md` | `<agentsDir>/reviewer.md` | `reviewer` |
 
-Set frontmatter `model:` from `agents.roles.<key>.model[<host.id>]`. If that entry is missing or empty, stop with `BLOCKED: role model missing for host <id> — run /{{prefix}}setit-se`. Do not copy another host’s model. Leave `name`, `description`, and `tools` as in the template, except on OpenCode (below). Claude Code and Cursor keep `tools:`.
+Set frontmatter `model:` from the effective `agents.roles.<key>.model[<host.id>]` (`.seh/scripts/config get agents.roles.<key>.model.<host.id>`; every `model` named in this section is that value). If that entry is missing or empty, stop with `BLOCKED: role model missing for host <id> — run /{{prefix}}setit-se`. Do not copy another host’s model. Leave `name`, `description`, and `tools` as in the template, except on OpenCode (below). Claude Code and Cursor keep `tools:`.
 
 When the host `id` is `cursor` and the role is `consultant`, also set `readonly: true`. Do not set `readonly` on architect, designer, implementer, or reviewer.
 
@@ -394,14 +415,16 @@ Read the prefix from `.seh/PREFIX` (first line, may be empty). Copy these direct
 - `scopeit`
 - `grillit` (when present)
 - `learnthelesson`
+- `testit`
+- `startit`
 
 Do **not** overwrite the install-owned `/{{prefix}}setit-se` skill from this copy step. If a listed template is missing, still copy the others; the copied stub (when present) stops with `BLOCKED:` until a later package fills the body.
 
-Cleanup in **each** `skillsDir`: delete a leftover `seh-feature` directory and the pre-prefix names `seh-setup`, `seh-planit`, `seh-doit`, `seh-checkit`, `seh-shipit`, `seh-brainstorm`. If `seh.generatedPrefix` in `harness.config.json` is set and differs from `.seh/PREFIX`, also delete the live directories made with that old prefix (only `setit-se`, `planit`, `designit`, `doit`, `checkit`, `runit`, `shipit`, `scopeit`, `grillit`, `learnthelesson` with that prefix). Never delete a directory whose name is not on these lists. Do not leave aliases. After generating, set `seh.generatedPrefix` to the `.seh/PREFIX` value (empty string allowed). A prefix change alone (VERSION equal, `seh.generatedPrefix` different) also triggers this regeneration.
+Cleanup in **each** `skillsDir`: delete a leftover `seh-feature` directory and the pre-prefix names `seh-setup`, `seh-planit`, `seh-doit`, `seh-checkit`, `seh-shipit`, `seh-brainstorm`. If `seh.generatedPrefix` in `harness.config.json` is set and differs from `.seh/PREFIX`, also delete the live directories made with that old prefix (only `setit-se`, `planit`, `designit`, `doit`, `checkit`, `runit`, `shipit`, `scopeit`, `grillit`, `learnthelesson`, `testit`, `startit` with that prefix). Never delete a directory whose name is not on these lists. Do not leave aliases. After generating, set `seh.generatedPrefix` to the `.seh/PREFIX` value (empty string allowed). A prefix change alone (VERSION equal, `seh.generatedPrefix` different) also triggers this regeneration.
 
 When the row has `skillHide` `frontmatter` (today Cursor, OpenCode, OMP), add frontmatter `disable-model-invocation: true` on each copied work-skill `SKILL.md` (not on `/{{prefix}}setit-se` and not on `learnthelesson`: it triggers on intent, so it stays model-invocable). The package templates may omit that field.
 
-**`invokePrefix`.** Templates in `.seh/` name what the user types as slash plus prefix plus name. On a row whose `invokePrefix` is set and is not `/` (today Codex: `$`), in every copied work-skill file and every generated agent file for that host, replace each such slash form (names: `setit-se`, `planit`, `designit`, `doit`, `checkit`, `runit`, `shipit`, `scopeit`, `grillit`, `learnthelesson`) with `<invokePrefix><prefix><name>`. Do not touch paths such as `.seh/scripts/…`. Rows without `invokePrefix`, or with `/`, get the text as is. In your own messages to the user use the same prefix for this session’s host. The `BLOCKED:` strings printed by `.seh/scripts/` keep `/`: when you relay one on such a host, say it with that host’s prefix.
+**`invokePrefix`.** Templates in `.seh/` name what the user types as slash plus prefix plus name. On a row whose `invokePrefix` is set and is not `/` (today Codex: `$`), in every copied work-skill file and every generated agent file for that host, replace each such slash form (names: `setit-se`, `planit`, `designit`, `doit`, `checkit`, `runit`, `shipit`, `scopeit`, `grillit`, `learnthelesson`, `testit`, `startit`) with `<invokePrefix><prefix><name>`. Do not touch paths such as `.seh/scripts/…`. Rows without `invokePrefix`, or with `/`, get the text as is. In your own messages to the user use the same prefix for this session’s host. The `BLOCKED:` strings printed by `.seh/scripts/` keep `/`: when you relay one on such a host, say it with that host’s prefix.
 
 **`skillHide` `openai-yaml`** (today Codex, which has no frontmatter switch). For each copied work skill write `<skillsDir>/<prefix><name>/agents/openai.yaml` with the stdout of `node .seh/references/codex-adapters.cjs openai-yaml` (`policy.allow_implicit_invocation: false`; `$<prefix><name>` still works). Not for `<prefix>setit-se` and not for `<prefix>learnthelesson` (it stays model-invocable). Rows without `skillHide` get nothing.
 
@@ -421,7 +444,7 @@ node .seh/references/omp-adapters.cjs settings .omp/settings.json --prefix <pref
 - Write nothing else into the command. The skill holds the procedure.
 - Rows with `commandsDir` `null` or missing get no command files.
 - Do not write or overwrite `<prefix>setit-se.md`. Install owns it.
-- Cleanup in **each** `commandsDir` follows the skill cleanup above. When `seh.generatedPrefix` differs from `.seh/PREFIX`, delete `<oldprefix><name>.md` for `planit`, `designit`, `doit`, `checkit`, `runit`, `shipit`, `scopeit`, `grillit`, `learnthelesson`. Never delete another file.
+- Cleanup in **each** `commandsDir` follows the skill cleanup above. When `seh.generatedPrefix` differs from `.seh/PREFIX`, delete `<oldprefix><name>.md` for `planit`, `designit`, `doit`, `checkit`, `runit`, `shipit`, `scopeit`, `grillit`, `learnthelesson`, `testit`, `startit`. Never delete another file.
 
 ### Rule packs
 
@@ -440,11 +463,32 @@ Detect frameworks from the repo. Generate from `.seh/packs/`. Monorepo: pack onl
 | `csharp` | `*.csproj`, `*.sln` / `*.slnx`, `global.json`, `Directory.Build.props`, or `.cs` sources |
 | `aspnetcore` | a `.csproj` with `Sdk="Microsoft.NET.Sdk.Web"` / `Microsoft.NET.Sdk.Razor` / `Microsoft.NET.Sdk.BlazorWebAssembly`, a `FrameworkReference` to `Microsoft.AspNetCore.App`, or a `Microsoft.AspNetCore.*` package reference (also via `Directory.Packages.props`) |
 | `efcore` | a `Microsoft.EntityFrameworkCore*` package reference (in a `.csproj` or `Directory.Packages.props`) |
+| `mkdocs` | `mkdocs.yml` or `mkdocs.yaml` |
+| `docusaurus` | `docusaurus.config.{js,ts,mjs,cjs}` or `@docusaurus/core` in the manifest |
+| `docs` | `mkdocs` or `docusaurus` matched (generator-neutral; see **Docs packs**) |
 | `ux-a11y` | UI stack detected: `react-native`, `angular`, or `nextjs` matched; React, Vue, or Svelte in the manifest; Django templates (`templates/` with `.html`); or Razor or Blazor in an ASP.NET Core tree (`.razor` or `.cshtml` files). It is generated together with the stack packs and is the only pack scoped to UI files (`**/*.tsx`, `**/*.jsx`, `**/*.vue`, `**/*.svelte`, `**/*.html`, `**/*.razor`, `**/*.cshtml`) |
 
 **UI stack detected** (the condition of the `ux-a11y` row, also the Designer switch recommendation): `react-native`, `angular`, or `nextjs` matched; React, Vue, or Svelte in the manifest; Django templates (`templates/` with `.html`); or Razor or Blazor in an ASP.NET Core tree (`.razor` or `.cshtml` files). State the result so the user can object.
 
 A tree may match more than one pack (e.g. TypeScript + Next.js). State the set so the user can object.
+
+**Docs packs.** `docs` is generated whenever `mkdocs` or `docusaurus` matched, never alone. A docs generator alone is not a UI stack (Docusaurus gets `ux-a11y` through React in the manifest).
+
+Scope: rewrite the `paths:` of `docs`, `mkdocs` and `docusaurus` to the detected docs directory, relative to the repo root (monorepo: under the tree that holds the generator).
+
+- MkDocs: `docs_dir` from `mkdocs.yml` (default `docs`). The `mkdocs` pack keeps the `mkdocs.yml` (or `mkdocs.yaml`) entry.
+- Docusaurus: the `path` of the docs plugin or preset in `docusaurus.config.*` (default `docs`), plus the blog directory (`blog`, or the blog `path`) when it exists. Both the `docs` and the `docusaurus` rules get `<blog dir>/**/*.md` and `<blog dir>/**/*.mdx`: the `docs` pack source has no such entries, so add them. Without a blog directory neither has them. The `docusaurus` pack also keeps the `sidebars.*` and config file entries.
+- Both generators in one tree: `docs` covers both directories.
+- Never widen to `**/*.md`. When the directory cannot be read (dynamic config), use the generator default and say so.
+
+State which docs packs, which directories, and the docs check commands found (`package.json` scripts, `Makefile`, CI workflow, `vale` / `markdownlint` config), so the user can object. When the project has no check command of any kind, say that agents will log `no project checks`.
+
+**seh files inside the docs directory.** When a detected docs directory is also where seh keeps its files (typically `docs/`: `features/`, `prompt/`, `feature-log/`, `designs/`, `tests/`, `brainstorm/`, `lessons/`, `run-reports/`, `prd.md`), the generator would publish them and they can break the docs build. On the first run, and when a later run generates a docs pack for the first time, show the exact config change that excludes them and ask once whether to apply it:
+
+- MkDocs (1.5+): `exclude_docs` in `mkdocs.yml`, gitignore-style, relative to `docs_dir` (`/features/`, `/prd.md`, …). Add lines to an existing block.
+- Docusaurus: `exclude` of the docs plugin or preset, relative to its `path` (`features/**`, `prd.md`, …). Setting it replaces the plugin default, so keep the existing entries, or when there are none the defaults `**/_*.{js,jsx,ts,tsx,md,mdx}`, `**/_*/**`, `**/*.test.{js,jsx,ts,tsx}`, `**/__tests__/**`.
+
+Leave out a path the site already publishes on purpose (for example a PRD listed in the navigation) and anything already excluded; when nothing is left, ask nothing. Change the config only after a yes. On no, or a config you cannot edit safely, change nothing and say the files stay in the site. This is not a `harness.config.json` key.
 
 Write live rules under **each** `rulesDir` as `seh-<packId>-<basename><rulesExt>`. Same markdown body. Frontmatter from `rulesExt`:
 
@@ -496,9 +540,81 @@ When the table has a row with `hooksShape` `omp-extension`, say once, after gene
 
 ---
 
+## Workspace
+
+Reached only from **Entry** → **Workspace check**. The **workspace root** is the current directory: not a git repository, holding `.seh/`, the host files, `seh.workspace.json`, a root `AGENTS.md` / `CLAUDE.md` and the **projects** as subdirectories. The root is never a project: write no `harness.config.json`, task files, PRD, `CHANGELOG.md` or lessons there. The other sections of this skill apply as written, with the differences below.
+
+### Detection
+
+1. For each first-level subdirectory (skip hidden ones), probe on its own: it is a candidate when `git -C <dir> rev-parse --show-toplevel 2>/dev/null` is that directory. Never `cd <dir> && git`.
+2. Leave a candidate with its own `.seh/` out of the list and warn, one line each: `<dir> has its own seh install — it is not a workspace project`. If no candidate is left, say that no workspace can be made here and continue with the single-project flow.
+3. One question: show the list as `name → directory` (name = directory name) and offer the workspace. The user may accept, drop entries, rename a project, add a deeper repository by its path, or decline. Declined: go back to **Entry** step 3.
+4. Check every entry: the name has only letters, digits, `.`, `_`, `-`, starts with a letter or digit and is unique (a directory name that breaks this: ask for a name); the directory is relative to the root without `..`, unique, the top level of its own git repository and has no `.seh/`. Refuse an entry that breaks a rule, say which, and ask again.
+5. Write `seh.workspace.json` from `.seh/references/seh.workspace.json`, for example `{ "projects": { "api": "api", "web": "apps/web" } }`. Then run `node .seh/scripts/workspace.cjs projects .`; a failure names the entry: fix it with the user before going on.
+6. Continue with **First run**.
+
+### First run
+
+Nothing is generated until every project's config is written.
+
+**Role models, once.** Ask **per-host confirm** (**Role model maps**) before the first project. The live agent files are shared, so write the same `agents.roles.<role>.model` into **every** project's config. The same holds for `agents.brainstorm.model`: setup does not ask it here, but a value one project has is written into all. Existing configs that disagree on either: show the values, ask once which holds, write it to all. Other `agents.roles.<role>` keys (`rules`, `checklist`) stay per project.
+
+**Projects, one by one**, in registry order. Name the project in every question. For each, with its directory in the place of the project root:
+
+- **First run** steps 1 and 2.
+- **First run** step 3 without the role models: Designer switch, content language, base branch (probe with `git -C <dir>`), git operations, change record (check `<dir>/CHANGELOG.md`), project rule, packs. From the second project on, offer the previous project's answer with each question: a clear `same` or yes takes it, anything else is a new answer, an empty or unclear reply is asked again. State what this repo suggests when it differs. Nothing is written for a project without the user's reply.
+- Write `<dir>/harness.config.json` from the skeleton, `seh.generatedFrom` = the trimmed root `.seh/VERSION`. No config is shared or inherited.
+- Ensure `<dir>/.gitignore` has the line `harness.credentials.local.json` (create the file when missing; change no other line).
+
+A listed project that already has a `harness.config.json`: do not repeat its first run. Keep its values, complete it as in **Later run** (migrations and missing keys), and set `seh.generatedFrom`.
+
+**Root generation, once** (**Root generation** below), after the last config.
+
+**Root `AGENTS.md` / `CLAUDE.md`.** **First run** step 5 on the root files. The proposed `AGENTS.md` also gets `.seh/references/AGENTS.workspace.md`, with `{{projects}}` replaced by one table row per project (`| name | directory |`), and, on a `rulesIndex` `agents-md` row, the seh-managed rules section, whose entries include the pointer rules.
+
+**Then per project**, in order:
+
+1. **First run** step 5 on that project's files, with `.seh/references/AGENTS.project.md` (`{{name}}` replaced) appended to the proposed body and without the seh-managed rules section. Every project gets `CLAUDE.md` → `AGENTS.md` (symlink, else an independent file with the same body), whether or not it had `.claude/` or `CLAUDE.md`.
+2. **Tracker offer** (step 6). Config and `harness.credentials.local.json` are the project's, and `meta` runs from the root: `.seh/scripts/jira meta --project <name>` or `.seh/scripts/ado meta --project <name>`. From the second project on, offer the previous tracker kind, connection keys, actions and mappings as defaults; check mappings against this project's `meta`. Never read or copy a token from another project: the user pastes it into this project's file.
+3. **Project PRD (create)** (step 7) when that project has none: `/{{prefix}}scopeit` **Create** mode with every path and its config guard in the project directory. Hold its `/{{prefix}}planit` question and ask it once after the last project.
+
+Commit nothing in any repository.
+
+### Root generation
+
+**Generation** into the **root** host trees, with these differences. Run its commands from the root.
+
+- **Live agents, work skills, hooks and host commands**: once. Role models come from any project's config (they are equal). An old prefix is every `seh.generatedPrefix` in a project config that differs from `.seh/PREFIX`: clean up each. Afterwards write `seh.generatedFrom` and `seh.generatedPrefix` into **every** project's config.
+- **Rule packs**: detect each project on its own and state the set per project. One rule file per pack, for the projects that use it: for each such project put its directory in front of every `paths:` glob of the pack (`**/*.ts` → `apps/web/**/*.ts`; a docs or monorepo tree goes after the project directory; a pack without `paths:` gets `<dir>/**`). A project's `packsIgnored` removes only that project; a pack no project uses gets no file. Under the frontmatter of every `seh-*` pack rule add the line ``Applies only to these projects: `api` (`api/`), `web` (`apps/web/`).`` with the projects of that file: scope is advisory or absent on some hosts. The docs directory exclusion question is asked per project and changes that project's file.
+- **Pointer rules**: on every row with `projectPointer` `true`, one file per project, `<rulesDir>/seh-project-<name><rulesExt>`, from `.seh/references/project-pointer.md` with `{{name}}` and `{{dir}}` replaced. Frontmatter by `rulesExt` as for packs (`.mdc`: `description`, `globs`, `alwaysApply: false`). On a `rulesIndex` `agents-md` row pass these files to `rules-section` with the pack rules, so each is an entry in the root `AGENTS.md` section. They are `seh-*` files: a regenerate rewrites them. Do not copy a project's instructions into the rule.
+- **Lesson rules**: run `.seh/scripts/lessons-render` in the root, once, after the rules. It renders the lessons of every project. Never run it inside a project.
+- `rulesIndex` `agents-md` and OpenCode `instructions` act on the root `AGENTS.md` and `.opencode/opencode.json`.
+
+### Later run
+
+First run `node .seh/scripts/workspace.cjs projects .`. On failure: say what it printed and fix `seh.workspace.json` with the user before anything else.
+
+1. A listed project without `harness.config.json` (added by hand, or setup was interrupted): run the **First run** parts for it (its questions with another project's answers as defaults, role models copied from the existing configs; then its agents files, tracker offer and PRD), then **Root generation**. When no project has a config, run the whole **First run**.
+2. Incomplete role `model` maps, or projects that disagree on a role or brainstorm model (merged values): finish or ask which value holds, once, and write it to **every** project. A changed role model rewrites that live agent in the root.
+3. If **any** project's `seh.generatedFrom` ≠ the root `.seh/VERSION`, or its `seh.generatedPrefix` ≠ `.seh/PREFIX`: **Root generation** and update **every** project's config. For a version change give the rename message of **Later run** and mention that no `AGENTS.md` was rewritten.
+4. **Missing generated files (repair)**: check the root host trees, also the pointer rule of every project on every `projectPointer` row.
+5. Status migration, tracker write migration, unanswered tracker actions and missing keys: per project, naming it.
+6. `CLAUDE.md` missing in the root (with `.claude/` present) or in any project: create it as on a later run.
+
+**Local overrides** in a workspace: the only local file is `harness.config.local.json` in the **root** (`.gitignore` line in the root); never create one in a project. “Local” writes there and applies to every project. For `agents.roles.<role>.model` and `agents.brainstorm.model` “project” means written into every project’s config. Whether projects agree on a shared model is judged on the merged values (`.seh/scripts/config --project <name>`), so a model set in the root file is no disagreement for that host. Generation reads models with `.seh/scripts/config --project <name>` from any project.
+
+Then **one change at a time**, as in **Later run**. A parameter change first asks which project (skip the question when the user named it). Shared values are not per project: role models and `agents.brainstorm.model` are written to every config. A tracker change runs `meta` with `--project <name>`. A change of `packsIgnored` or of a project's frameworks reruns **Root generation** for rules.
+
+- **Add a project**: when the user asks. If the root holds git repositories that the registry does not list, name them in one line; do not nag. Check the entry (**Detection** step 4), write the registry, then step 1 above, and update the project table in the root `AGENTS.md`.
+- **Remove a project**: confirm, drop it from `seh.workspace.json`, run **Root generation** (its rules, pointer rules and lessons go away) and update the project table. Leave every file in its repository. The last project cannot be removed; to end the workspace use `seh uninstall`.
+- Updating the project table is the only edit of an existing `AGENTS.md` besides the seh-managed rules section: show the changed `## Workspace` section and write it after acceptance.
+
+---
+
 ## Do not
 
 - Commit.
+- Create or change `harness.config.local.json` on a first run.
 - Write credentials, tokens, or secrets into chat, git, or `harness.config.json`.
 - Generate live agents, work skills, or rule packs via `seh install` (install already did its job).
 - Repeat first-run PRD / `AGENTS.md` work on a later run.

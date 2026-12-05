@@ -24,11 +24,11 @@ npx https://github.com/meehow-halas/se-harness install
 
 npm and GitHub are equivalent. `#<ref>` is an optional tag, branch, or commit.
 
-**Result:** `.seh/` and the project skill `/_setit-se` in every host `skillsDir` (today `.claude/skills/_setit-se`, `.cursor/skills/_setit-se`, `.opencode/skills/_setit-se`, `.omp/skills/_setit-se` for OMP, and `.agents/skills/_setit-se` for Codex), plus the command files `.opencode/commands/_setit-se.md` (OpenCode) and `.omp/commands/_setit-se.md` (OMP). Setup is **not** done. Work skills (`/_planit`, `/_designit`, `/_doit`, `/_checkit`, `/_runit`, `/_shipit`, `/_scopeit`, `/_grillit`, `/_learnthelesson`) do not exist yet.
+**Result:** `.seh/` and the project skill `/_setit-se` in every host `skillsDir` (today `.claude/skills/_setit-se`, `.cursor/skills/_setit-se`, `.opencode/skills/_setit-se`, `.omp/skills/_setit-se` for OMP, and `.agents/skills/_setit-se` for Codex), plus the command files `.opencode/commands/_setit-se.md` (OpenCode) and `.omp/commands/_setit-se.md` (OMP). Setup is **not** done. Work skills (`/_planit`, `/_designit`, `/_doit`, `/_checkit`, `/_runit`, `/_shipit`, `/_scopeit`, `/_grillit`, `/_learnthelesson`, `/_testit`, `/_startit`) do not exist yet.
 
 ## Skill names and `--prefix`
 
-Skills are installed with a name prefix. `seh install --prefix P` sets it; the default is `_`, so the skills are `/_setit-se`, `/_planit`, `/_designit`, `/_doit`, `/_checkit`, `/_runit`, `/_shipit`, `/_scopeit`, `/_grillit` and `/_learnthelesson`. `--prefix my-` gives `/my-doit`, `--prefix ""` gives `/doit`. Allowed characters: letters, digits, `_`, `-`. These docs show the default `_` names.
+Skills are installed with a name prefix. `seh install --prefix P` sets it; the default is `_`, so the skills are `/_setit-se`, `/_planit`, `/_designit`, `/_doit`, `/_checkit`, `/_runit`, `/_shipit`, `/_scopeit`, `/_grillit`, `/_learnthelesson`, `/_testit` and `/_startit`. `--prefix my-` gives `/my-doit`, `--prefix ""` gives `/doit`. Allowed characters: letters, digits, `_`, `-`. These docs show the default `_` names.
 
 ```text
 npx se-harness install --prefix my-
@@ -112,6 +112,52 @@ Then ask the assistant, in the project, to set it up (`/_setit-se`). This one sk
 2. In `harness.config.json`, set `seh.generatedFrom` to `""`.
 3. Ask for setup again (`/_setit-se`). It sees the mismatch and regenerates live agents, work skills, and rule packs in every host tree. Your config values, including role models, are kept.
 
+## Workspace: several projects
+
+One install for several projects. The **workspace root** is a directory that is not a git repo; each project below it is its own git repo with its own `origin`, base branch, worktrees and PRs.
+
+```text
+shop/                      workspace root: .seh/, host files, seh.workspace.json, AGENTS.md
+├── api/                   git repo: harness.config.json, docs/, CHANGELOG.md
+└── apps/web/              git repo: harness.config.json, docs/, CHANGELOG.md
+```
+
+Run `seh install` in the root, open the assistant on the root, and run `/_setit-se`:
+
+1. It lists the first-level git repos and offers the workspace. You accept, drop entries, rename a project or add a deeper repo. A subdirectory with its own `.seh/` is left out: seh is installed only in the root. If you decline, the normal single-project setup runs.
+2. It writes the registry:
+
+   ```json
+   { "projects": { "api": "api", "web": "apps/web" } }
+   ```
+
+3. Role models are asked once. The other questions are asked per project, with the previous project's answer offered. Each project gets its own `harness.config.json`, tracker connection and credentials file. Nothing is inherited.
+4. Agents, skills, rule packs and lessons are generated once, in the root. Rules are scoped to the projects that use them. Each `AGENTS.md` (root and projects) is shown before it is written. Nothing is committed in any repo.
+
+Later runs of `/_setit-se` in the root: a change asks which project; add a project when you want it; removing one drops it from the registry and the generated rules and leaves its files. After a package update, one run regenerates the root files for all projects.
+
+How to work in it: [Workspace](workflow.md#workspace). `seh uninstall` runs in the root and removes nothing inside projects.
+
+### Limits per host
+
+Checked 2026-12-04 with headless runs; Codex from its documentation only, never run. Details: [PRD](../prd.md), **Hosts in a workspace root**.
+
+| Host | What to expect |
+|------|----------------|
+| Claude Code | A project's instructions load through its `CLAUDE.md`. `cd <dir> && git` asks for approval even with allow rules; seh uses `git -C <dir>`. Edits in task worktrees prompt, as in a single project. |
+| Cursor Agent | Project `AGENTS.md` is reached through the pointer rule only. Rules attach on file reads, not shell reads. Commands outside your allowlist are rejected in print mode; no seh script was seen running from inside a project. `.seh/` shows up in search. |
+| OpenCode | All project rules are always loaded. `.seh/` shows up in search. The session-start update notice was not observed under `opencode run` (also in a single project). |
+| OMP | Project `AGENTS.md` is reached through the pointer rule only; rule scope is advisory. |
+| Codex | Trust the root and review the hook in `/hooks`. No path-scoped rules. Writes to a project's `.git` (task worktrees) are unverified. |
+
+On Claude Code, allow rules that keep a workspace run from stopping on every script and git call (adjust to your policy; not verified as a complete set):
+
+```json
+{ "permissions": { "allow": ["Bash(.seh/scripts/*)", "Bash(git -C:*)"] } }
+```
+
+`Bash(git -C:*)` allows every git command in any directory. Leave it out if you want to approve git yourself.
+
 ## Uninstall
 
 Same source as install:
@@ -140,7 +186,16 @@ Removes `.seh/` and the install-owned `/_setit-se` skill from every `skillsDir`.
 | `csharp` | `.csproj` / `.sln` / `.slnx`, `global.json`, `Directory.Build.props`, or `.cs` sources |
 | `aspnetcore` | ASP.NET Core (Web / Razor / Blazor SDK, `Microsoft.AspNetCore.*` reference) |
 | `efcore` | `Microsoft.EntityFrameworkCore*` package reference |
+| `mkdocs` | `mkdocs.yml` / `mkdocs.yaml` |
+| `docusaurus` | `docusaurus.config.*` or `@docusaurus/core` |
+| `docs` | together with `mkdocs` or `docusaurus` |
 | `ux-a11y` | UI stack (React Native, Angular, Next.js; React, Vue or Svelte; Django templates; Razor or Blazor). Accessibility, UI states, touch and i18n; scoped to UI files. A rule listed under **Deviations from ux-a11y** in a `ready` `docs/designs/ux-conventions.md` is not a Consultant finding |
+
+### Docs-as-code projects
+
+Documentation kept as code and built by MkDocs or Docusaurus, alone or inside an application repo, uses the same flow. The docs packs apply only to the detected docs directories (plus the generator’s config files), and setup names the docs check commands it found. The generator’s default directory is `docs/`, where SE Harness also keeps specs, logs and lessons: setup then shows the config change that keeps them out of the site (`exclude_docs`, or the Docusaurus docs `exclude`) and applies it only if you say yes.
+
+A task that changes only documentation pages is `type: feature` (new or changed content) or `bug` (wrong or broken content). In a task that changes both code and pages, the code keeps the usual code rules. A docs-only task needs no new automated test. Changes to content or navigation entries are `ui: false`; `ui: true` only when the task changes the site’s components, theme or interaction. Its spec names the audience, the document type and the source of truth. The checks are your own (for example `mkdocs build --strict`, `docusaurus build`, `vale`, `markdownlint`); SE Harness ships none. A project with no check command at all gets `no project checks` in the log, and the Consultant review is then the only quality gate during implementation.
 
 ## Git and language
 
@@ -191,4 +246,4 @@ write a spec for password reset and also copy the spec to PROJ-12
 
 ## Language
 
-Replies follow the conversation language. Spec, prompt, log, changelog, and PR text follow `agents.contentLanguage` from config. Status strings stay as configured; do not translate them from the conversation.
+Replies follow the language of your latest message. Spec, prompt, log, changelog, and PR text follow `agents.contentLanguage` from config. Status strings stay as configured; do not translate them from the conversation.

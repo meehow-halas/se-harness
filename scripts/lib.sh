@@ -1,7 +1,11 @@
 # Shared helpers for seh git/gh allowlist scripts. Sourced, not invoked.
 # Reads harness.config.json at the consuming project's git root, not inside the seh package.
+# Keys a user may override locally are read through config.cjs.
 
 set -eu
+
+SEH_LIB_DIR=$(CDPATH= cd -- "$(dirname "$0")" && pwd)
+SEH_CONFIG_TAB=$(printf '\t')
 
 blocked() {
   printf 'BLOCKED: %s — %s\n' "$1" "$2"
@@ -45,6 +49,22 @@ project_root() {
     return 0
   fi
   pwd
+}
+
+# Print the workspace root of the current directory: the nearest directory,
+# itself included, that holds seh.workspace.json and is not a git repo.
+seh_find_workspace() {
+  _d=$(pwd -P)
+  while :; do
+    if [ -f "$_d/seh.workspace.json" ] && [ ! -e "$_d/.git" ]; then
+      printf '%s\n' "$_d"
+      return 0
+    fi
+    if [ "$_d" = "/" ] || [ -z "$_d" ]; then
+      return 1
+    fi
+    _d=$(dirname "$_d")
+  done
 }
 
 abs_git_common_dir() {
@@ -124,6 +144,7 @@ sync_launch_files() {
   done
   link_if_missing "$_launch/.seh" "$_wt/.seh"
   link_if_missing "$_launch/harness.config.json" "$_wt/harness.config.json"
+  link_if_missing "$_launch/harness.config.local.json" "$_wt/harness.config.local.json"
 }
 
 current_branch() {
@@ -270,8 +291,30 @@ config_path() {
   printf '%s/harness.config.json\n' "$(project_root)"
 }
 
+# BLOCKED when a local config file is invalid, or cannot be read for want of
+# node. Must not be called from command substitution.
+require_local_config() {
+  if [ ! -f "$(config_path)" ]; then
+    return 0
+  fi
+  if ! command -v node >/dev/null 2>&1; then
+    if [ -f "$(project_root)/harness.config.local.json" ] ||
+      { _ws=$(seh_find_workspace) && [ -f "$_ws/harness.config.local.json" ]; }; then
+      blocked "node is required to read harness.config.local.json" "install node, then retry"
+    fi
+    return 0
+  fi
+  _lrc=0
+  _lout=$(node "$SEH_LIB_DIR/config.cjs" check "$(project_root)") || _lrc=$?
+  case $_lrc in
+    0) return 0 ;;
+    2) blocked "${_lout%%"$SEH_CONFIG_TAB"*}" "${_lout#*"$SEH_CONFIG_TAB"}" ;;
+    *) blocked "could not read the local config" "check the node error above" ;;
+  esac
+}
+
 # Print agents.commitTrailer (one trailer line, e.g. "Co-Authored-By: Name <mail>")
-# when it is set in harness.config.json; print nothing when it is absent or empty.
+# when it is set in the merged config; print nothing when it is absent or empty.
 read_commit_trailer() {
   _cfg=$(config_path)
   if [ ! -f "$_cfg" ]; then
@@ -279,11 +322,10 @@ read_commit_trailer() {
   fi
   if command -v node >/dev/null 2>&1; then
     node -e '
-var fs = require("fs");
-var c = JSON.parse(fs.readFileSync(process.argv[1], "utf8"));
+var c = require(process.argv[1]).load(process.argv[2]).config;
 var t = c && c.agents && c.agents.commitTrailer;
 if (typeof t === "string" && t.trim()) process.stdout.write(t.trim());
-' "$_cfg" || true
+' "$SEH_LIB_DIR/config.cjs" "$(project_root)" || true
     return 0
   fi
   if command -v python3 >/dev/null 2>&1; then
@@ -373,6 +415,7 @@ process.exit(2);
 # normally when git is enabled or the config cannot decide (the usual
 # BLOCKED: checks then run).
 git_gate() {
+  require_local_config
   _cfg=$(config_path)
   if [ ! -f "$_cfg" ]; then
     return 0
@@ -385,7 +428,7 @@ git_gate() {
 }
 
 # Exit 0 when git operation $1 (worktree|commit|push|pr) is enabled in
-# agents.git, 1 when it is disabled. No agents.git (or no config) = all enabled.
+# agents.git of the merged config, 1 when it is disabled. No agents.git (or no config) = all enabled.
 # The operations form a chain: one is enabled only when it and every operation
 # before it are true. Must not be called from command substitution.
 git_op_enabled() {
@@ -393,19 +436,19 @@ git_op_enabled() {
   if [ ! -f "$_cfg" ]; then
     return 0
   fi
+  require_local_config
   _orc=0
   if command -v node >/dev/null 2>&1; then
     node -e '
-var fs = require("fs");
 var c;
-try { c = JSON.parse(fs.readFileSync(process.argv[1], "utf8")); } catch (e) { process.exit(0); }
+try { c = require(process.argv[1]).load(process.argv[2]).config; } catch (e) { process.exit(0); }
 var a = c && c.agents;
 if (!a || typeof a !== "object" || !("git" in a)) process.exit(0);
 var g = a.git || {};
 var chain = ["worktree", "commit", "push", "pr"];
-var need = chain.slice(0, chain.indexOf(process.argv[2]) + 1);
+var need = chain.slice(0, chain.indexOf(process.argv[3]) + 1);
 process.exit(need.every(function (k) { return g[k] === true; }) ? 0 : 1);
-' "$_cfg" "$1" || _orc=$?
+' "$SEH_LIB_DIR/config.cjs" "$(project_root)" "$1" || _orc=$?
     return "$_orc"
   fi
   if command -v python3 >/dev/null 2>&1; then
