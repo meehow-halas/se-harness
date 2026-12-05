@@ -4,6 +4,10 @@ All notable changes to `se-harness` (`seh`). Format: [Keep a Changelog](https://
 
 ## [2.11.0] - 2026-12-05
 
+### Added
+
+- `/<prefix>setit-se` asks first which harnesses are used (`agents.harnesses`, one multiselect; default: rows whose `skillsDir`/`agentsDir`/`hooksFile` exists, plus `claude-code`). Model questions only for selected rows; unselected rows get `modelSuggest` with no question. Later runs change the selection only on request.
+
 ### Changed
 
 - Log writes (tracker and log file): only the `start` row, `target:`, user `Q<n>:` and `repro:` rows are written immediately, one write each; all other rows go into one consolidated entry at the end of the agent's run. A note, and each item of the consolidated entry, is at most 3 short lines with no headings or tables; review reports, proposed spec / UX section blocks and quoted original text are exempt.
