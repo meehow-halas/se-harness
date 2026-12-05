@@ -18,7 +18,7 @@ Same artifact shape on both trackers (markdown files, or mapped Jira / Azure Dev
 
 - **Spec** — abstract, requirements, acceptance criteria, architectural decisions (choices and why, not a tutorial)
 - **Prompt** — phase-grain order, what not to change; the Implementer still writes their own plan
-- **Log** — `Q<n>` decisions, `C<id>` Consultant items
+- **Log** — `Q<n>` decisions, `C<id>` Consultant items. Written in two cadences: `start`, `target:`, `Q<n>` and `repro:` rows go in at once; all other rows go in one consolidated entry at the end of the agent’s run (also when it stops early). Each note is at most 3 short lines.
 
 ## Write actions
 
