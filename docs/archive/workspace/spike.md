@@ -119,4 +119,4 @@ The probe was first built in the session scratchpad. Claude Code refuses instruc
 - Claude Code: https://code.claude.com/docs/en/memory , https://code.claude.com/docs/en/permission-modes
 - Codex: https://learn.chatgpt.com/docs/agent-configuration/agents-md , https://learn.chatgpt.com/docs/build-skills , https://learn.chatgpt.com/docs/hooks , https://learn.chatgpt.com/docs/agent-configuration/subagents , https://learn.chatgpt.com/docs/config-file/config-advanced , https://learn.chatgpt.com/docs/sandboxing , https://learn.chatgpt.com/docs/agent-approvals-security , https://learn.chatgpt.com/docs/agent-configuration/rules
 - OpenCode: https://opencode.ai/docs/rules/ , https://opencode.ai/docs/plugins/
-- OMP: observed; earlier findings in [omp-support](../archive/omp-support/README.md)
+- OMP: observed; earlier findings in [omp-support](../omp-support/README.md)

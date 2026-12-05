@@ -183,7 +183,7 @@ Written in the root by `/<prefix>setit-se` after the user accepts the list; chan
 
 ### Hosts in a workspace root
 
-Observed 2026-12-04 with Claude Code 2.1.335, Cursor Agent 2026.12.02-5c6ebdc, OpenCode 2.3.0 and OMP 19.4.0, headless runs only; Codex from its documentation, not run. Details: `docs/workspace/spike.md`. seh promises no more than this.
+Observed 2026-12-04 with Claude Code 2.1.335, Cursor Agent 2026.12.02-5c6ebdc, OpenCode 2.3.0 and OMP 19.4.0, headless runs only; Codex from its documentation, not run. Details: `docs/archive/workspace/spike.md`. seh promises no more than this.
 
 | Topic | Claude Code | Cursor Agent | OpenCode | OMP | Codex (documented) |
 |-------|-------------|--------------|----------|-----|--------------------|
