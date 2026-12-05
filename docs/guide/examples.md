@@ -133,6 +133,36 @@ review MT-01
 
 Why: the PR is opened only after you accept, so nothing reaches GitHub that you did not approve.
 
+### Find out what you can do
+
+```text
+I'm a tester, what can I do here?
+```
+
+*Answered by `/_startit`.*
+
+1. It reads your role from your words, or asks once: product owner or analyst, designer, tech writer, tester, developer.
+2. It lists a few typical tasks for that role, each with a ready request and one sentence on the result. Designer requests are listed only when the Designer is enabled.
+3. It suggests one next step. You send it yourself; nothing is started or written.
+
+Why: people who are not programmers do not have to know the skill names. A developer still has to install and set up SE Harness first.
+
+### Test a task by hand
+
+```text
+prepare tests for MT-01
+```
+
+*Answered by `/_testit`.*
+
+1. It reads the spec. Without one: `BLOCKED`, with the advice to write it first (`/_planit`).
+2. It writes `docs/tests/MT-01.test.md`: at least one scenario per acceptance criterion, each with steps and the expected result. Facts nobody gave are `unknown`.
+3. You test and report, for example "T1 passed, T2 failed: the button does nothing". It writes `pass`, `fail` or `blocked` into the file.
+4. For a failed scenario it prints a ready request for a new bug (`/_runit`) and does not start it.
+5. When the spec changes, ask to update the tests: new scenarios are added, changed ones marked to test again, and no result is deleted.
+
+No git, no tracker write, no status change. The file stays in your project folder; committing it is up to you.
+
 ## 2. One task from start to PR
 
 `/_runit` runs the whole path in one go: Architect → Implementer (with Consultant) → Reviewer, up to three review rounds. It starts at the first missing stage. For a task that already has a spec it starts at the Implementer; for one already `implemented` it goes straight to the Reviewer.
@@ -183,6 +213,21 @@ write a how-to for running the import script, from start to PR
 
 Why: in a docs task the pages are the product, so "broken" means a failing build, a dead link or a statement the source does not support.
 
+### A bug
+
+```text
+new bug: exporting an empty report crashes, it should download an empty file
+```
+
+*Answered by `/_runit`.*
+
+1. The Architect writes a `type: bug` spec with steps to reproduce, expected and actual behaviour and environment.
+2. The Implementer reproduces the bug before changing code: a test that fails with the reported symptom when the project has tests, otherwise other evidence. The log gets `repro:` entries with the root cause.
+3. If it cannot be reproduced: `interactive` asks for data or your consent to a fix based on a hypothesis, `critical` asks once and stops, `autonomous` fixes only when the code shows the cause and is `BLOCKED` otherwise.
+4. The Reviewer checks the evidence and runs the reproducing test.
+
+Why: a fix for a bug nobody reproduced can look right and change nothing.
+
 ## 3. Several tasks at once, you merge
 
 `/_runit` with several keys starts one session per task. Each session does what section 2 describes. `/_runit` does **not** order the tasks by dependencies here: when something needs another task first, that task stops with `BLOCKED` and you rerun it later. For automatic ordering use `/_shipit` (section 4).
@@ -226,6 +271,18 @@ take MT-01 and MT-02 from start to PR, don't ask me
 *Answered by `/_runit`.*
 
 These hosts cannot start sessions. `/_runit` prints one ready-to-paste request per task, each keeping your wording about not asking questions; paste each one into a new session. The new sessions then also run without questions.
+
+### A change across two projects (workspace)
+
+```text
+add a health endpoint in api and show its state in web
+```
+
+*Answered by `/_runit`, in a [workspace](setup.md#workspace-several-projects) root.*
+
+1. The Architect writes one task per project, for example `api/001-health` and `web/001-health-state`; the `web` spec has `depends: [api/001-health]`.
+2. `/_runit` runs one task, so it stops after the specs and offers `/_shipit` with both keys, or `/_runit` for each in dependency order.
+3. Each task gets its worktree and PR in its own project's repo.
 
 ## 4. Many tasks to merged, unattended
 
@@ -370,6 +427,8 @@ Every stop is one line, `BLOCKED: <what> — <what to do>`. Common ones:
 | `design … is draft — finish it in /_designit or rerun interactive` | Critical mode got a design file still in `draft` | Finish the design, or ask again in interactive mode |
 | `MT-01 already has a spec — run /_planit MT-01 <design path> …` | `/_runit` got a design file for a task whose spec was not built from it | Ask for the spec to be rebuilt from the design, then ask for the run again |
 | `conventions file write did not persist for docs/designs/ux-conventions.md` | `/_designit` "learn conventions" could not save the file (checked after a retry) | Check the folder is writable, ask again |
+| `<KEY> has no spec (the task description with acceptance criteria) here — …` | `/_testit` has nothing to build tests from | Write the spec (`/_planit`), or ask a developer for the version of the project that contains it |
+| `project is ambiguous — name it as <project>/<key> or by name (…)` | In a workspace, `autonomous` could not tell which project you mean | Name the project |
 | `generated files do not match the installed templates` | The SE Harness package was updated but the project was not | Ask for setup again (`/_setit-se`) |
 
 A question (`Q<n>`) pauses its own task, not the others: answer it in that session and that task continues.
