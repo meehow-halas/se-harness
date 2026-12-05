@@ -12,7 +12,7 @@ The only supported adoption path:
 
 1. **Bootstrap** — `npx se-harness install` (npm or GitHub). Result: `.seh/` plus the install-owned `/{{prefix}}setit-se` skill in every `skillsDir`, and `.seh/`, `harness.credentials.local.json`, `harness.config.local.json` and live agent file entries in the project-root `.gitignore`. Setup is not done. Do not offer work skills yet.
 2. **Finish setup** — `/{{prefix}}setit-se` only. The CLI does not configure the project.
-3. **Work** — `/{{prefix}}runit`, `/{{prefix}}shipit`, `/{{prefix}}planit`, `/{{prefix}}designit`, `/{{prefix}}doit`, `/{{prefix}}checkit`, `/{{prefix}}scopeit`, `/{{prefix}}grillit`, `/{{prefix}}testit`, or later `/{{prefix}}setit-se`.
+3. **Work** — `/{{prefix}}runit`, `/{{prefix}}shipit`, `/{{prefix}}planit`, `/{{prefix}}designit`, `/{{prefix}}doit`, `/{{prefix}}checkit`, `/{{prefix}}scopeit`, `/{{prefix}}grillit`, `/{{prefix}}testit`, `/{{prefix}}startit`, or later `/{{prefix}}setit-se`.
 4. **Remove bootstrap (optional)** — `seh uninstall` with the **same source** as install. Removes `.seh/`, the install-owned `/{{prefix}}setit-se` skill from every `skillsDir`, and the install-owned session-start hook command. Leaves `harness.config.json` and files `/{{prefix}}setit-se` generated.
 
 CLI in v1: `seh install` and `seh uninstall` only.
@@ -49,6 +49,7 @@ Models and optional role `rules` (reviewer may have `checklist`) come from `agen
 | `/{{prefix}}scopeit` | Creates or updates the project PRD (purpose, users, scope, non-goals). Never writes config. |
 | `/{{prefix}}grillit` | Members, app context, and a consult round. |
 | `/{{prefix}}learnthelesson` | Turns corrections, review fixes and “remember this” into project lessons; writes only after acceptance. |
+| `/{{prefix}}startit` | Guide by team role: what you can do here and which skill to start with. Writes nothing, starts nothing. |
 | `/{{prefix}}testit` | Manual tests for one task (for QA): scenarios from the spec into `docs/tests/<KEY>.test.md`, records results, offers `/{{prefix}}runit` for a failed one. No git, no tracker write, no status change. |
 
 Project lessons: [`docs/lessons/LESSONS.md`](docs/lessons/LESSONS.md).

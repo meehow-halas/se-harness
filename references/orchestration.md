@@ -1,6 +1,6 @@
 # Orchestration contract
 
-This contract is for the main session that runs a work skill (`/{{prefix}}runit`, `/{{prefix}}doit`, `/{{prefix}}checkit`, `/{{prefix}}shipit`, `/{{prefix}}planit`, `/{{prefix}}designit`, `/{{prefix}}grillit`, `/{{prefix}}scopeit`, `/{{prefix}}learnthelesson`, `/{{prefix}}testit`) and launches seh agents. It is not an agent and adds no role. A rule the skill states as skill-specific wins over this file; every other rule here applies as written. Skill names are written `/{{prefix}}<skill>`; install renders the prefix.
+This contract is for the main session that runs a work skill (`/{{prefix}}runit`, `/{{prefix}}doit`, `/{{prefix}}checkit`, `/{{prefix}}shipit`, `/{{prefix}}planit`, `/{{prefix}}designit`, `/{{prefix}}grillit`, `/{{prefix}}scopeit`, `/{{prefix}}learnthelesson`, `/{{prefix}}testit`, `/{{prefix}}startit`) and launches seh agents. It is not an agent and adds no role. A rule the skill states as skill-specific wins over this file; every other rule here applies as written. Skill names are written `/{{prefix}}<skill>`; install renders the prefix.
 
 ## R1 Reply language
 
@@ -114,6 +114,6 @@ Read config values at run time through `.seh/scripts/config` (`config` prints al
 
 ## X5 Plain language
 
-Applies to `/{{prefix}}scopeit`, `/{{prefix}}planit`, `/{{prefix}}designit`, `/{{prefix}}grillit` and `/{{prefix}}testit`: their users are often not programmers. In every message, question, report and next-step offer use everyday words, in the reply language (R1). Leave developer jargon out (worktree, branch, commit, push, pull request (PR), merge, frontmatter, fan-out, session, host, tracker, basename, spec, PRD, config and the like). A technical term the user needs gets a short explanation in the same sentence, for example "the spec (the task description)". The instructions in a skill are written for you: do not copy their terms to the user.
+Applies to `/{{prefix}}scopeit`, `/{{prefix}}planit`, `/{{prefix}}designit`, `/{{prefix}}grillit`, `/{{prefix}}testit` and `/{{prefix}}startit`: their users are often not programmers. In every message, question, report and next-step offer use everyday words, in the reply language (R1). Leave developer jargon out (worktree, branch, commit, push, pull request (PR), merge, frontmatter, fan-out, session, host, tracker, basename, spec, PRD, config and the like). A technical term the user needs gets a short explanation in the same sentence, for example "the spec (the task description)". The instructions in a skill are written for you: do not copy their terms to the user.
 
 Unchanged: `OK` / `UNCHANGED` / `BLOCKED:` lines (relay them as they are), file paths, commands, status and field values, `Q<n>` / `D<n>` ids, and what is written into specs, prompts and logs.
