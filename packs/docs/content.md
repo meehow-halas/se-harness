@@ -6,7 +6,7 @@ paths:
 
 # Documentation content
 
-These rules do not apply to seh's own files when they sit in the docs directory: `features/`, `prompt/`, `feature-log/`, `designs/`, `brainstorm/`, `lessons/`, `run-reports/`, `prd.md`.
+These rules do not apply to seh's own files when they sit in the docs directory: `features/`, `prompt/`, `feature-log/`, `designs/`, `tests/`, `brainstorm/`, `lessons/`, `run-reports/`, `prd.md`.
 
 - A page is one kind of document (tutorial, how-to, reference or explanation; Diátaxis). Link to the other kind, do not mix it in.
 - Do not copy reference content that another page already holds. Link to it.

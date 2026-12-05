@@ -12,6 +12,7 @@ All notable changes to `se-harness` (`seh`). Format: [Keep a Changelog](https://
 ### Changed
 
 - `/<prefix>scopeit`, `/<prefix>planit`, `/<prefix>designit`, `/<prefix>grillit`, `/<prefix>testit` and `/<prefix>startit` talk to the user without developer jargon; a needed technical term is explained (new rule X5 in `references/orchestration.md`). `OK` / `UNCHANGED` / `BLOCKED:` lines are unchanged.
+- Docs rule packs (`docs`, `mkdocs`, `docusaurus`) do not apply to seh's test files in `tests/` of the docs directory.
 
 ## [2.9.0] - 2026-12-04
 

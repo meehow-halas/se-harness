@@ -6,7 +6,7 @@ paths:
 
 # MkDocs
 
-These rules do not apply to seh's own files when they sit in the docs directory: `features/`, `prompt/`, `feature-log/`, `designs/`, `brainstorm/`, `lessons/`, `run-reports/`, `prd.md`.
+These rules do not apply to seh's own files when they sit in the docs directory: `features/`, `prompt/`, `feature-log/`, `designs/`, `tests/`, `brainstorm/`, `lessons/`, `run-reports/`, `prd.md`.
 
 - Pages and media live under `docs_dir` from `mkdocs.yml` (default `docs/`).
 - When `mkdocs.yml` has a `nav`, adding, moving or removing a page updates it, unless `not_in_nav` or `exclude_docs` covers the page. Without a `nav`, do not introduce one.
