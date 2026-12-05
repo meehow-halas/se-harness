@@ -50,7 +50,7 @@ If `harness.config.json` is missing, that is a **first run**. If the file is alr
 
 1. Reads the repo and states inferred choices so you can object.
 2. **Project PRD.** Detects only. Uses an existing one and does not rewrite it. If none exists, it asks nothing here: the last step (7) creates it through `/_scopeit`. Config stores a one-line product plus `agents.docs`, not the PRD body.
-3. **Questions** (before it writes config): for each host, then for each of the five roles, one model (suggest that host’s `modelSuggest`; see [Models per host](hosts.md#models-per-host)); `agents.contentLanguage`; `agents.baseBranch` (suggest `dev` — it does not silently take `main`, `master`, or the current checkout); with a base branch, [which git operations](#git-operations) SE Harness runs; whether it [writes `CHANGELOG.md`](#change-record); one optional **project rule** (a standing instruction beyond generated packs; skip is the default); which packs to generate (`packsIgnored` if you name packs to skip).
+3. **Questions** (before it writes config): first, one multiselect of the [harnesses](hosts.md#harnesses-in-use) you use (`agents.harnesses`; preselected: hosts whose skills, agents or hook files already exist, plus Claude Code). Then, for each **selected** host, one question with the five roles, one model each (prefilled from that host’s `modelSuggest`; see [Models per host](hosts.md#models-per-host)). Unselected hosts get no question; `agents.contentLanguage`; `agents.baseBranch` (suggest `dev` — it does not silently take `main`, `master`, or the current checkout); with a base branch, [which git operations](#git-operations) SE Harness runs; whether it [writes `CHANGELOG.md`](#change-record); one optional **project rule** (a standing instruction beyond generated packs; skip is the default); which packs to generate (`packsIgnored` if you name packs to skip).
 4. Writes `harness.config.json` (`seh.generatedFrom` = `.seh/VERSION`) and generates live agents, work skills, and rule packs from `.seh/` into **every** host tree. Each live agent’s `model:` is `agents.roles.<role>.model[<host.id>]` only.
 5. Merges project-root `AGENTS.md` and/or `CLAUDE.md` with the SE Harness template, shows the full proposed markdown, and waits for acceptance. The result is always `AGENTS.md`. It writes `CLAUDE.md` only when `.claude/` was present and/or `CLAUDE.md` already existed (prefer a symlink to `AGENTS.md`; if the link fails, an independent file with the same body).
 6. Offers an external tracker (Jira or Azure DevOps) **once**. If you connect one, it asks [which writes](trackers.md#write-actions) SE Harness does there. A decline is stored; add, change, or remove later is this same skill.
@@ -72,7 +72,8 @@ It does **not** touch `agents.brainstorm` (that is `/_grillit`), create or rewri
 
 | Setting | First run | Later run | Side effect |
 |---------|-----------|-----------|-------------|
-| Role models | ask per host | yes — one cell `(role, host)` | rewrite `model:` in that host’s `agentsDir` |
+| Harnesses (`agents.harnesses`) | ask once, one multiselect, before models | yes, only when you ask to change the selection | config only; unselected hosts keep their files |
+| Role models | ask per selected host | yes — one cell `(role, host)` | rewrite `model:` in that host’s `agentsDir` |
 | `agents.designer.enabled` | ask once (recommend yes when a UI stack is detected) | yes | config only; off = no Designer stage and `/_designit` stops `BLOCKED` |
 | `agents.contentLanguage` | ask | yes | config only |
 | `agents.baseBranch` | ask (empty = git disabled) | yes | config only |

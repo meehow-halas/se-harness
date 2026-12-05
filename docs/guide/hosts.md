@@ -58,6 +58,10 @@ One session per key (multi-key `/_planit`, `/_doit`, `/_checkit`, `/_runit`, and
 
 First-run suggestions come from that host row’s `modelSuggest`. SE Harness does not translate a Claude alias into a Cursor id.
 
+## Harnesses in use
+
+On the first run `/_setit-se` asks one multiselect first: which hosts you use (`agents.harnesses`). It is preselected with the hosts whose skills, agents or hook files already exist, plus Claude Code. Models are asked only for the selected hosts. An unselected host gets its role models from `modelSuggest` without a question, and its files are still generated and kept, so adding it later is a change of selection. The selection changes on a later run only when you ask for it.
+
 | Host | Architect | Designer | Implementer | Consultant | Reviewer |
 |------|-----------|----------|-------------|------------|----------|
 | Claude Code | `opus` | `sonnet` | `sonnet` | `haiku` | `sonnet` |
