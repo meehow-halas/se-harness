@@ -8,9 +8,12 @@ const path = require("path");
 const {
   PAYLOAD_DIRS,
   REPO_ROOT,
+  git,
+  initGitRepo,
   makePackageRoot,
   runCli,
   withTempDir,
+  writeFile,
 } = require("../test/helpers");
 
 const USAGE_FIRST_LINE = "Usage: seh <install|uninstall> [--prefix P]";
@@ -451,7 +454,7 @@ describe("seh install", () => {
       assert.equal(result.status, 0, result.stderr);
       assert.equal(
         read(path.join(project, ".gitignore")),
-        ".seh/\nharness.credentials.local.json\n"
+        ".seh/\nharness.credentials.local.json\nharness.config.local.json\n"
       );
     });
   });
@@ -469,7 +472,7 @@ describe("seh install", () => {
       assert.equal(result.status, 0, result.stderr);
       assert.equal(
         read(path.join(project, ".gitignore")),
-        "node_modules/\n*.log\n.seh/\nharness.credentials.local.json\n"
+        "node_modules/\n*.log\n.seh/\nharness.credentials.local.json\nharness.config.local.json\n"
       );
     });
   });
@@ -489,7 +492,7 @@ describe("seh install", () => {
         assert.equal(result.status, 0, result.stderr);
         assert.equal(
           read(path.join(project, ".gitignore")),
-          `${body}harness.credentials.local.json\n`,
+          `${body}harness.credentials.local.json\nharness.config.local.json\n`,
           existing
         );
       }
@@ -508,7 +511,7 @@ describe("seh install", () => {
 
       const result = runCli(["install"], { cwd: project, packageRoot: pkg });
       assert.equal(result.status, 0, result.stderr);
-      assert.equal(read(path.join(project, ".gitignore")), `${body}.seh/\n`);
+      assert.equal(read(path.join(project, ".gitignore")), `${body}.seh/\nharness.config.local.json\n`);
     });
   });
 
@@ -524,23 +527,48 @@ describe("seh install", () => {
 
       const result = runCli(["install"], { cwd: project, packageRoot: pkg });
       assert.equal(result.status, 0, result.stderr);
-      assert.equal(read(path.join(project, ".gitignore")), `${body}.seh/\n`);
+      assert.equal(read(path.join(project, ".gitignore")), `${body}.seh/\nharness.config.local.json\n`);
     });
   });
 
-  test("does not rewrite .gitignore when both owned entries are already present", () => {
+  test("does not rewrite .gitignore when all owned entries are already present", () => {
     withTempDir((root) => {
       const pkg = path.join(root, "pkg");
       const project = path.join(root, "project");
       fs.mkdirSync(pkg);
       fs.mkdirSync(project);
       makePackageRoot(pkg);
-      const body = "/.seh/\n/harness.credentials.local.json\nnode_modules/\n";
+      const body = "/.seh/\n/harness.credentials.local.json\n/harness.config.local.json\nnode_modules/\n";
       fs.writeFileSync(path.join(project, ".gitignore"), body);
 
       const result = runCli(["install"], { cwd: project, packageRoot: pkg });
       assert.equal(result.status, 0, result.stderr);
       assert.equal(read(path.join(project, ".gitignore")), body);
+    });
+  });
+
+  test("after install, a local override and the generated agent files leave git status clean", () => {
+    withTempDir((project) => {
+      initGitRepo(project, { config: false });
+      assert.equal(runCli(["install"], { cwd: project }).status, 0);
+      writeFile(project, "harness.config.json", "{}\n");
+      git(project, ["add", "-A"]);
+      git(project, ["commit", "-m", "setup"]);
+
+      const written = ["harness.config.local.json"];
+      for (const role of ["architect", "designer", "implementer", "consultant", "reviewer"]) {
+        for (const dir of [".claude", ".cursor", ".opencode", ".omp"]) {
+          written.push(`${dir}/agents/${role}.md`);
+        }
+        written.push(`.codex/agents/${role}.toml`);
+      }
+      for (const rel of written) {
+        writeFile(project, rel, "model: mine\n");
+      }
+      assert.equal(git(project, ["status", "--porcelain", "--untracked-files=all"]).stdout, "");
+      // Only seh's five agents are ignored, not the user's own.
+      writeFile(project, ".claude/agents/my-own.md", "mine\n");
+      assert.match(git(project, ["status", "--porcelain", "--untracked-files=all"]).stdout, /my-own\.md/);
     });
   });
 
@@ -748,7 +776,7 @@ describe("seh uninstall", () => {
       );
       assert.equal(
         read(path.join(project, ".gitignore")),
-        ".seh/\nharness.credentials.local.json\n"
+        ".seh/\nharness.credentials.local.json\nharness.config.local.json\n"
       );
     });
   });

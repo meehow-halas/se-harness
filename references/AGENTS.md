@@ -1,6 +1,6 @@
 # Agents
 
-This project uses **seh**. Read `harness.config.json` at run time for the one-line product, doc paths, base git branch, file-tracker status strings, content language, tracker maps, `fetchFields`, and role models. Do not bake those values into agent files. Do not guess `main`, `master`, or the current checkout as the base branch.
+This project uses **seh**. Read the config at run time with `.seh/scripts/config` (`harness.config.json` merged with the user’s git-ignored `harness.config.local.json`) for the one-line product, doc paths, base git branch, file-tracker status strings, content language, tracker maps, `fetchFields`, and role models. Do not bake those values into agent files. Do not guess `main`, `master`, or the current checkout as the base branch.
 
 The product and CLI binary are `seh`. The npm package is `se-harness`. Run the CLI only in this project. Never `npm install -g`. Never write skills, templates, or a CLI to `~/.claude/`, `~/.cursor/`, `~/.config/opencode/`, or any other machine-wide path.
 
@@ -10,7 +10,7 @@ Supported hosts are the rows in `.seh/references/hosts.json`. Live skills, agent
 
 The only supported adoption path:
 
-1. **Bootstrap** — `npx se-harness install` (npm or GitHub). Result: `.seh/` plus the install-owned `/{{prefix}}setit-se` skill in every `skillsDir`, and `.seh/` and `harness.credentials.local.json` entries in the project-root `.gitignore`. Setup is not done. Do not offer work skills yet.
+1. **Bootstrap** — `npx se-harness install` (npm or GitHub). Result: `.seh/` plus the install-owned `/{{prefix}}setit-se` skill in every `skillsDir`, and `.seh/`, `harness.credentials.local.json`, `harness.config.local.json` and live agent file entries in the project-root `.gitignore`. Setup is not done. Do not offer work skills yet.
 2. **Finish setup** — `/{{prefix}}setit-se` only. The CLI does not configure the project.
 3. **Work** — `/{{prefix}}runit`, `/{{prefix}}shipit`, `/{{prefix}}planit`, `/{{prefix}}designit`, `/{{prefix}}doit`, `/{{prefix}}checkit`, `/{{prefix}}scopeit`, `/{{prefix}}grillit`, or later `/{{prefix}}setit-se`.
 4. **Remove bootstrap (optional)** — `seh uninstall` with the **same source** as install. Removes `.seh/`, the install-owned `/{{prefix}}setit-se` skill from every `skillsDir`, and the install-owned session-start hook command. Leaves `harness.config.json` and files `/{{prefix}}setit-se` generated.
