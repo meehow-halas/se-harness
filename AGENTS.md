@@ -35,7 +35,7 @@ The version is `version` in `package.json` (SemVer). `seh install` writes it to 
 
 - **Patch** (fix, wording, no new or removed behaviour or config key): bump without asking.
 - **Minor** (new behaviour or config key, backward compatible) and **major** (removed or changed behaviour or config key, a breaking install or config change): propose the level and wait for the user's approval.
-- One bump per unreleased change set: if `CHANGELOG.md` already has an entry for the current version that is not yet tagged, add to it instead of bumping again.
+- One bump per unreleased change set: if `CHANGELOG.md` already has an entry for the current version that is not yet tagged, add to it instead of bumping again. When the new change needs a higher level than that entry’s bump (for example minor on an unreleased patch), raise the number of the same entry and `package.json` (e.g. `2.10.1` → `2.11.0`), with the same approval as for that level; do not add a second entry.
 - Every bump adds or extends the matching `CHANGELOG.md` entry (Keep a Changelog: Added / Changed / Fixed / Removed).
 - A PR to `main` releases a new version: after the merge, tag the merge commit on `main` `v<version>` with the current `version` from `package.json`. PRs to `dev` are not tagged.
 
