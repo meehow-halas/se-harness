@@ -31,13 +31,15 @@ Run with `npm test`. Keep `*.test.js` next to the unit. `seh install` must not c
 
 ## Versioning
 
-The version is `version` in `package.json` (SemVer). `seh install` writes it to `.seh/VERSION`, and `/<prefix>setit-se` regenerates installed agents, skills, and packs only when that value changes. So every change to a shipped directory (`agents/`, `packs/`, `skills/`, `brainstorm/`, `references/`, `scripts/`, `src/`) needs a version bump in the same change.
+`seh install` writes the version to `.seh/VERSION`, and `/<prefix>setit-se` regenerates installed agents, skills, and packs only when that value changes.
 
-- **Patch** (fix, wording, no new or removed behaviour or config key): bump without asking.
-- **Minor** (new behaviour or config key, backward compatible) and **major** (removed or changed behaviour or config key, a breaking install or config change): propose the level and wait for the user's approval.
-- One bump per unreleased change set: if `CHANGELOG.md` already has an entry for the current version that is not yet tagged, add to it instead of bumping again.
-- Every bump adds or extends the matching `CHANGELOG.md` entry (Keep a Changelog: Added / Changed / Fixed / Removed).
-- A PR to `main` releases a new version: after the merge, tag the merge commit on `main` `v<version>` with the current `version` from `package.json`. PRs to `dev` are not tagged.
+1. The version is `version` in `package.json` (SemVer). Every change in a shipped directory (`agents/`, `packs/`, `skills/`, `brainstorm/`, `references/`, `scripts/`, `src/`) needs a version bump in the same change. Changes outside them (for example documentation only) need no bump.
+2. **Patch** (fix, wording, no new or removed behaviour or config key): bump without asking.
+3. **Minor** (new behaviour or config key, backward compatible) and **major** (removed or changed behaviour or config key, a change that breaks install or config): propose the level and wait for the user's approval.
+4. One bump per unreleased change set: if `CHANGELOG.md` already has an entry for the current version that is not tagged, add to it instead of bumping. When the new change needs a higher level than that bump (for example minor on an unreleased patch), raise the number in the same entry and in `package.json` (e.g. `2.10.1` → `2.11.0`), with the same approval as for that level. Do not add a second entry.
+5. Every bump adds or extends the matching `CHANGELOG.md` entry (Keep a Changelog: Added / Changed / Fixed / Removed). A change in a shipped directory without a changelog line is not done.
+6. A PR to `main` releases a new version: after the merge, tag the merge commit on `main` `v<version>` with the current version from `package.json`. Do not tag PRs to `dev`.
+7. Fetch tags from `origin` before you check whether a version is tagged.
 
 ## Commands
 

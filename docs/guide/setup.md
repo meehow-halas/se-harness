@@ -90,6 +90,28 @@ It does **not** touch `agents.brainstorm` (that is `/_grillit`), create or rewri
 
 **Jira / Azure DevOps.** First run offers a tracker once. Later: add, change the mapping or the write actions, or remove. Details: [Jira tracker](trackers.md#jira-tracker), [Azure DevOps tracker](trackers.md#azure-devops-tracker).
 
+## Local user settings
+
+Your own settings never need a change in the project repo. `harness.config.local.json`, next to `harness.config.json` and ignored by git, overrides only these keys:
+
+| Key | What it is |
+|-----|------------|
+| `agents.roles.<role>.model` | your model for a role, per host |
+| `agents.git` | which [git operations](#git-operations) run for you |
+| `agents.lessons.enabled` | lesson recording on or off |
+| `agents.brainstorm.consult`, `agents.brainstorm.model` | when to ask the personae, and their model |
+| `agents.commitTrailer` | your commit trailer |
+| `agents.tracker.user` | your tracker login (only when the project has a tracker) |
+
+Every other key belongs to the team and stays in `harness.config.json`; in the local file it is `BLOCKED:` by name, and so is unreadable JSON or a wrongly shaped value. Objects merge key by key, so you may set only part of `agents.git` or one host's model.
+
+- **How to set it.** The first `/_setit-se` run creates no local file. On a later run (a fresh clone with a committed config included) every change of one of these keys asks: project or local.
+- **See what applies.** `.seh/scripts/config get <key>` prints the effective value, `.seh/scripts/config where <key>` the file it comes from.
+- **Agent files.** Live agent files carry your models, so they are not committed: `seh install` adds them and `harness.config.local.json` to `.gitignore`, and each developer generates them with `/_setit-se`. When some are already tracked, setup asks once to remove them from the git index; you commit that.
+- **Worktrees and workspaces.** Task worktrees use your file from the main checkout. In a [workspace](#workspace-several-projects) the only local file is in the root and applies to every project; one inside a project is `BLOCKED:`.
+
+Credentials do not go here; they stay in `harness.credentials.local.json` ([trackers](trackers.md)).
+
 ## After a package update
 
 Run install again from the same source, then ask for setup (`/_setit-se`), so generated files match the installed templates (`.seh/VERSION` vs `seh.generatedFrom`). That regeneration copies the work skills and deletes leftover live `seh-feature` and the old `seh-*` skills. It does not rewrite project `AGENTS.md`.

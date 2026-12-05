@@ -1,14 +1,14 @@
 # Lokalne ustawienia usera seh poza repo
 Goal: Developer trzyma własne ustawienia seh (modele ról, `agents.git` i inne klucze user-specific) w `harness.config.local.json` poza git. Po zmianie ustawienia lokalnego `git status` w repo projektu (i w projektach workspace) nie pokazuje zmian z tego wynikających.
 Planning: complete
-Source: docs/backlog/012-local-harness-config-override.md
+Source: docs/backlog/012-local-harness-config-override.md (removed after implementation; in git history)
 
 ## Stages
 | NN | Stage | Executor | Status | Verification |
 |----|-------|----------|--------|--------------|
 | 01 | [Kontrakt i `scripts/config`](01-config-script.md) | agent | done | `node --test scripts/config.test.js` …, `npm test` |
 | 02 | [Prompty, `setit-se`, generacja](02-prompts-and-setup.md) | agent | done | grep odczytów configu, `npm test` |
-| 03 | [Test manualny](03-manual-test.md) | user | planned | potwierdzenie usera per scenariusz |
+| 03 | [Test manualny](03-manual-test.md) | user | done | zaakceptowany przez usera 2026-12-05 bez zapisanego przebiegu; scenariusze 3 i 4 (skrypty) w [manual-test.md](manual-test.md) |
 
 ## Decisions
 - Q1: Wygenerowane pliki agentów seh (5 ról × każdy `agentsDir`) trafiają do `.gitignore` przez `seh install`; `setit-se` regeneruje je po klonie (i tak wymagane, bo `.seh/` jest ignorowane). Model żyje tylko w configu.

@@ -14,7 +14,7 @@ In:
   - Workspace: wybór „lokalnie” zapisuje do roota; modele z pliku lokalnego roota obowiązują wszystkie projekty; spójność modeli między projektami liczona po scaleniu.
 - `references/session-fanout.md` (model roli), `references/orchestration.md`, `references/AGENTS.md`, `references/AGENTS.workspace.md`, `references/AGENTS.project.md`, `skills/learnthelesson`, `skills/scopeit`, `skills/grillit`, `skills/planit|doit|checkit|runit|shipit`, `agents/*.md`, `brainstorm/app-context.md`.
 - `docs/guide/`: tylko jeśli opisuje odczyt configu i zmiana jest konieczna dla zgodności z PRD (README.md nie ruszać).
-- `docs/local-config-override/manual-test.md`: scenariusze etapu 03.
+- `docs/archive/local-config-override/manual-test.md`: scenariusze etapu 03.
 - Wersja i `CHANGELOG.md` (dopisać do wpisu z etapu 01).
 
 Out:
@@ -40,7 +40,7 @@ Q2, Q3, Q4, Q5, Q7 (README).
 
 ## Files
 - `agents/*.md`, `skills/*/SKILL.md`, `references/*.md`, `brainstorm/app-context.md`
-- `docs/local-config-override/manual-test.md` (nowy)
+- `docs/archive/local-config-override/manual-test.md` (nowy)
 - `CHANGELOG.md`
 
 ## Depends on

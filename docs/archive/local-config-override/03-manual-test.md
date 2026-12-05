@@ -4,7 +4,7 @@
 Potwierdzić w realnym hoście, że ustawienia lokalne nie zostawiają śladu w git projektu ani workspace.
 
 ## Scope
-In: scenariusze z `docs/local-config-override/manual-test.md` na projekcie testowym i workspace testowym, z bieżącym buildem (`seh install` z tego repo).
+In: scenariusze z `docs/archive/local-config-override/manual-test.md` na projekcie testowym i workspace testowym, z bieżącym buildem (`seh install` z tego repo).
 Out: zmiany kodu (wykryte błędy = gap → poprawka w 01/02 albo nowy etap).
 
 ## Decisions
@@ -26,7 +26,7 @@ Q1, Q3, Q7 (README).
 Potwierdzenie usera per scenariusz.
 
 ## Files
-- `docs/local-config-override/manual-test.md`
+- `docs/archive/local-config-override/manual-test.md`
 
 ## Depends on
 02 (`done`)
