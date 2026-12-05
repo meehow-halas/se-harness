@@ -1,6 +1,6 @@
 ---
 name: doit
-description: Run the Implementer (Consultant loop inside) for one or more existing specs. Use when the user runs /{{prefix}}doit. Same skill for features and bugs.
+description: Run the Implementer (Consultant loop inside) for one or more existing specs. Use when the user wants already-specified work built, coded or fixed, even without naming the skill; also when the user runs /{{prefix}}doit. Same skill for features and bugs.
 ---
 
 # /{{prefix}}doit

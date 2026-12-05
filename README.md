@@ -6,6 +6,8 @@ One path: request → spec → implementation with quality feedback → review a
 
 The same path covers **docs-as-code**: documentation kept in the repo and built by MkDocs or Docusaurus, alone or next to application code. Setup adds docs rule packs, and a documentation task is checked with the project’s own docs checks. Details: [Docs-as-code projects](docs/guide/setup.md#docs-as-code-projects).
 
+It is not only for developers: a product owner or analyst, designer, tech writer or tester can work in a project that a developer has set up. Ask **`/_startit`** what your role can do. Details: [seh for your role](docs/guide/workflow.md#seh-for-your-role).
+
 The CLI binary is **`seh`**. The npm package is **`se-harness`**. Contracts in full: [`docs/prd.md`](docs/prd.md).
 
 ## Requirements
@@ -43,6 +45,10 @@ This writes `.seh/` and the `/_setit-se` skill. A custom skill prefix (`--prefix
 
 In the assistant, ask for setup (**`/_setit-se`**). It asks one question at a time (role models per host, content language, base git branch, optional project rule, Jira or Azure DevOps), then writes `harness.config.json`, a project PRD, live agents, work skills, and rule packs in every host tree, plus `AGENTS.md`. It does not commit. The CLI does not configure the project.
 
+Your own settings, such as role models or which git operations run, can stay out of the repo in `harness.config.local.json`; live agent files are not committed, so each developer runs setup once. Details: [Local user settings](docs/guide/setup.md#local-user-settings).
+
+Several projects, each its own git repo, can share one install in a parent directory: [Workspace](docs/guide/setup.md#workspace-several-projects).
+
 Work skills stop and ask you to set up first (`/_setit-se`) until setup is done, and again after a package update. Details: [`/_setit-se`](docs/guide/setup.md#_setit-se).
 
 ### 3. Work
@@ -60,6 +66,10 @@ Say what you want in ordinary language. The assistant matches **intent** to a sk
 | Change parameters or tracker (Jira / Azure DevOps) | `/_setit-se` |
 | Project PRD (create or update) | `/_scopeit` |
 | Personae | `/_grillit` |
+| Manual tests of a task (QA) | `/_testit` |
+| What can I do here, by team role | `/_startit` |
+
+A bug is reproduced before it is fixed.
 
 After you accept a clean review, the Reviewer commits, opens the PR and sets `done`. That ends the feature. You merge the PR on GitHub; nothing else is needed from SE Harness. The one exception is `/_shipit`: its sessions merge their own PRs.
 
@@ -77,6 +87,7 @@ flowchart LR
   runit --> reviewer
   reviewer --> prDone["PR opened, status done"]
   prDone --> humanMerge[You merge on GitHub]
+  testit["/_testit"] -.->|bug offer| runit
   shipit["/_shipit"] -->|one session per task| runit
   reviewer -->|"/_shipit only"| autoMerge[Reviewer merges the PR]
 ```
@@ -88,9 +99,9 @@ Whole runs step by step, from a single `/_doit` to an overnight `/_shipit`: [Exa
 ## Guide
 
 - **[Example runs](docs/guide/examples.md).** What you can ask SE Harness to do and what happens then, simple runs first.
-- **[Install and setup](docs/guide/setup.md).** Install sources and `--prefix`, everything `/_setit-se` asks and changes, package updates, uninstall, rule packs, git worktrees and language.
+- **[Install and setup](docs/guide/setup.md).** Install sources and `--prefix`, everything `/_setit-se` asks and changes, local user settings, workspaces, package updates, uninstall, rule packs, git worktrees and language.
 - **[Git worktrees](docs/guide/worktrees.md).** Where each task's worktree lives, when it is created and removed, when it stays, and manual cleanup.
-- **[Skills, agents, and modes](docs/guide/workflow.md).** What each skill does, the five agents (Architect, Designer, Implementer, Consultant, Reviewer), and the `interactive` / `critical` / `autonomous` modes.
+- **[Skills, agents, and modes](docs/guide/workflow.md).** What each skill does, where each team role starts, the five agents (Architect, Designer, Implementer, Consultant, Reviewer), and the `interactive` / `critical` / `autonomous` modes.
 - **[Project lessons](docs/guide/lessons.md).** How `/_learnthelesson` turns corrections and review fixes into rules, where they are stored, and how to turn it off.
 - **[Trackers and statuses](docs/guide/trackers.md).** One active tracker: repo files (default), Jira, or Azure DevOps, with a switch per tracker write. Credentials, field mapping, and the `todo → in progress → implemented → in review → done` statuses.
 - **[Brainstorm](docs/guide/brainstorm.md).** Optional personae that comment on a spec in isolation through `/_grillit`; the Architect decides.

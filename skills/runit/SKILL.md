@@ -1,6 +1,6 @@
 ---
 name: runit
-description: Full path Architect → (Designer) → Implementer (Consultant inside) → Reviewer. Use when the user runs /{{prefix}}runit. Starts at the first missing stage.
+description: Full path Architect → (Designer) → Implementer (Consultant inside) → Reviewer. Use when the user wants a task taken from request to reviewed code in one go, to plan, build and check it, even without naming the skill; also when the user runs /{{prefix}}runit. Starts at the first missing stage.
 ---
 
 # /{{prefix}}runit

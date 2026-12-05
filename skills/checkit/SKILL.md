@@ -1,6 +1,6 @@
 ---
 name: checkit
-description: One Reviewer round per named task (review against the spec). An accepted review ends with the enabled git operations and status done. Use when the user runs /{{prefix}}checkit.
+description: One Reviewer round per named task, checked against its spec. An accepted review ends with the enabled git operations and status done. Use when the user wants finished work checked, reviewed, verified against the spec, or accepted, even without naming the skill; also when the user runs /{{prefix}}checkit.
 ---
 
 # /{{prefix}}checkit

@@ -1,6 +1,6 @@
 ---
 name: designit
-description: Run the Designer once to design UX/UI before the spec and write a design file, or (on "learn conventions") to write the project's UX conventions file. Use when the user runs /{{prefix}}designit. Offers /{{prefix}}planit with the design file; does not start it.
+description: Run the Designer once to design UX/UI before the spec and write a design file, or (on "learn conventions") to write the project's UX conventions file. Use when the user wants a screen, flow or interface designed, or the project's UI conventions captured, even without naming the skill; also when the user runs /{{prefix}}designit. Offers /{{prefix}}planit with the design file; does not start it.
 ---
 
 # /{{prefix}}designit

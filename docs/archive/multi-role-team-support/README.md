@@ -1,7 +1,7 @@
 # seh dla innych ról w zespole
 Goal: Osoby z rolami innymi niż developer (PO/analityk, designer/UX, tech writer, QA) prowadzą pracę nad projektem z seh: przewodnik po rolach wskazuje, co mogą zrobić i którym skillem, QA dostaje własny skill, a skille tych ról mówią bez żargonu.
 Planning: complete
-Source: docs/backlog/013-multi-role-team-support.md
+Source: docs/backlog/013-multi-role-team-support.md (removed after implementation; in git history)
 
 ## Stages
 | NN | Stage | Executor | Status | Verification |
