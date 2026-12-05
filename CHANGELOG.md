@@ -2,10 +2,15 @@
 
 All notable changes to `se-harness` (`seh`). Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions: [Semantic Versioning](https://semver.org/).
 
-## [2.10.1] - 2026-12-05
+## [2.11.0] - 2026-12-05
+
+### Added
+
+- `/<prefix>setit-se` asks first which harnesses are used (`agents.harnesses`, one multiselect; default: rows whose `skillsDir`/`agentsDir`/`hooksFile` exists, plus `claude-code`). Model questions only for selected rows; unselected rows get `modelSuggest` with no question. Later runs change the selection only on request.
 
 ### Changed
 
+- Log writes (tracker and log file): only the `start` row, `target:`, user `Q<n>:` and `repro:` rows are written immediately, one write each; all other rows go into one consolidated entry at the end of the agent's run. A note, and each item of the consolidated entry, is at most 3 short lines with no headings or tables; review reports, proposed spec / UX section blocks and quoted original text are exempt.
 - Skill descriptions (`/<prefix>checkit`, `designit`, `doit`, `grillit`, `planit`, `learnthelesson`, `scopeit`, `runit`, `testit`, `shipit`, `startit`, `setit-se`) name the user's intent and say the skill applies even without its name. Wording is English only and language-neutral; the `/<prefix>` command still triggers the skill.
 
 ## [2.10.0] - 2026-12-05

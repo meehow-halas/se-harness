@@ -9,7 +9,7 @@ Finish first-time setup, or later change the same config. The CLI does not confi
 
 Generate from `.seh/` only. Do not invent CLI commands. Do not `npm install -g`. Do not write to `~/.claude/`, `~/.cursor/`, `~/.config/opencode/`, `~/.codex/`, or any other machine-wide path. Do not commit.
 
-Read `.seh/references/hosts.json`. Install and this skill **always write every row**. Do not ask which hosts to use. If that file is missing, stop:
+Read `.seh/references/hosts.json`. Install and this skill **always write every row**. This skill asks only which harnesses are selected (**Harness selection**, `agents.harnesses`); it asks model questions for selected rows only. If that file is missing, stop:
 
 ```text
 BLOCKED: seh install has not been run here — run seh install (npx se-harness install or npx github:meehow-halas/se-harness install), then /{{prefix}}setit-se again
@@ -47,6 +47,20 @@ Do not overwrite keys the user did not confirm. Do not regenerate generated file
 
 ---
 
+## Harness selection
+
+`agents.harnesses`: array of host `id`s from `.seh/references/hosts.json` that this project uses. It holds exactly the selected ids.
+
+**When asked.** First run: always, before any model question. Later run: not by itself. Asked only when the user asks to change the harnesses, or when the key is missing (config from before 2.11.0). A later run without that request leaves `agents.harnesses` unchanged and asks no harness question.
+
+**Question.** One multiselect over every row in table order, each shown as label and `id`. Preselected (the default): rows whose `skillsDir`, `agentsDir` or `hooksFile` exists at project root, plus `claude-code`. Reply with the ids to keep, e.g. `claude-code, cursor`; a reply that accepts the preselection (`ok`, `skip`, empty / Enter) keeps it. Write the answer to `agents.harnesses`.
+
+**Unselected rows.** No model question and no skip / yes question for them. Their role map comes from `modelSuggest` (**Role model maps**). Their files and map stay as they are; seh deletes no file of an unselected harness.
+
+**Change of selection** (only on request). A newly selected row without a map entry gets **per-host confirm** (**Role model maps**). An unselected row keeps its map and files. Write `agents.harnesses` once the user has answered.
+
+---
+
 ## Role model maps
 
 `agents.roles.<role>.model` must be an object whose keys are every `id` in `.seh/references/hosts.json`. Each value is a non-empty string, except on a row with `agentFormat` `codex-toml`, where `""` is valid and means **no change**: the live agent has no `model` and Codex uses the session model. A JSON string is not a map. Do not copy another host’s model onto a live file.
@@ -61,7 +75,7 @@ BLOCKED: role model missing for host <id> — run /{{prefix}}setit-se
 
 On a `codex-toml` row the helper text adds: a model name is passed through as given and its availability depends on the account; reply `none` (or `no change`) for a role to omit `model` and inherit the session model. Store `""` for it. Tell the user once that the suggested ids come from the docs and are unverified for their account.
 
-**Per-host confirm (first run, legacy, missing host).** For each host in `.seh/references/hosts.json` (table order), prefill all five roles for that host’s `id`, show a table (architect / designer / implementer / consultant / reviewer → model), then **one question per host**: whether to change any of those models. Skip / no = accept the table. Yes = the user may reply once with overrides (e.g. `architect: opus`); apply only named roles; leave the rest from prefill. If parsing is unclear, one follow-up question only. Do not stamp live `model:` until every host is confirmed.
+**Per-host confirm (first run, legacy, missing host).** For each **selected** host (table order), prefill all five roles for that host’s `id`, show a table (architect / designer / implementer / consultant / reviewer → model), then **one question per host**: whether to change any of those models. Skip / no = accept the table. Yes = the user may reply once with overrides (e.g. `architect: opus`); apply only named roles; leave the rest from prefill. If parsing is unclear, one follow-up question only. Do not stamp live `model:` until every host is confirmed.
 
 **Show each table once.** The table and its question appear once, in the question itself. Do not repeat the same table or the same question in a message before it, after it, or in the closing summary. The same rule applies to every confirmation in this skill (project name, tracker, language, tracker offer): one message per question, no re-printed copies.
 
@@ -73,13 +87,13 @@ Change any role models for <host label>? Reply skip or no to keep the table as s
 
 **Reply mapping.** Accept the table: `skip`, `no`, empty / Enter, or clear “keep / ok / leave as shown” intent in the user's language. Apply overrides: `yes`, `change`, an affirmative in the user's language, or a `role: model` list without yes. If you asked a keep-framed question by mistake and the user answered as if keeping (e.g. an affirmative with no override list), accept the table; do not ask again for overrides.
 
-**Missing role (config from before the Designer).** `agents.roles.designer` is absent while the other roles have complete maps. Treat it like a missing host key for that one role: for each host in `hosts.json` (table order), prefill `designer` from that row’s `modelSuggest.designer` (when absent, from `modelSuggest.implementer`; when also absent, ask without a suggestion), show the table of that role, and ask one **change** question per host in the shape above. Skip / no = accept the table. Write the map when every host is confirmed. Then ask the **Designer switch** question below if `agents.designer.enabled` is missing.
+**Missing role (config from before the Designer).** `agents.roles.designer` is absent while the other roles have complete maps. Treat it like a missing host key for that one role: for each **selected** host (table order; an unselected row takes `modelSuggest` silently, see **Harness selection**), prefill `designer` from that row’s `modelSuggest.designer` (when absent, from `modelSuggest.implementer`; when also absent, ask without a suggestion), show the table of that role, and ask one **change** question per host in the shape above. Skip / no = accept the table. Write the map when every host is confirmed. Then ask the **Designer switch** question below if `agents.designer.enabled` is missing.
 
 **Designer switch.** `agents.designer.enabled` (boolean). One question: enable the Designer stage (it adds UX/UI decisions to specs that have `ui: true`; `/{{prefix}}designit` needs it too)? Recommendation: yes when a UI stack was detected (see **Rule packs**), otherwise no. Write the answer. A config without the key behaves as `false`; do not write it silently on a later run, ask.
 
-**Legacy string.** If `model` is a string, the map is incomplete. Prefill every role on every host `id` with that string. Then use **per-host confirm** on each host (mention `modelSuggest` for that host in helper text when a role’s suggest differs from the prefill). Write the map when all hosts are confirmed.
+**Legacy string.** If `model` is a string, the map is incomplete. Prefill every role on every host `id` with that string. Then use **per-host confirm** on each selected host (mention `modelSuggest` for that host in helper text when a role’s suggest differs from the prefill). Write the map when all hosts are confirmed.
 
-**Missing host key.** Same **per-host confirm** when the table has an `id` the map does not (for example a new row after upgrade). Prefill that host’s five roles from that row’s `modelSuggest` when present; if `modelSuggest` is missing for a role, ask for that role in the follow-up for that host only.
+**Missing host key.** Same **per-host confirm** when a **selected** host’s `id` is not in the map (for example a new row after upgrade). An unselected row missing from the map takes `modelSuggest` silently. Prefill that host’s five roles from that row’s `modelSuggest` when present; if `modelSuggest` is missing for a role, ask for that role in the follow-up for that host only.
 
 ---
 
@@ -154,7 +168,9 @@ Config stores a one-line `product` plus doc paths, **not** the PRD body.
 
 Do not write `harness.config.json` or generate live files until these are confirmed.
 
-**Roles.** Only architect, designer, implementer, consultant, reviewer. No other roles. No brainstorm-facilitator model question. For **each** host in `.seh/references/hosts.json` (table order), use **per-host confirm** from **Role model maps** (including **Question wording** and **Reply mapping**): prefill each role from that row’s `modelSuggest.<role>` when present; one question per host with the five-role table and optional overrides. Write `agents.roles.<role>.model` as a map keyed by host `id`. Each value must be a non-empty string. Do not translate one host’s model id into another’s.
+**Harnesses (first question, before any model question).** Ask **Harness selection** (below); the answer is written to `agents.harnesses`. Only then:
+
+**Roles.** Only architect, designer, implementer, consultant, reviewer. No other roles. No brainstorm-facilitator model question. For each **selected** host (`agents.harnesses`, `.seh/references/hosts.json` table order), use **per-host confirm** from **Role model maps** (including **Question wording** and **Reply mapping**): prefill each role from that row’s `modelSuggest.<role>` when present; one question per selected host with the five-role table and optional overrides. An unselected row gets its map from `modelSuggest` with no question. Write `agents.roles.<role>.model` as a map keyed by host `id` for every row in `hosts.json`. Each value must be a non-empty string. Do not translate one host’s model id into another’s.
 
 **`agents.designer.enabled`.** Ask the **Designer switch** question from **Role model maps** once, after the role models. Skeleton default is `false`; recommend `true` when a UI stack was detected.
 
@@ -557,7 +573,7 @@ Reached only from **Entry** → **Workspace check**. The **workspace root** is t
 
 Nothing is generated until every project's config is written.
 
-**Role models, once.** Ask **per-host confirm** (**Role model maps**) before the first project. The live agent files are shared, so write the same `agents.roles.<role>.model` into **every** project's config. The same holds for `agents.brainstorm.model`: setup does not ask it here, but a value one project has is written into all. Existing configs that disagree on either: show the values, ask once which holds, write it to all. Other `agents.roles.<role>` keys (`rules`, `checklist`) stay per project.
+**Role models, once.** Ask **per-host confirm** (**Role model maps**, selected hosts only) before the first project. The live agent files are shared, so write the same `agents.roles.<role>.model` into **every** project's config. The same holds for `agents.brainstorm.model`: setup does not ask it here, but a value one project has is written into all. Existing configs that disagree on either: show the values, ask once which holds, write it to all. Other `agents.roles.<role>` keys (`rules`, `checklist`) stay per project.
 
 **Projects, one by one**, in registry order. Name the project in every question. For each, with its directory in the place of the project root:
 
@@ -622,7 +638,7 @@ Then **one change at a time**, as in **Later run**. A parameter change first ask
 - Interpolate runtime config into agent markdown bodies.
 - Add CLI subcommands or a global install.
 - Use a product name other than `seh`.
-- Ask the user which hosts to write. Write every row in `hosts.json`.
+- Ask the user which hosts to write (files). Write every row in `hosts.json`; `agents.harnesses` only picks which rows get model questions.
 - Copy one host’s role `model` onto another host’s live agent file.
 - Write under `~/.codex/`, or into `.agents/skills` anything seh does not own.
 - Branch on a host `id` for Codex behaviour: use the row fields.

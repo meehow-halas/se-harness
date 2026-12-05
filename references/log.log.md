@@ -2,6 +2,8 @@
 
 This table is the shape of the log file. On Jira / Azure DevOps each row is one plain-text entry: `<agent> · <action>`, the note below it, no date.
 
+Cadence: the `start` row, `target:`, `Q<n>:` and `repro:` are written immediately, one write each; all other rows go into one consolidated entry at the end of the agent’s run. Each note or item: at most 3 short lines, no headings or tables, facts as `path:line`.
+
 Files tracker path: `docs/feature-log/<basename>.log.md`. Example basename: `001-feature-example-name`. Append-only. No second approvals file.
 
 Bug reproduction: `repro: …` (`type: bug`). User decisions: `Q<n>: …`. Designer decisions: `D<n>: …`. Consultant items: `C<phase>.<n>: …`. Debt: `C<id>: accepted — <reason>`. Stale: `C<id>: stale`.
@@ -13,5 +15,5 @@ Bug reproduction: `repro: …` (`type: bug`). User decisions: `Q<n>: …`. Desig
 | YYYY-MM-DD | architect | design | design: docs/designs/<slug>.design.md |
 | YYYY-MM-DD | designer | ux decision | D1: … |
 | YYYY-MM-DD | implementer | reproduction | repro: <command or steps> — <observed failure>; cause: <path:line, why> |
-| YYYY-MM-DD | implementer | phase | C1.1: … |
+| YYYY-MM-DD | implementer | implemented | <run summary><br>C1.1: accepted — <reason><br>C1.2: stale |
 | YYYY-MM-DD | implementer | reproduction | repro: fixed — <command or steps>, <result> |
