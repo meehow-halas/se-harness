@@ -6,7 +6,7 @@ Source: conversation (2026-12-05): tracker log writes come one per decision; use
 ## Stages
 | NN | Stage | Executor | Status | Verification |
 |----|-------|----------|--------|--------------|
-| 01 | [Log checkpoints](01-log-checkpoints.md) | agent | planned | `npm test`; agent check of the four agent files, `docs/prd.md`, `references/log.log.md` against the criteria |
+| 01 | [Log checkpoints](01-log-checkpoints.md) | agent | done | `npm test`; agent check of the four agent files, `docs/prd.md`, `references/log.log.md` against the criteria; done and accepted by the user 2026-12-05, `npm test` 790 pass |
 
 ## Decisions
 - Q1: Checkpoint kinds are written immediately, one write each: `start` row, `target:` row, user decisions `Q<n>:`, `repro:` rows. (user choice B)
