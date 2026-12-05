@@ -415,14 +415,16 @@ Read the prefix from `.seh/PREFIX` (first line, may be empty). Copy these direct
 - `scopeit`
 - `grillit` (when present)
 - `learnthelesson`
+- `testit`
+- `startit`
 
 Do **not** overwrite the install-owned `/{{prefix}}setit-se` skill from this copy step. If a listed template is missing, still copy the others; the copied stub (when present) stops with `BLOCKED:` until a later package fills the body.
 
-Cleanup in **each** `skillsDir`: delete a leftover `seh-feature` directory and the pre-prefix names `seh-setup`, `seh-planit`, `seh-doit`, `seh-checkit`, `seh-shipit`, `seh-brainstorm`. If `seh.generatedPrefix` in `harness.config.json` is set and differs from `.seh/PREFIX`, also delete the live directories made with that old prefix (only `setit-se`, `planit`, `designit`, `doit`, `checkit`, `runit`, `shipit`, `scopeit`, `grillit`, `learnthelesson` with that prefix). Never delete a directory whose name is not on these lists. Do not leave aliases. After generating, set `seh.generatedPrefix` to the `.seh/PREFIX` value (empty string allowed). A prefix change alone (VERSION equal, `seh.generatedPrefix` different) also triggers this regeneration.
+Cleanup in **each** `skillsDir`: delete a leftover `seh-feature` directory and the pre-prefix names `seh-setup`, `seh-planit`, `seh-doit`, `seh-checkit`, `seh-shipit`, `seh-brainstorm`. If `seh.generatedPrefix` in `harness.config.json` is set and differs from `.seh/PREFIX`, also delete the live directories made with that old prefix (only `setit-se`, `planit`, `designit`, `doit`, `checkit`, `runit`, `shipit`, `scopeit`, `grillit`, `learnthelesson`, `testit`, `startit` with that prefix). Never delete a directory whose name is not on these lists. Do not leave aliases. After generating, set `seh.generatedPrefix` to the `.seh/PREFIX` value (empty string allowed). A prefix change alone (VERSION equal, `seh.generatedPrefix` different) also triggers this regeneration.
 
 When the row has `skillHide` `frontmatter` (today Cursor, OpenCode, OMP), add frontmatter `disable-model-invocation: true` on each copied work-skill `SKILL.md` (not on `/{{prefix}}setit-se` and not on `learnthelesson`: it triggers on intent, so it stays model-invocable). The package templates may omit that field.
 
-**`invokePrefix`.** Templates in `.seh/` name what the user types as slash plus prefix plus name. On a row whose `invokePrefix` is set and is not `/` (today Codex: `$`), in every copied work-skill file and every generated agent file for that host, replace each such slash form (names: `setit-se`, `planit`, `designit`, `doit`, `checkit`, `runit`, `shipit`, `scopeit`, `grillit`, `learnthelesson`) with `<invokePrefix><prefix><name>`. Do not touch paths such as `.seh/scripts/…`. Rows without `invokePrefix`, or with `/`, get the text as is. In your own messages to the user use the same prefix for this session’s host. The `BLOCKED:` strings printed by `.seh/scripts/` keep `/`: when you relay one on such a host, say it with that host’s prefix.
+**`invokePrefix`.** Templates in `.seh/` name what the user types as slash plus prefix plus name. On a row whose `invokePrefix` is set and is not `/` (today Codex: `$`), in every copied work-skill file and every generated agent file for that host, replace each such slash form (names: `setit-se`, `planit`, `designit`, `doit`, `checkit`, `runit`, `shipit`, `scopeit`, `grillit`, `learnthelesson`, `testit`, `startit`) with `<invokePrefix><prefix><name>`. Do not touch paths such as `.seh/scripts/…`. Rows without `invokePrefix`, or with `/`, get the text as is. In your own messages to the user use the same prefix for this session’s host. The `BLOCKED:` strings printed by `.seh/scripts/` keep `/`: when you relay one on such a host, say it with that host’s prefix.
 
 **`skillHide` `openai-yaml`** (today Codex, which has no frontmatter switch). For each copied work skill write `<skillsDir>/<prefix><name>/agents/openai.yaml` with the stdout of `node .seh/references/codex-adapters.cjs openai-yaml` (`policy.allow_implicit_invocation: false`; `$<prefix><name>` still works). Not for `<prefix>setit-se` and not for `<prefix>learnthelesson` (it stays model-invocable). Rows without `skillHide` get nothing.
 
@@ -442,7 +444,7 @@ node .seh/references/omp-adapters.cjs settings .omp/settings.json --prefix <pref
 - Write nothing else into the command. The skill holds the procedure.
 - Rows with `commandsDir` `null` or missing get no command files.
 - Do not write or overwrite `<prefix>setit-se.md`. Install owns it.
-- Cleanup in **each** `commandsDir` follows the skill cleanup above. When `seh.generatedPrefix` differs from `.seh/PREFIX`, delete `<oldprefix><name>.md` for `planit`, `designit`, `doit`, `checkit`, `runit`, `shipit`, `scopeit`, `grillit`, `learnthelesson`. Never delete another file.
+- Cleanup in **each** `commandsDir` follows the skill cleanup above. When `seh.generatedPrefix` differs from `.seh/PREFIX`, delete `<oldprefix><name>.md` for `planit`, `designit`, `doit`, `checkit`, `runit`, `shipit`, `scopeit`, `grillit`, `learnthelesson`, `testit`, `startit`. Never delete another file.
 
 ### Rule packs
 
@@ -481,7 +483,7 @@ Scope: rewrite the `paths:` of `docs`, `mkdocs` and `docusaurus` to the detected
 
 State which docs packs, which directories, and the docs check commands found (`package.json` scripts, `Makefile`, CI workflow, `vale` / `markdownlint` config), so the user can object. When the project has no check command of any kind, say that agents will log `no project checks`.
 
-**seh files inside the docs directory.** When a detected docs directory is also where seh keeps its files (typically `docs/`: `features/`, `prompt/`, `feature-log/`, `designs/`, `brainstorm/`, `lessons/`, `run-reports/`, `prd.md`), the generator would publish them and they can break the docs build. On the first run, and when a later run generates a docs pack for the first time, show the exact config change that excludes them and ask once whether to apply it:
+**seh files inside the docs directory.** When a detected docs directory is also where seh keeps its files (typically `docs/`: `features/`, `prompt/`, `feature-log/`, `designs/`, `tests/`, `brainstorm/`, `lessons/`, `run-reports/`, `prd.md`), the generator would publish them and they can break the docs build. On the first run, and when a later run generates a docs pack for the first time, show the exact config change that excludes them and ask once whether to apply it:
 
 - MkDocs (1.5+): `exclude_docs` in `mkdocs.yml`, gitignore-style, relative to `docs_dir` (`/features/`, `/prd.md`, …). Add lines to an existing block.
 - Docusaurus: `exclude` of the docs plugin or preset, relative to its `path` (`features/**`, `prd.md`, …). Setting it replaces the plugin default, so keep the existing entries, or when there are none the defaults `**/_*.{js,jsx,ts,tsx,md,mdx}`, `**/_*/**`, `**/*.test.{js,jsx,ts,tsx}`, `**/__tests__/**`.

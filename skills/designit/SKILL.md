@@ -29,7 +29,9 @@ This skill also checks, after the VERSION checks and before the live-agent check
 BLOCKED: the Designer is disabled — enable it in /{{prefix}}setit-se
 ```
 
-Orchestration: follow `.seh/references/orchestration.md` (R1–R10, X1–X4). The rules below add to it.
+Orchestration: follow `.seh/references/orchestration.md` (R1–R10, X1–X5). The rules below add to it.
+
+Plain language: X5 in `.seh/references/orchestration.md` applies to everything you tell or ask the user.
 
 ## Mode
 
@@ -37,13 +39,13 @@ R1 and R2 apply. Definitions: PRD Modes (also in the Designer file). The design 
 
 ## Learn conventions
 
-If the user asks to learn the project's UX conventions (in any language, for example "learn conventions"; the file is `ux-conventions`), this is the conventions mode, not a design. Launch the Designer once with `Conventions file: docs/designs/ux-conventions.md` instead of `Design file:`, plus `Mode`, `Conversation language`, and `User approval:` as below. Iterating on an existing file is allowed. No slug, no sentence-to-design. Report the path, `status`, the number of rules, and the deviations from `ux-a11y` (written / proposed); state that no tracker was touched. Do **not** offer `/{{prefix}}planit` or `/{{prefix}}runit` in this mode. Skip **Resolve the input** and the design-file steps below.
+If the user asks to learn the project's UX conventions (in any language, for example "learn conventions"; the file is `ux-conventions`), this is the conventions mode, not a design. Launch the Designer once with `Conventions file: docs/designs/ux-conventions.md` instead of `Design file:`, plus `Mode`, `Conversation language`, and `User approval:` as below. Iterating on an existing file is allowed. No slug, no sentence-to-design. Report the path, `status`, the number of rules, and where the project differs from the accessibility rules `ux-a11y` (written / proposed); say that nothing in a task tracking system such as Jira was touched. Do **not** offer `/{{prefix}}planit` or `/{{prefix}}runit` in this mode. Skip **Resolve the input** and the design-file steps below.
 
 ## Resolve the input
 
 One call is one design file. The user gives either:
 
-- a sentence (new design): choose a short kebab-case `<slug>` from it; if `docs/designs/<slug>.design.md` already exists, ask for another slug (or, in `autonomous`, append `-2`, `-3`, …); or
+- a sentence (new design): choose a short kebab-case `<slug>` from it; if `docs/designs/<slug>.design.md` already exists, ask for another short file name (slug) (or, in `autonomous`, append `-2`, `-3`, …); or
 - an existing design file (path or slug): iterate on it. Read it first; a missing file is `BLOCKED: design file <path> not found — give an existing path or a sentence`.
 
 Several requests in one call: design the first, tell the user to run the skill again for the rest. No fan-out, no brainstorm round, no `ux-a11y` pack. Do not write the file yourself.
@@ -56,11 +58,11 @@ The Designer works in the launch checkout, with no git and no worktree. R5 appli
 
 ## After the Designer finishes
 
-Read the path and the `status` (`draft` or `ready`) from the file the Designer wrote (R6), then report them with the number of `D<n>` decisions and `UX:` criteria, and any open questions. State that no tracker was read or written.
+Read the path and the `status` (`draft` or `ready`) from the file the Designer wrote (R6), then report them with the number of design decisions (`D<n>`) and of design checks the finished screens must pass (`UX:`), and any open questions. Say that nothing was read from or written to a task tracking system such as Jira.
 
 Offer the next step. Do **not** start it:
 
-- `/{{prefix}}planit "<request>" docs/designs/<slug>.design.md` — spec in its store (tracker or repo file), with the UX taken from this file
-- `/{{prefix}}runit "<request>" docs/designs/<slug>.design.md` — full path
+- `/{{prefix}}planit "<request>" docs/designs/<slug>.design.md` — writes the task description (spec), with the screens and behaviour taken from this design
+- `/{{prefix}}runit "<request>" docs/designs/<slug>.design.md` — everything from here: task description, building it and checking the result
 
 Do not call tracker scripts or git scripts.

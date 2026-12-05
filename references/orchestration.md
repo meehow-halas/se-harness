@@ -1,6 +1,6 @@
 # Orchestration contract
 
-This contract is for the main session that runs a work skill (`/{{prefix}}runit`, `/{{prefix}}doit`, `/{{prefix}}checkit`, `/{{prefix}}shipit`, `/{{prefix}}planit`, `/{{prefix}}designit`, `/{{prefix}}grillit`, `/{{prefix}}scopeit`, `/{{prefix}}learnthelesson`) and launches seh agents. It is not an agent and adds no role. A rule the skill states as skill-specific wins over this file; every other rule here applies as written. Skill names are written `/{{prefix}}<skill>`; install renders the prefix.
+This contract is for the main session that runs a work skill (`/{{prefix}}runit`, `/{{prefix}}doit`, `/{{prefix}}checkit`, `/{{prefix}}shipit`, `/{{prefix}}planit`, `/{{prefix}}designit`, `/{{prefix}}grillit`, `/{{prefix}}scopeit`, `/{{prefix}}learnthelesson`, `/{{prefix}}testit`, `/{{prefix}}startit`) and launches seh agents. It is not an agent and adds no role. A rule the skill states as skill-specific wins over this file; every other rule here applies as written. Skill names are written `/{{prefix}}<skill>`; install renders the prefix.
 
 ## R1 Reply language
 
@@ -111,3 +111,9 @@ If a `.seh/scripts/` helper refuses, copy its `BLOCKED:` line, stop that path, a
 ## X4 Config at run time
 
 Read config values at run time through `.seh/scripts/config` (`config` prints all, `config get <key>` one value; an unset key prints nothing, exit 3). It merges `harness.config.json` with the user’s `harness.config.local.json`. Do not guess `agents.baseBranch`, status strings, tracker maps, content language, or the product line. To **write** one of the keys a local file may set (`.seh/references/harness.config.md` → **Local override**): ask the user project or local, show the current value and the file `config where <key>` names, and write that one key into the chosen file (in a workspace “local” is the root file). Every other key is written to `harness.config.json`.
+
+## X5 Plain language
+
+Applies to `/{{prefix}}scopeit`, `/{{prefix}}planit`, `/{{prefix}}designit`, `/{{prefix}}grillit`, `/{{prefix}}testit` and `/{{prefix}}startit`: their users are often not programmers. In every message, question, report and next-step offer use everyday words, in the reply language (R1). Leave developer jargon out (worktree, branch, commit, push, pull request (PR), merge, frontmatter, fan-out, session, host, tracker, basename, spec, PRD, config and the like). A technical term the user needs gets a short explanation in the same sentence, for example "the spec (the task description)". The instructions in a skill are written for you: do not copy their terms to the user.
+
+Unchanged: `OK` / `UNCHANGED` / `BLOCKED:` lines (relay them as they are), file paths, commands, status and field values, `Q<n>` / `D<n>` ids, and what is written into specs, prompts and logs.

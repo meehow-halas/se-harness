@@ -32,14 +32,14 @@ Out:
 - Język: reguła Q7 (bez żargonu; termin techniczny z wyjaśnieniem).
 
 ## Acceptance criteria
-- [ ] `skills/testit/SKILL.md` opisuje tryby Utwórz / Uzupełnij wyniki / Aktualizuj, wejście, `BLOCKED:` bez specu, ofertę `runit` przy `fail`, brak gita/trackera/zmiany statusu.
-- [ ] `references/test.test.md` istnieje; PRD **Artifact contract** opisuje `*.test.md` (ścieżka `docs/tests/<KEY>.test.md`, zawsze w repo, frontmatter, pola scenariusza).
-- [ ] PRD: wiersz `/<prefix>testit` w tabeli **Skills**, `testit` w liście guardu work skills, sekcja `### /<prefix>testit`.
-- [ ] `seh install` kopiuje `skills/testit/` do `.seh/skills/testit/` (test w `src/cli.test.js`, który by padł bez tego).
-- [ ] `invokePrefix` przepisuje `/<prefix>testit` (test obejmujący nową nazwę w `src/cli.test.js` lub `references/omp-adapters.test.js`, zależnie od miejsca logiki).
-- [ ] Każda lista nazw work skills w `src/`, `references/`, `skills/setit-se/SKILL.md` zawiera `testit` (`grep -rn learnthelesson` vs `grep -rn testit` w tych samych listach).
-- [ ] `npm test` zielony.
-- [ ] Zgoda usera na minor bump; `package.json` i `CHANGELOG.md` (Added) zaktualizowane.
+- [x] `skills/testit/SKILL.md` opisuje tryby Utwórz / Uzupełnij wyniki / Aktualizuj, wejście, `BLOCKED:` bez specu, ofertę `runit` przy `fail`, brak gita/trackera/zmiany statusu.
+- [x] `references/test.test.md` istnieje; PRD **Artifact contract** opisuje `*.test.md` (ścieżka `docs/tests/<KEY>.test.md`, zawsze w repo, frontmatter, pola scenariusza).
+- [x] PRD: wiersz `/<prefix>testit` w tabeli **Skills**, `testit` w liście guardu work skills, sekcja `### /<prefix>testit`.
+- [x] `seh install` kopiuje `skills/testit/` do `.seh/skills/testit/` (test w `src/cli.test.js`, który by padł bez tego).
+- [x] `invokePrefix` przepisuje `/<prefix>testit` (test obejmujący nową nazwę w `src/cli.test.js` lub `references/omp-adapters.test.js`, zależnie od miejsca logiki).
+- [x] Każda lista nazw work skills w `src/`, `references/`, `skills/setit-se/SKILL.md` zawiera `testit` (`grep -rn learnthelesson` vs `grep -rn testit` w tych samych listach).
+- [x] `npm test` zielony.
+- [x] Zgoda usera na minor bump; `package.json` i `CHANGELOG.md` (Added) zaktualizowane.
 
 ## Verification
 - `node --test src/cli.test.js`, `node --test references/omp-adapters.test.js`, potem `npm test`.

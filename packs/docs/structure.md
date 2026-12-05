@@ -6,7 +6,7 @@ paths:
 
 # Documentation structure
 
-These rules do not apply to seh's own files when they sit in the docs directory: `features/`, `prompt/`, `feature-log/`, `designs/`, `brainstorm/`, `lessons/`, `run-reports/`, `prd.md`.
+These rules do not apply to seh's own files when they sit in the docs directory: `features/`, `prompt/`, `feature-log/`, `designs/`, `tests/`, `brainstorm/`, `lessons/`, `run-reports/`, `prd.md`.
 
 - Follow the structure, tone and terminology of the neighbouring pages before applying a rule below.
 - A page has one H1 (or the front matter `title` where the project uses that instead). Heading levels do not skip (no H3 directly under H1).

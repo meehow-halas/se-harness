@@ -20,11 +20,11 @@ Out:
 - Q3, Q7 (README).
 
 ## Acceptance criteria
-- [ ] PRD zawiera regułę języka z listą skilli, do których się stosuje, i wyjątkiem dla kontraktu `OK` / `UNCHANGED` / `BLOCKED:`.
-- [ ] W tekście do usera w 4 skillach nie ma terminów z listy reguły bez wyjaśnienia (agent sprawdzający: lista trafień `path:line` z oceną).
-- [ ] Zachowanie skilli bez zmian: te same kroki, guardy, `BLOCKED:` i oferty (diff zmienia tylko sformułowania).
-- [ ] `npm test` zielony.
-- [ ] `CHANGELOG.md` ma linię Changed w wpisie wersji z etapu 01 (bez nowego bumpa).
+- [x] PRD zawiera regułę języka z listą skilli, do których się stosuje, i wyjątkiem dla kontraktu `OK` / `UNCHANGED` / `BLOCKED:`.
+- [x] W tekście do usera w 4 skillach nie ma terminów z listy reguły bez wyjaśnienia (agent sprawdzający: lista trafień `path:line` z oceną).
+- [x] Zachowanie skilli bez zmian: te same kroki, guardy, `BLOCKED:` i oferty (diff zmienia tylko sformułowania).
+- [x] `npm test` zielony.
+- [x] `CHANGELOG.md` ma linię Changed w wpisie wersji z etapu 01 (bez nowego bumpa).
 
 ## Verification
 - `npm test`.

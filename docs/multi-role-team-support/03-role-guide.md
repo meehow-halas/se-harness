@@ -34,13 +34,13 @@ Out:
 - Język: reguła z 02.
 
 ## Acceptance criteria
-- [ ] `skills/startit/SKILL.md`: rozpoznanie roli, mapa 4 ról z ofertami, filtr wg configu (`designit`), brak zapisu plików i brak startu skilla.
-- [ ] PRD: wiersz `/<prefix>startit`, `startit` w guardzie, sekcja `### /<prefix>startit`.
-- [ ] `seh install` kopiuje `skills/startit/` (test w `src/cli.test.js`).
-- [ ] `invokePrefix` przepisuje `/<prefix>startit` (test).
-- [ ] Każda lista nazw work skills zawiera `startit`.
-- [ ] Tekst skilla zgodny z regułą języka z PRD (agent sprawdzający).
-- [ ] `npm test` zielony; `CHANGELOG.md` ma linię Added w wpisie wersji z 01.
+- [x] `skills/startit/SKILL.md`: rozpoznanie roli, mapa 4 ról z ofertami, filtr wg configu (`designit`), brak zapisu plików i brak startu skilla.
+- [x] PRD: wiersz `/<prefix>startit`, `startit` w guardzie, sekcja `### /<prefix>startit`.
+- [x] `seh install` kopiuje `skills/startit/` (test w `src/cli.test.js`).
+- [x] `invokePrefix` przepisuje `/<prefix>startit` (test).
+- [x] Każda lista nazw work skills zawiera `startit`.
+- [x] Tekst skilla zgodny z regułą języka z PRD (agent sprawdzający).
+- [x] `npm test` zielony; `CHANGELOG.md` ma linię Added w wpisie wersji z 01.
 
 ## Verification
 - `node --test src/cli.test.js`, potem `npm test`.

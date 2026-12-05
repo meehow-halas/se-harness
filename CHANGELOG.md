@@ -2,6 +2,18 @@
 
 All notable changes to `se-harness` (`seh`). Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions: [Semantic Versioning](https://semver.org/).
 
+## [2.10.0] - 2026-12-05
+
+### Added
+
+- Work skill `/<prefix>testit` for QA: manual test scenarios for one task from its spec into `docs/tests/<KEY>.test.md` (template `references/test.test.md`), recording of `pass` / `fail` / `blocked`, updates after a spec change without losing results, and an offer of `/<prefix>runit` for a failed scenario. No git, no tracker write, no status change, no config key.
+- Work skill `/<prefix>startit`: guide by team role (product owner / analyst, designer, tech writer, QA, developer) with ready commands and one offered next step. Writes nothing, starts nothing, no config key.
+
+### Changed
+
+- `/<prefix>scopeit`, `/<prefix>planit`, `/<prefix>designit`, `/<prefix>grillit`, `/<prefix>testit` and `/<prefix>startit` talk to the user without developer jargon; a needed technical term is explained (new rule X5 in `references/orchestration.md`). `OK` / `UNCHANGED` / `BLOCKED:` lines are unchanged.
+- Docs rule packs (`docs`, `mkdocs`, `docusaurus`) do not apply to seh's test files in `tests/` of the docs directory.
+
 ## [2.9.0] - 2026-12-04
 
 ### Added

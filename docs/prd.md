@@ -46,11 +46,11 @@ npx github:meehow-halas/se-harness#<ref> install
 npx https://github.com/meehow-halas/se-harness install
 ```
 
-**Skill-name prefix.** `seh install --prefix P` (default `_`; allowed characters letters, digits, `_`, `-`; `--prefix ""` for none) sets a prefix for every skill name. Source names in `skills/` have no prefix (`setit-se`, `planit`, `designit`, `doit`, `checkit`, `runit`, `shipit`, `scopeit`, `grillit`); the live directory and the frontmatter `name:` (the slash command) are `<prefix><name>`, so the default commands are `/_setit-se`, `/_planit`, `/_designit`, `/_doit`, `/_checkit`, `/_runit`, `/_shipit`, `/_scopeit`, `/_grillit`. Install writes the prefix to `.seh/PREFIX` and replaces the token `{{prefix}}` with it in every text file it copies into `.seh/`. `seh uninstall` reads `.seh/PREFIX` and takes no `--prefix`. Installing again without `--prefix` keeps the prefix in `.seh/PREFIX` (default `_` only when that file is missing or holds a disallowed value). Installing again with another prefix removes the old install-owned setup skill (and its host command). `/<prefix>setit-se` generates the work skills as `<prefix><name>`, records `seh.generatedPrefix`, and removes live skills made with an earlier prefix (every work skill, `designit` included) or the pre-prefix `seh-*` names.
+**Skill-name prefix.** `seh install --prefix P` (default `_`; allowed characters letters, digits, `_`, `-`; `--prefix ""` for none) sets a prefix for every skill name. Source names in `skills/` have no prefix (`setit-se`, `planit`, `designit`, `doit`, `checkit`, `runit`, `shipit`, `scopeit`, `grillit`, `testit`, `startit`); the live directory and the frontmatter `name:` (the slash command) are `<prefix><name>`, so the default commands are `/_setit-se`, `/_planit`, `/_designit`, `/_doit`, `/_checkit`, `/_runit`, `/_shipit`, `/_scopeit`, `/_grillit`, `/_testit`, `/_startit`. Install writes the prefix to `.seh/PREFIX` and replaces the token `{{prefix}}` with it in every text file it copies into `.seh/`. `seh uninstall` reads `.seh/PREFIX` and takes no `--prefix`. Installing again without `--prefix` keeps the prefix in `.seh/PREFIX` (default `_` only when that file is missing or holds a disallowed value). Installing again with another prefix removes the old install-owned setup skill (and its host command). `/<prefix>setit-se` generates the work skills as `<prefix><name>`, records `seh.generatedPrefix`, and removes live skills made with an earlier prefix (every work skill, `designit` included) or the pre-prefix `seh-*` names.
 
 `meehow-halas/se-harness` is the GitHub repository that publishes the `se-harness` package (`seh` CLI). A git HTTPS URL is the same as `github:meehow-halas/se-harness`. npm and GitHub are first-class and equivalent.
 
-**Required result:** `.seh/` and the project skill `/<prefix>setit-se` in every supported host `skillsDir` (today `.claude/skills/<prefix>setit-se`, `.cursor/skills/<prefix>setit-se`, `.opencode/skills/<prefix>setit-se`, `.omp/skills/<prefix>setit-se`, and `.agents/skills/<prefix>setit-se` for Codex), plus a host command `<commandsDir>/<prefix>setit-se.md` for every row that has `commandsDir` (today OpenCode, `.opencode/commands/`, and OMP, `.omp/commands/`, where a skill is not a slash command). On OMP a skill is also reachable as `/skill:<name>`. Codex has no `commandsDir` (its only custom-prompt location is machine-wide, which is out); a user invokes a skill there as `$<prefix>setit-se` (or picks it in `/skills`). Docs and skill text use the row's `invokePrefix` (`$` for Codex, `/` elsewhere) in front of the skill name; `/<prefix>…` in this PRD reads as that. Setup is **not** done. `/<prefix>runit`, `/<prefix>shipit`, `/<prefix>planit`, `/<prefix>designit`, `/<prefix>doit`, `/<prefix>checkit`, `/<prefix>scopeit`, and `/<prefix>grillit` do not exist yet and must not be offered. `/<prefix>setit-se` is the skill that finishes first-time setup and later changes the same config.
+**Required result:** `.seh/` and the project skill `/<prefix>setit-se` in every supported host `skillsDir` (today `.claude/skills/<prefix>setit-se`, `.cursor/skills/<prefix>setit-se`, `.opencode/skills/<prefix>setit-se`, `.omp/skills/<prefix>setit-se`, and `.agents/skills/<prefix>setit-se` for Codex), plus a host command `<commandsDir>/<prefix>setit-se.md` for every row that has `commandsDir` (today OpenCode, `.opencode/commands/`, and OMP, `.omp/commands/`, where a skill is not a slash command). On OMP a skill is also reachable as `/skill:<name>`. Codex has no `commandsDir` (its only custom-prompt location is machine-wide, which is out); a user invokes a skill there as `$<prefix>setit-se` (or picks it in `/skills`). Docs and skill text use the row's `invokePrefix` (`$` for Codex, `/` elsewhere) in front of the skill name; `/<prefix>…` in this PRD reads as that. Setup is **not** done. `/<prefix>runit`, `/<prefix>shipit`, `/<prefix>planit`, `/<prefix>designit`, `/<prefix>doit`, `/<prefix>checkit`, `/<prefix>scopeit`, `/<prefix>grillit`, `/<prefix>testit`, and `/<prefix>startit` do not exist yet and must not be offered. `/<prefix>setit-se` is the skill that finishes first-time setup and later changes the same config.
 
 ### 2. Finish setup
 
@@ -76,6 +76,8 @@ Only after step 2:
 | One review | `/<prefix>checkit` (one task or a list) |
 | Change parameters or Jira | `/<prefix>setit-se` |
 | Personae | `/<prefix>grillit` |
+| Manual testing of a task | `/<prefix>testit` |
+| What can I do here, by team role | `/<prefix>startit` |
 
 After an accepted review the Reviewer sets `done` and runs every enabled git operation: commit, push, PR (see **Git**; git disabled: change record and `done` only). That is the end of the feature. A switched-off operation is left to the user and named in the report. The user merges the GitHub PR; the merge does not change the task status. Exception: a run launched by `/<prefix>shipit` (fan-out child with `Auto-merge: yes`) ends with the Reviewer merging the PR via `merge-pr`.
 
@@ -134,7 +136,7 @@ One seh install for several projects. Without `seh.workspace.json` nothing in th
 ### Layout
 
 - The **workspace root** is not a git repo. It holds `.seh/`, the host files (skills, agents, rules, hooks, commands), `seh.workspace.json`, a root `AGENTS.md` / `CLAUDE.md`, and the projects as subdirectories. The root is never a project: no `harness.config.json`, task files, PRD, `CHANGELOG.md` or lessons there.
-- Each **project** is a separate git repo with its own `origin`, base branch, worktrees and PRs. Its `harness.config.json`, `harness.credentials.local.json`, `docs/features/`, `docs/prompt/`, `docs/feature-log/`, `docs/designs/`, `docs/brainstorm/`, `docs/run-reports/`, PRD, `CHANGELOG.md` and `docs/lessons/` stay in that repo, as in a single project.
+- Each **project** is a separate git repo with its own `origin`, base branch, worktrees and PRs. Its `harness.config.json`, `harness.credentials.local.json`, `docs/features/`, `docs/prompt/`, `docs/feature-log/`, `docs/designs/`, `docs/tests/`, `docs/brainstorm/`, `docs/run-reports/`, PRD, `CHANGELOG.md` and `docs/lessons/` stay in that repo, as in a single project.
 - The assistant is opened on the workspace root. A project works with seh only through the workspace: a subdirectory with its own `.seh/` is not a workspace project.
 - `seh install` and `seh uninstall` are unchanged and run in the root; uninstall removes the root install-owned set and nothing inside projects.
 
@@ -421,6 +423,14 @@ Body, UX/UI only (no business requirements, no architecture decisions):
 11. **Open questions**
 
 One design file can feed several specs (the Architect splits); each spec logs the same path. Figma or images are only a text link. Nothing searches `docs/designs/` on its own.
+
+### Test (`*.test.md`)
+
+Written by `/<prefix>testit`. Path: `docs/tests/<KEY>.test.md` (the task basename; the key when no local spec holds it), always in the repo, whatever `agents.tracker` is. Template: `references/test.test.md`. No config key.
+
+Frontmatter: `id`, `title`, `environment` (`unknown` until stated).
+
+One section per scenario, `## T<n>: <name>`, with **Criterion** (the source, quoted), **Steps**, **Expected**, **Result** (`pass` \| `fail` \| `blocked` \| empty) and **Note**. Content is in `agents.contentLanguage`; field names and result words stay in English. The tester may also edit the file by hand.
 
 ### Prompt (`*.prompt.md`)
 
@@ -786,7 +796,7 @@ Every other key belongs to the team: in the local file it is `BLOCKED:` by name,
 | Live file | What setup writes |
 |-----------|-------------------|
 | Host agent files | Copy of `.seh/agents/` plus `model:` from the effective (**Local user settings**) `agents.roles.<role>.model[<host.id>]` into **each** `agentsDir` in `.seh/references/hosts.json`. Not a symlink. Do not copy another host’s model. Cursor `consultant` copies also get `readonly: true`. OpenCode copies drop `name` and `tools` (OpenCode V2 names agents by file and skips a file with a string `tools:`) and get `mode: subagent`; OpenCode `consultant` copies also get `permissions` deny `edit`. Codex copies are TOML (`.codex/agents/<name>.toml`: `name`, `description`, `developer_instructions` from the agent body; `model` only when a model is set, absent = the session model is inherited; no `model_reasoning_effort`). A Codex subagent inherits the parent sandbox, so the agent file cannot enforce read-only: Consultant (and Architect) read-only is instruction text only, and the PRD does not promise more. OMP copies (`agentFormat: "omp-md"`, `.omp/agents/<name>.md`) are markdown with `name`, `description`, `model` (from `agents.roles.<role>.model[omp]`), and `tools` mapped to OMP tool names (lowercase). OMP has no read-only field: Consultant read-only is the absence of `edit` and `write` plus instruction text. The seh `reviewer` overrides OMP’s bundled `reviewer` agent in that repo (accepted). |
-| Work skills (`/<prefix>planit`, `/<prefix>designit`, `/<prefix>doit`, `/<prefix>checkit`, `/<prefix>runit`, `/<prefix>shipit`, `/<prefix>scopeit`, `/<prefix>grillit`, `/<prefix>learnthelesson`) | From `.seh/skills/` into every `skillsDir`. Do not overwrite install-owned `/<prefix>setit-se`. Copies on rows with `skillHide: "frontmatter"` (Cursor, OpenCode, OMP) also get `disable-model-invocation: true`, field-driven (OpenCode: not advertised to the model, still loadable by id, so the host command still works). On the OMP row (`skillDedupe: "omp-settings"`), setup merges `skills.ignoredSkills` in `.omp/settings.json` with `claude/<prefix><name>` and `agents/<prefix><name>` for every seh skill name; other keys and user entries are untouched; uninstall does not remove them. Why: OMP also reads `.claude/skills` and `.agents/skills`, and differing copies appear as aliases visible to the model. Codex has no such frontmatter: where the row has `skillHide: "openai-yaml"`, each work skill gets `<skill>/agents/openai.yaml` with `policy.allow_implicit_invocation: false`. Exception: `/<prefix>learnthelesson` stays model-invocable on every host (no `disable-model-invocation`, no `openai.yaml`), because it triggers on intent. For every row with `commandsDir`, also write `<commandsDir>/<prefix><name>.md` from `.seh/references/host-command.md` (same wrapper as the install-owned setup command). On generate, delete leftover `seh-feature` from each `skillsDir` if it exists, and remove host commands made with an earlier prefix. |
+| Work skills (`/<prefix>planit`, `/<prefix>designit`, `/<prefix>doit`, `/<prefix>checkit`, `/<prefix>runit`, `/<prefix>shipit`, `/<prefix>scopeit`, `/<prefix>grillit`, `/<prefix>learnthelesson`, `/<prefix>testit`, `/<prefix>startit`) | From `.seh/skills/` into every `skillsDir`. Do not overwrite install-owned `/<prefix>setit-se`. Copies on rows with `skillHide: "frontmatter"` (Cursor, OpenCode, OMP) also get `disable-model-invocation: true`, field-driven (OpenCode: not advertised to the model, still loadable by id, so the host command still works). On the OMP row (`skillDedupe: "omp-settings"`), setup merges `skills.ignoredSkills` in `.omp/settings.json` with `claude/<prefix><name>` and `agents/<prefix><name>` for every seh skill name; other keys and user entries are untouched; uninstall does not remove them. Why: OMP also reads `.claude/skills` and `.agents/skills`, and differing copies appear as aliases visible to the model. Codex has no such frontmatter: where the row has `skillHide: "openai-yaml"`, each work skill gets `<skill>/agents/openai.yaml` with `policy.allow_implicit_invocation: false`. Exception: `/<prefix>learnthelesson` stays model-invocable on every host (no `disable-model-invocation`, no `openai.yaml`), because it triggers on intent. For every row with `commandsDir`, also write `<commandsDir>/<prefix><name>.md` from `.seh/references/host-command.md` (same wrapper as the install-owned setup command). On generate, delete leftover `seh-feature` from each `skillsDir` if it exists, and remove host commands made with an earlier prefix. |
 | Designer config | `agents.roles.designer.model` (map by host `id`, same as other roles; the Designer agent file is generated like the others) and `agents.designer.enabled` (boolean) in `harness.config.json`. The `ux-a11y` pack is generated only when a UI stack is detected. |
 | Rule packs | From `.seh/packs/`, filtered by detection and `packsIgnored`, into every `rulesDir` using that host’s `rulesExt` (`.md` + `paths:` vs `.mdc` + `description` / `globs` / `alwaysApply: false`). OMP uses `.mdc` in `.omp/rules/` with `description`, `globs`, `alwaysApply`; `globs` is advisory there (listed with the description, body read on demand), like Codex scope. For OpenCode, also merge the glob `.opencode/rules/*.md` into `.opencode/opencode.json` `instructions` (create the file if missing; do not edit project-root `opencode.json`). Codex reads only `AGENTS.md` for instructions, so its packs go to `.codex/rules/*.md` (with `paths:`; scope is soft, instruction only) and `/<prefix>setit-se` maintains one seh-managed section in project-root `AGENTS.md` that points at that directory; content outside that section is never touched. |
 | Lesson rules | `lesson-<group>-<topic><rulesExt>` in every `rulesDir`, rendered from `docs/lessons/` by `.seh/scripts/lessons-render` (see Coding standards). Regenerating packs never deletes them. |
@@ -806,7 +816,7 @@ In a workspace the live files above are written once into the root host trees, r
 
 Single-stage skills do not chain. Only `/<prefix>runit` runs the full path.
 
-Work skills (`/<prefix>planit`, `/<prefix>designit`, `/<prefix>doit`, `/<prefix>checkit`, `/<prefix>runit`, `/<prefix>shipit`, `/<prefix>scopeit`, `/<prefix>grillit`, `/<prefix>learnthelesson`) stop before doing work when `harness.config.json` is missing **or** `.seh/VERSION` does not match `seh.generatedFrom`. The message is to run `/<prefix>setit-se` (and `seh install` first if `.seh/` or `.seh/VERSION` is missing).
+Work skills (`/<prefix>planit`, `/<prefix>designit`, `/<prefix>doit`, `/<prefix>checkit`, `/<prefix>runit`, `/<prefix>shipit`, `/<prefix>scopeit`, `/<prefix>grillit`, `/<prefix>learnthelesson`, `/<prefix>testit`, `/<prefix>startit`) stop before doing work when `harness.config.json` is missing **or** `.seh/VERSION` does not match `seh.generatedFrom`. The message is to run `/<prefix>setit-se` (and `seh install` first if `.seh/` or `.seh/VERSION` is missing).
 
 | Skill | Does |
 |-------|------|
@@ -820,10 +830,14 @@ Work skills (`/<prefix>planit`, `/<prefix>designit`, `/<prefix>doit`, `/<prefix>
 | `/<prefix>scopeit` | Creates or updates the project PRD (see `/<prefix>scopeit` below). |
 | `/<prefix>grillit` | Project-local. Members CRUD, app context, run a consult: personae → facilitator (collect only) → Architect (PART A). |
 | `/<prefix>learnthelesson` | Turns what the conversation taught into project lessons in `docs/lessons/` or in the place that serves their purpose. Triggers on intent; on its own initiative it only proposes. Writes nothing without acceptance (see `/<prefix>learnthelesson` below). |
+| `/<prefix>startit` | Guide by team role: shows what the role can do and offers one skill (see `/<prefix>startit` below). |
+| `/<prefix>testit` | Manual tests for one task, for a tester: writes scenarios to `docs/tests/<KEY>.test.md`, records results, offers `/<prefix>runit` for a failed one (see `/<prefix>testit` below). |
 
 **Local task branch** (`planit`, `doit`, `checkit`, `runit`). With `push` or `pr` off, a task’s files may exist only on its local branch. Before a spec that is in no worktree and not in the launch checkout counts as missing (git enabled; spec or status in repo files), the skill runs `pr-state`; a PR into any base counts. `local_branch:` → with `worktree` on, `start-task` attaches that branch and the task is read from its worktree; with `worktree` off, or when `start-task` prints another branch, `BLOCKED:` naming the branch to check out.
 
 There is no user-facing Consultant skill.
+
+**Plain language** (skills for roles other than developer: `/<prefix>scopeit`, `/<prefix>planit`, `/<prefix>designit`, `/<prefix>grillit`, `/<prefix>testit`, `/<prefix>startit`). Messages, questions, reports and next-step offers to the user use everyday words. Developer jargon (worktree, branch, commit, push, pull request (PR), merge, frontmatter, fan-out, session, host, tracker, basename, spec, PRD, config and the like) is left out; a technical term the user needs gets a short explanation in the same sentence. Unchanged: the `OK` / `UNCHANGED` / `BLOCKED:` contract and its lines, file paths, commands, status and field values, `Q<n>` / `D<n>` ids, and text written into specs, prompts and logs. No config key. In the installed templates the rule is X5 of `references/orchestration.md`.
 
 ### `/<prefix>setit-se` (detail)
 
@@ -954,6 +968,27 @@ Turns what the conversation taught into project lessons, so agents do not repeat
 **Write.** After acceptance the skill writes the lessons, updates the index and runs `.seh/scripts/lessons-render` (see Coding standards). On a `rulesIndex: "agents-md"` host the seh-managed `AGENTS.md` section is derived from the accepted lessons: the script writes it without a second acceptance, and the acceptance table names that file. A pack regenerate in `/<prefix>setit-se` keeps its own acceptance step. The skill does not commit and writes nothing outside the project.
 
 **Disabled** (`agents.lessons.enabled: false`): no proactive offers; recording is `BLOCKED: lessons are disabled — enable them in /<prefix>setit-se`; existing lessons stay loaded; listing and removal still work.
+
+### `/<prefix>startit`
+
+A guide for any team role. It is a work skill (same guard as the others). It writes nothing, uses no git or tracker, launches no agent, adds no config key and does not remember the role.
+
+- **Role.** From intent; unclear → one question: product owner / analyst, designer / UX, tech writer, tester (QA), developer.
+- **Map.** Product owner / analyst: `/<prefix>scopeit` (PRD), `/<prefix>grillit` (persona consult), `/<prefix>planit` (spec). Designer: `/<prefix>designit` (design, UX conventions), then `/<prefix>planit` with the design file. Tech writer: `/<prefix>runit` with a docs task (new or changed content, or wrong content; see **Spec**). Tester: `/<prefix>testit`, and `/<prefix>runit` to report a bug. Developer: one line pointing to `/<prefix>runit` and `/<prefix>doit`.
+- **Output.** 2–4 tasks for the role, each with one sentence on the result and a ready command (written with the host's `invokePrefix`).
+- **Only what works here.** `/<prefix>designit` is offered only when `agents.designer.enabled` is `true`; otherwise the designer is told a developer can enable it in `/<prefix>setit-se`.
+- **End.** Offers one next step; does **not** start it.
+- **Language.** **Plain language** (see **Skills**).
+
+### `/<prefix>testit`
+
+Manual testing of one task, for a tester (QA). It is a work skill (same guard as the others). It launches no agent and adds no role. It does not use git, change the task's status, or write to the tracker, spec, prompt or log; the only file it writes is `docs/tests/<KEY>.test.md` (see **Test**).
+
+- **Input.** One task: basename, Jira key or ADO work item id (workspace: `<project>/<basename>`). Several → the first, and the user runs the skill again.
+- **Spec.** Read from its store (tracker for a bound task with `spec` ON, else the file; in the task worktree when one exists). Missing → `BLOCKED:` offering `/<prefix>planit <KEY>`. No acceptance criteria and, for a bug, no steps to reproduce → `BLOCKED:` the same way.
+- **Mode from intent.** **Create** (no file): scenarios for every acceptance criterion, `UX:` ones included; `type: bug` adds a scenario from the steps to reproduce. Unknown facts are `unknown`. **Record results**: the results the user gives are written to the named scenarios; nothing is guessed. **Update** (spec changed): new criteria are appended, changed ones updated and marked to test again, removed ones marked; no scenario, id, result or note is deleted. The test file is always in the project folder, never in a task worktree.
+- **Failed scenario.** The skill offers `/<prefix>runit` with a ready request for a **new** bug task (steps, expected, actual, environment; the tested task only as context) and says that `/<prefix>runit` also builds and reviews the fix. It does **not** start it.
+- **Language.** **Plain language** (see **Skills**), in the test file too.
 
 ### `/<prefix>shipit`
 
