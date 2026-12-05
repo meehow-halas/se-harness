@@ -965,6 +965,24 @@ describe("seh uninstall", () => {
       });
     });
 
+    test("testit is an invoke skill: its slash form gets the row's invokePrefix", () => {
+      withTempDir((root) => {
+        const { pkg, project } = setup(root);
+        fs.writeFileSync(
+          path.join(pkg, "skills", "setit-se", "SKILL.md"),
+          "---\nname: setit-se\ndescription: x\n---\nRun /{{prefix}}testit; not /{{prefix}}testitx.\n"
+        );
+        const hostsFile = path.join(pkg, "references", "hosts.json");
+        const table = JSON.parse(read(hostsFile));
+        for (const h of table.hosts) if (h.id === "codex") h.invokePrefix = "$";
+        fs.writeFileSync(hostsFile, JSON.stringify(table));
+        const result = runCli(["install", "--prefix", "q_"], { cwd: project, packageRoot: pkg });
+        assert.equal(result.status, 0, result.stderr);
+        assert.match(read(path.join(project, ".agents", "skills", "q_setit-se", "SKILL.md")), /Run \$q_testit; not \/q_testitx\./);
+        assert.match(read(path.join(project, ".claude", "skills", "q_setit-se", "SKILL.md")), /Run \/q_testit;/);
+      });
+    });
+
     test("learnthelesson is an invoke skill: its slash form gets the row's invokePrefix", () => {
       withTempDir((root) => {
         const { pkg, project } = setup(root);
@@ -1516,9 +1534,14 @@ describe("seh install --prefix", () => {
       for (const f of walk(path.join(project, ".seh"))) {
         assert.equal(read(f).includes("{{prefix}}"), false, f);
       }
-      for (const name of ["planit", "designit", "doit", "checkit", "runit", "shipit", "scopeit", "grillit", "learnthelesson", "setit-se"]) {
+      for (const name of ["planit", "designit", "doit", "checkit", "runit", "shipit", "scopeit", "grillit", "learnthelesson", "testit", "setit-se"]) {
         assert.equal(exists(path.join(project, ".seh", "skills", name, "SKILL.md")), true, name);
       }
+      const testit = read(path.join(project, ".seh", "skills", "testit", "SKILL.md"));
+      assert.match(testit, /^---\nname: testit\n/);
+      assert.match(testit, /\/q_planit <KEY>/);
+      assert.match(testit, /\.seh\/references\/test\.test\.md/);
+      assert.match(read(path.join(project, ".seh", "references", "test.test.md")), /\/q_testit/);
       const scopeit = read(path.join(project, ".seh", "skills", "scopeit", "SKILL.md"));
       assert.match(scopeit, /^---\nname: scopeit\n/);
       assert.match(scopeit, /\/q_planit/);

@@ -1,6 +1,6 @@
 # Orchestration contract
 
-This contract is for the main session that runs a work skill (`/{{prefix}}runit`, `/{{prefix}}doit`, `/{{prefix}}checkit`, `/{{prefix}}shipit`, `/{{prefix}}planit`, `/{{prefix}}designit`, `/{{prefix}}grillit`, `/{{prefix}}scopeit`, `/{{prefix}}learnthelesson`) and launches seh agents. It is not an agent and adds no role. A rule the skill states as skill-specific wins over this file; every other rule here applies as written. Skill names are written `/{{prefix}}<skill>`; install renders the prefix.
+This contract is for the main session that runs a work skill (`/{{prefix}}runit`, `/{{prefix}}doit`, `/{{prefix}}checkit`, `/{{prefix}}shipit`, `/{{prefix}}planit`, `/{{prefix}}designit`, `/{{prefix}}grillit`, `/{{prefix}}scopeit`, `/{{prefix}}learnthelesson`, `/{{prefix}}testit`) and launches seh agents. It is not an agent and adds no role. A rule the skill states as skill-specific wins over this file; every other rule here applies as written. Skill names are written `/{{prefix}}<skill>`; install renders the prefix.
 
 ## R1 Reply language
 

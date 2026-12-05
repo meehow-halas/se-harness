@@ -6,7 +6,7 @@ Source: docs/backlog/013-multi-role-team-support.md
 ## Stages
 | NN | Stage | Executor | Status | Verification |
 |----|-------|----------|--------|--------------|
-| 01 | Skill QA `testit` | agent | planned | `npm test` (`src/cli.test.js`, `references/omp-adapters.test.js`) + agent sprawdzający |
+| 01 | Skill QA `testit` | agent | done | `npm test` (`src/cli.test.js`, `references/omp-adapters.test.js`) + agent sprawdzający |
 | 02 | Język bez żargonu w `scopeit`, `planit`, `grillit`, `designit` | agent | planned | agent sprawdzający (przegląd tekstu wg reguły z PRD) |
 | 03 | Przewodnik po rolach `startit` | agent | planned | `npm test` + agent sprawdzający |
 

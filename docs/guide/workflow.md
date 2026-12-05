@@ -20,6 +20,7 @@ If Architect needs a persona round, work skills **stop and ask** `/_grillit`. `/
 | `/_scopeit` | Project PRD | Creates or updates the PRD (`docs/prd.md`): purpose, users, scope, non-goals, then optional deepening. Create is also the last step of the first `/_setit-se`. Update shows before/after of one section at a time and writes after your OK. Never writes config. Agents treat `TBD` sections as no constraint; the Architect adds one line when a decision depended on one. | "update the PRD" · "fill in the TBD sections" |
 | `/_learnthelesson` | A correction, fixed review comments, a resolved conflict or CI failure, a repeated mistake, "remember this" | Proposes [project lessons](lessons.md) and writes only what you accept; no commit. The one skill the assistant may start on its own, and then it only offers in one line. Also lists, changes, removes and merges lessons | "remember this" · "turn the review fixes into lessons" · "list the lessons" |
 | `/_grillit` | Personae | CRUD members, app context, consult round; does not role-play. See [Brainstorm](brainstorm.md). | "consult this spec with the personae" · "build the app context" |
+| `/_testit` | Manual tests (QA) for one task with a spec | Writes scenarios from the acceptance criteria to `docs/tests/<KEY>.test.md`, records `pass` / `fail` / `blocked`, and for a failed one offers `/_runit` with a ready bug description; **does not start it**. No git, no tracker write, no status change | "prepare tests for 001-login" · "T1 passed, T2 failed: the button does nothing" · "the spec of PROJ-12 changed, update the tests" |
 
 ```mermaid
 flowchart LR
@@ -35,6 +36,7 @@ flowchart LR
   runit --> reviewer
   reviewer --> prDone["PR opened, status done"]
   prDone --> humanMerge[You merge on GitHub]
+  testit["/_testit"] -.->|bug offer| runit
   shipit["/_shipit"] -->|one session per task| runit
   reviewer -->|"/_shipit only"| autoMerge[Reviewer merges the PR]
 ```

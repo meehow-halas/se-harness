@@ -32,6 +32,7 @@ const SKILLS = [
   "scopeit",
   "grillit",
   "learnthelesson",
+  "testit",
 ];
 
 function tmp(fn) {
@@ -145,7 +146,7 @@ describe("omp-adapters settings", () => {
     return out;
   };
 
-  test("adds the 20 aliases for a non-default prefix and keeps user entries and other keys", () =>
+  test("adds the 22 aliases for a non-default prefix and keeps user entries and other keys", () =>
     tmp((dir) => {
       const file = path.join(dir, "settings.json");
       fs.writeFileSync(
@@ -167,7 +168,7 @@ describe("omp-adapters settings", () => {
       const list = data.skills.ignoredSkills;
       assert.deepEqual(list.slice(0, 2), ["user-skill", "claude/mine"]);
       assert.deepEqual(list.slice(2).sort(), expectedAliases("zq_").sort());
-      assert.equal(list.length, 22);
+      assert.equal(list.length, 24);
     }));
 
   test("is idempotent: rerunning on its own output gives identical bytes", () =>
@@ -180,7 +181,7 @@ describe("omp-adapters settings", () => {
       assert.equal(second.stdout, first.stdout);
     }));
 
-  test("a missing file becomes a minimal object with the 20 aliases", () =>
+  test("a missing file becomes a minimal object with the 22 aliases", () =>
     tmp((dir) => {
       const result = run(["settings", path.join(dir, "absent.json"), "--prefix", "k9-"]);
       assert.equal(result.status, 0, result.stderr);
@@ -212,7 +213,7 @@ describe("omp-adapters settings", () => {
       assert.deepEqual(list.slice(0, 3), ["claude/_mine", "agents/_notes", "user-skill"]);
       assert.equal(list.includes("claude/_planit"), false);
       assert.equal(list.includes("agents/_setit-se"), false);
-      assert.equal(list.filter((e) => /^(claude|agents)\/zq_/.test(e)).length, 20);
+      assert.equal(list.filter((e) => /^(claude|agents)\/zq_/.test(e)).length, 22);
     }));
 
   test("duplicate seh aliases are written once", () =>
@@ -224,7 +225,7 @@ describe("omp-adapters settings", () => {
       );
       const list = JSON.parse(run(["settings", file, "--prefix", "zq_"]).stdout).skills.ignoredSkills;
       assert.equal(list.filter((e) => e === "claude/zq_doit").length, 1);
-      assert.equal(list.length, 20);
+      assert.equal(list.length, 22);
     }));
 
   test("invalid JSON is BLOCKED and exits non-zero", () =>

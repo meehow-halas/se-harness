@@ -2,6 +2,12 @@
 
 All notable changes to `se-harness` (`seh`). Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions: [Semantic Versioning](https://semver.org/).
 
+## [2.10.0] - 2026-12-05
+
+### Added
+
+- Work skill `/<prefix>testit` for QA: manual test scenarios for one task from its spec into `docs/tests/<KEY>.test.md` (template `references/test.test.md`), recording of `pass` / `fail` / `blocked`, updates after a spec change without losing results, and an offer of `/<prefix>runit` for a failed scenario. No git, no tracker write, no status change, no config key.
+
 ## [2.9.0] - 2026-12-04
 
 ### Added
