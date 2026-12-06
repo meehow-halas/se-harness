@@ -1,5 +1,7 @@
 # Session fan-out through seh-desktop (sehd): manual test
 
+Run date: 2026-12-06 (user confirmed scenarios 1–5).
+
 Needs seh-desktop with orchestration on, a project with git (`origin` remote, `gh` logged in, `agents.baseBranch` set) and a tracker in files. Commands use the default prefix `_`; with another prefix, use that. Run the scenarios in order. Each is independent of the others except that 2 needs a merge you do yourself.
 
 ## 1. No `SEHD_SOCKET` (Claude Code Desktop or CLI): `/_shipit` with two keys
