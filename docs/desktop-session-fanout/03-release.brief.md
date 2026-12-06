@@ -8,12 +8,19 @@ You execute one stage of the plan `docs/desktop-session-fanout/` in the se-harne
 - `sehd` contract (seh-desktop 016): env `SEHD_SOCKET`, `SEHD_TOKEN`; `sehd session start --prompt <text> --name <KEY> [--harness <id>] [--model <m>]` → JSON `{id, name}`; `sehd session list` → array of `{id, name, harness, status, lifecycle{state, exit_code, reason}, orchestrator, started_at, last_turn_end}`; `sehd session get <id>` → same + `last_reply` (may be `null`); refusal = exit 1, reason on stderr. Wake: the app pastes `[sehd] <child> (<id>) is idle. See sehd session list.` into the idle orchestrator; `needs_input` does not wake.
 
 ## Constraints
-- Do not commit, push, or open PRs. Do not touch `.env`. No new dependencies. No external actions.
-- Change only the files listed in the spec's Scope. Do not edit `README.md` (repo root).
+- Do not commit, push, or open PRs. Do not touch `.env`. No new dependencies. No external actions, except `git fetch --tags origin` (the spec requires it; read-only).
+- Change only the files listed in the spec's Scope. Do not edit `README.md` (repo root). Exception: the Status cell of row 03 in `docs/desktop-session-fanout/README.md` (see Status protocol).
 - Tests assert observable behaviour (exit status, `OK`/`UNCHANGED`/`BLOCKED:`, argv), not source text.
 
 ## Definition of done
 Every acceptance criterion below is met, the spec's Verification commands pass, and you report each criterion with evidence (`path:line` or command output).
+
+## Status protocol
+
+- Status is the `Status` cell of row 03 in `README.md` (the plan's `docs/desktop-session-fanout/README.md`). Values: `planned` (not started), `in progress` (work running), `gaps` (verification failed), `done` (all criteria PASS). Why: later sessions and the user read this table to know what is finished and what may start; a wrong value blocks the next stage or hides a gap.
+- Set `in progress` in that cell as your first action.
+- Never set `done` or `gaps`: the orchestrator sets them after an independent check. Your report: changed files, tests run with their real output, each criterion met/not met with evidence (`path:line`).
+- Blocked on consent: if `git tag` / `git fetch --tags origin` shows `v3.0.0` exists, make no changes to `CHANGELOG.md` or `package.json`, leave row 03 at `in progress` (it is not a gap), and report the question: propose 3.1.0 (minor) and wait for approval.
 
 ## Spec (copied)
 
