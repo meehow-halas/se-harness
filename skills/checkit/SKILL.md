@@ -35,7 +35,7 @@ This skill does not update a task branch from base. Merging the base into a task
 
 ## Several keys
 
-If the prompt has the line `Fan-out child: yes`, this session is a child: run the one key here and skip this section. Otherwise, two or more keys named, git and the `worktree` operation enabled (`agents.baseBranch` set), and `sessionSpawn` in `.seh/references/hosts.json` for this host is `start_session`: follow `.seh/references/session-fanout.md` with skill `checkit`, one child session per key. The parent runs `.seh/scripts/start-task <task> --existing` per key before spawning (a `BLOCKED:` key is not spawned); do not launch Reviewer here. Two or more keys with git or `worktree` disabled, on any host: run them one after another in this session in dependency order from `.seh/scripts/fanout-plan` (`mode: sequential`, `.seh/references/session-fanout.md` section 2), never in the order given. Two or more keys, git and `worktree` enabled, and `sessionSpawn` is `manual`: print the commands per key, with the user's mode words (for example "don't ask me"), and stop. One key: continue below.
+If the prompt has the line `Fan-out child: yes`, this session is a child: run the one key here and skip this section. Otherwise, two or more keys named, git and the `worktree` operation enabled (`agents.baseBranch` set), and sessions can start (`.seh/scripts/session-spawn detect` prints `spawn: sehd`, or `sessionSpawn` in `.seh/references/hosts.json` for this host is `start_session`): follow `.seh/references/session-fanout.md` with skill `checkit`, one child session per key. The parent runs `.seh/scripts/start-task <task> --existing` per key before spawning (a `BLOCKED:` key is not spawned); do not launch Reviewer here. Two or more keys with git or `worktree` disabled, on any host: run them one after another in this session in dependency order from `.seh/scripts/fanout-plan` (`mode: sequential`, `.seh/references/session-fanout.md` section 2), never in the order given. Two or more keys, git and `worktree` enabled, and `session-spawn detect` prints `spawn: host` with `sessionSpawn` `manual`, or `session-spawn start` refuses the first key (`BLOCKED:`; print the reason with the commands): print the commands per key, with the user's mode words (for example "don't ask me"), and stop. One key: continue below.
 
 ## Target branch
 
@@ -64,7 +64,7 @@ If spec or prompt is missing for a named task, stop **that** task and continue t
 BLOCKED: spec and prompt are missing — run /{{prefix}}planit or /{{prefix}}runit
 ```
 
-A task whose spec has `ui: true`, while `config get agents.designer.enabled` is `true`, and that has no **UX/UI decisions** section needs the Designer stage first. Stop **that task** (siblings continue):
+A task whose spec has `ui: true`, and that has no **UX/UI decisions** section needs the Designer stage first. Stop **that task** (siblings continue):
 
 ```text
 BLOCKED: <KEY> needs the Designer stage — run /{{prefix}}planit <KEY>

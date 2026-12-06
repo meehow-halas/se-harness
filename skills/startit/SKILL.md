@@ -78,7 +78,7 @@ Show 2–4 tasks for the role: what the user wants, one sentence on what they ge
 
 ## Only what works here
 
-Read `.seh/scripts/config get agents.designer.enabled`. Not `true`: do not offer any `/{{prefix}}designit` command, nor the task that needs a design file. For a designer say in one line that the design step is switched off in this project and a developer can switch it on with `/{{prefix}}setit-se`; then show what is left (describe the change with `/{{prefix}}planit "<what should change on screen>"`).
+For a designer, `/{{prefix}}designit` is always available: offer it for a UI task (a screen, a flow, a UX question). Then show what is left (describe the change with `/{{prefix}}planit "<what should change on screen>"`).
 
 Do not offer a skill that is not in the role map or this section.
 

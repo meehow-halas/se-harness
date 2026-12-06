@@ -1,13 +1,13 @@
 ---
 name: designit
-description: Run the Designer once to design UX/UI before the spec and write a design file, or (on "learn conventions") to write the project's UX conventions file. Use when the user wants a screen, flow or interface designed, or the project's UI conventions captured, even without naming the skill; also when the user runs /{{prefix}}designit. Offers /{{prefix}}planit with the design file; does not start it.
+description: Run the Designer once to design UX/UI before the spec and write a design file, or (on "learn conventions") to write the project's UX conventions file. Use when any conversation turns to UI: a screen, flow or interface to design; a review of a screen; a UX question; a change to a flow or its states; layout or visual questions; or the project's UI conventions to capture. Applies even without naming the skill; also when the user runs /{{prefix}}designit. Offers /{{prefix}}planit with the design file; does not start it.
 ---
 
 # /{{prefix}}designit
 
 UX/UI design only, before the spec. Launch the Designer once. It writes one design file, `docs/designs/<slug>.design.md`, in the repo. Do not touch the tracker, write a spec, prompt, or log, or use git. Do not launch Architect, Implementer, Consultant, or Reviewer. When it finishes, offer `/{{prefix}}planit` with the file; do not start it. Exception: the conventions mode (see **Learn conventions**) writes `docs/designs/ux-conventions.md` and offers nothing.
 
-Do not guess `agents.designer.enabled`. Do not invent CLI commands.
+Do not invent CLI commands.
 
 Stops (not questions) are one line:
 
@@ -22,12 +22,6 @@ Shape: `.seh/references/BLOCKED.md`.
 Before any work, R8 applies (`.seh/references/orchestration.md`): the four checks in that order; the first failing check stops the run.
 
 In a workspace root (`seh.workspace.json` here) select the project first and run the guard for it: R10 in `.seh/references/orchestration.md`. The design file belongs to one project: `docs/designs/` and a `Design:` path are in its directory. A request for several projects is several requests. In the offered commands write the file as `<project dir>/docs/designs/<slug>.design.md`: that path selects the project; `Design:` in a launch stays relative to the project.
-
-This skill also checks, after the VERSION checks and before the live-agent check: if `agents.designer.enabled` is not `true`:
-
-```text
-BLOCKED: the Designer is disabled — enable it in /{{prefix}}setit-se
-```
 
 Orchestration: follow `.seh/references/orchestration.md` (R1–R10, X1–X5). The rules below add to it.
 

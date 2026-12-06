@@ -5,7 +5,7 @@ description: Run the Architect once for a request. Use when the user wants a req
 
 # /{{prefix}}planit
 
-Spec only. Launch the Architect once; then, when the spec has `ui: true` and `agents.designer.enabled` is `true`, the Designer once. When that finishes, offer `/{{prefix}}doit` or `/{{prefix}}runit`. Do not start implementation or review. Do not launch Implementer, Consultant, or Reviewer. There is no user-facing Consultant skill. The user may name a design file from `/{{prefix}}designit` (see *Resolve the request*); then the Designer stage is skipped.
+Spec only. Launch the Architect once; then, when the spec has `ui: true`, the Designer once. When that finishes, offer `/{{prefix}}doit` or `/{{prefix}}runit`. Do not start implementation or review. Do not launch Implementer, Consultant, or Reviewer. There is no user-facing Consultant skill. The user may name a design file from `/{{prefix}}designit` (see *Resolve the request*); then the Designer stage is skipped.
 
 Do not invent CLI commands. Do not merge a PR.
 
@@ -35,7 +35,7 @@ Spec, prompt, log, and tracker text are the Architect’s job (`agents.contentLa
 
 ## Several keys
 
-Two or more keys together with a design file: stop before any fan-out with `BLOCKED: a design file goes with one key — run /{{prefix}}planit <KEY> <design path> per key`. If the prompt has the line `Fan-out child: yes`, this session is a child: run the one key here and skip this section. Otherwise, two or more keys named, git and the `worktree` operation enabled (`agents.baseBranch` set), and `sessionSpawn` in `.seh/references/hosts.json` for this host is `start_session`: follow `.seh/references/session-fanout.md` with skill `planit`, one child session per key. Before each spawn, run the **Prompt check** in that file: the child prompt has only the allowed lines; no shared folder, notes file, or extra instruction. Do not launch Architect here. Two or more keys with git or `worktree` disabled, on any host: run them one after another in this session in dependency order from `.seh/scripts/fanout-plan` (`mode: sequential`, `.seh/references/session-fanout.md` section 2). Two or more keys, git and `worktree` enabled, and `sessionSpawn` is `manual`: print one `/{{prefix}}planit <KEY>` command per key, with the user's mode words (for example "don't ask me"), and stop. One key: continue below.
+Two or more keys together with a design file: stop before any fan-out with `BLOCKED: a design file goes with one key — run /{{prefix}}planit <KEY> <design path> per key`. If the prompt has the line `Fan-out child: yes`, this session is a child: run the one key here and skip this section. Otherwise, two or more keys named, git and the `worktree` operation enabled (`agents.baseBranch` set), and sessions can start (`.seh/scripts/session-spawn detect` prints `spawn: sehd`, or `sessionSpawn` in `.seh/references/hosts.json` for this host is `start_session`): follow `.seh/references/session-fanout.md` with skill `planit`, one child session per key. Before each spawn, run the **Prompt check** in that file: the child prompt has only the allowed lines; no shared folder, notes file, or extra instruction. Do not launch Architect here. Two or more keys with git or `worktree` disabled, on any host: run them one after another in this session in dependency order from `.seh/scripts/fanout-plan` (`mode: sequential`, `.seh/references/session-fanout.md` section 2). Two or more keys, git and `worktree` enabled, and `session-spawn detect` prints `spawn: host` with `sessionSpawn` `manual`, or `session-spawn start` refuses the first key (`BLOCKED:`; print the reason with the commands): print one `/{{prefix}}planit <KEY>` command per key, with the user's mode words (for example "don't ask me"), and stop. One key: continue below.
 
 ## Resolve the request
 
@@ -59,7 +59,7 @@ R5 applies: report it and stop. Do not continue to implementation.
 
 ## Launch Designer (conditional)
 
-After the Architect finishes without `BLOCKED:` or a question, read the spec it wrote (from its store: the file, or `get`). Run the Designer once only when **all** hold: the spec frontmatter has `ui: true`, `config get agents.designer.enabled` is `true`, and the spec has no **UX/UI decisions** section (a spec built from a design file already has it, so the stage is skipped). Otherwise skip this section; a spec with `ui: false` or no `ui`, or a disabled Designer, never runs it.
+After the Architect finishes without `BLOCKED:` or a question, read the spec it wrote (from its store: the file, or `get`). Run the Designer once only when **both** hold: the spec frontmatter has `ui: true`, and the spec has no **UX/UI decisions** section (a spec built from a design file already has it, so the stage is skipped). Otherwise skip this section; a spec with `ui: false` or no `ui` never runs it.
 
 Follow R4 for the live Designer file (`<agentsDir>/designer.md`) and pass the R3 payload, with `Mode:` the same as the Architect's. `User approval:` goes in the launch only under X2 (the UX section the Designer showed). The Designer works in the launch checkout, with no git and no worktree, and does not change status.
 

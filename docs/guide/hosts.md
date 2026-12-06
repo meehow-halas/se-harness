@@ -34,7 +34,17 @@ OMP differences:
 - Brainstorm files live in `.omp/brainstorm/`.
 - Checked with omp 19.4.0 on 2026-12-01.
 
-One session per key (multi-key `/_planit`, `/_doit`, `/_checkit`, `/_runit`, and every `/_shipit`) starts automatically only in the Claude Code desktop app, with git enabled. Cursor, OpenCode, OMP, and Codex print one ready-to-paste request per key, keeping your wording about not asking questions (for example "don't ask me"). With git disabled, several keys run one after another in the current session on every host.
+One session per key (multi-key `/_planit`, `/_doit`, `/_checkit`, `/_runit`, and every `/_shipit`) starts automatically in the Claude Code desktop app and in seh-desktop (see below), with git enabled. Cursor, OpenCode, OMP, and Codex print one ready-to-paste request per key, keeping your wording about not asking questions (for example "don't ask me"). With git disabled, several keys run one after another in the current session on every host.
+
+### Fan-out inside seh-desktop
+
+When the session runs in seh-desktop with orchestration on, the fan-out skills start each key's session through seh-desktop (`sehd`) first. Nothing to set up: the session has `SEHD_SOCKET` set, and that is the only condition.
+
+- The child sessions run on the same harness as your session. You do not choose one.
+- If seh-desktop refuses a start, the skill tells you the reason and prints the ready-to-paste request for each key instead. Nothing is started for that wave.
+- A started child that finishes its turn (idle) wakes the session that started it, so the next wave continues by itself. The wake is a short message that names the child.
+- A child that asks you a question (`needs_input`) gives no wake. Answer it in that child; when the child goes idle again, the wake comes and the wave continues.
+- Without `SEHD_SOCKET` (Claude Code CLI, Cursor, and the other hosts) the behaviour above is unchanged.
 
 ## Lessons
 
