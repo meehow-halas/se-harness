@@ -110,7 +110,7 @@ The spec stays `todo` in the launch checkout; the rerun starts at the first miss
 
 ### 1b. Spec with `ui: true`, Designer enabled, no UX section → Designer
 
-Applies only when all three hold: the spec frontmatter has `ui: true`; `config get agents.designer.enabled` is `true`; the spec has no **UX/UI decisions** section. Otherwise skip to stage 2 (a spec with `ui: false` or no `ui`, or a disabled Designer, never runs it). Also run it when the Architect just ran in this run and wrote `ui: true`. A spec the Architect built from a design file (`Design: <path>`) already has the UX section, so this stage is skipped.
+Applies only when both hold: the spec frontmatter has `ui: true`; the spec has no **UX/UI decisions** section. Otherwise skip to stage 2 (a spec with `ui: false` or no `ui` never runs it). Also run it when the Architect just ran in this run and wrote `ui: true`. A spec the Architect built from a design file (`Design: <path>`) already has the UX section, so this stage is skipped.
 
 Follow R4 for the live Designer file (`<agentsDir>/designer.md`). Launch it as a subagent in the launch checkout: no git, no worktree, no `Worktree:` line. Pass the R3 payload with `Mode:` the same as the Architect's. `User approval:` goes in only under X2.
 

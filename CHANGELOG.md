@@ -2,6 +2,23 @@
 
 All notable changes to `se-harness` (`seh`). Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions: [Semantic Versioning](https://semver.org/).
 
+## [3.0.0] - 2026-12-06
+
+### Added
+
+- `/<prefix>designit` is available in any project and is offered in any conversation that turns to UI: a screen or flow to design, a review of a screen, a UX question, a change to a flow or its states, layout or visual questions. Trigger widened from "design from scratch" only.
+- `references/AGENTS.md`: routing rule. A UI question in any conversation offers `/<prefix>designit` (not started).
+
+### Changed
+
+- Designer gate in `/<prefix>planit`, `/<prefix>runit`, `/<prefix>doit`, `/<prefix>checkit`: the Designer runs only when the spec frontmatter has `ui: true` (and has no **UX/UI decisions** section yet).
+
+### Removed
+
+- `agents.designer.enabled` config key: no longer read, written, or documented. An old config that still has it is ignored, not migrated.
+- `/<prefix>setit-se` Designer switch question. The Designer role model question stays.
+- `BLOCKED: the Designer is disabled — enable it in /<prefix>setit-se` line in `/<prefix>designit` and `agents/designer.md`.
+
 ## [2.11.0] - 2026-12-05
 
 ### Added

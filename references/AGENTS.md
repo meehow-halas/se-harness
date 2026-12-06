@@ -28,7 +28,7 @@ Exactly five product agents. Live copies live under every `agentsDir` in `.seh/r
 | Role | Job |
 |------|-----|
 | Architect | Spec + prompt + first log row, each in its store (tracker write actions below). Status stays at the configured `todo` string. Read-only on application code. No git writes. |
-| Designer | Only for a spec with `ui: true` and `agents.designer.enabled: true`. Adds the **UX/UI decisions** section and `UX:` acceptance criteria to the spec, and log rows `D<n>`. Read-only on application code. No git writes. Status unchanged. Does not change requirements or Architect decisions. |
+| Designer | Only for a spec with `ui: true`. Adds the **UX/UI decisions** section and `UX:` acceptance criteria to the spec, and log rows `D<n>`. Read-only on application code. No git writes. Status unchanged. Does not change requirements or Architect decisions. |
 | Implementer | Implements the spec (`feature` or `bug`; a bug is reproduced and its root cause logged before the fix). Own phase plan. Runs inline in the session that invoked `/{{prefix}}doit` or `/{{prefix}}runit`, not as a subagent. After each phase, that session launches Consultant. Calls `.seh/scripts/start-task` before work (git worktree; does not switch the user’s checkout). |
 | Consultant | Code quality on the phase diff. Does not edit product code. Does not talk to the user. Does not judge spec compliance. Not a user-facing skill. |
 | Reviewer | Spec compliance (requirements + acceptance criteria) only, plus the reproduction evidence of a bug. After acceptance: record the change (`record-change`), then the enabled git operations; reports what a disabled one left to the user. Does not merge the PR, except in a `/{{prefix}}shipit` child launched with `Auto-merge: yes` (then via `merge-pr`). |
@@ -40,8 +40,8 @@ Models and optional role `rules` (reviewer may have `checklist`) come from `agen
 | Skill | Does |
 |-------|------|
 | `/{{prefix}}setit-se` | First-time setup when config is missing; later, one parameter at a time (including tracker). |
-| `/{{prefix}}planit` | Architect once, then the Designer when the spec has `ui: true` and `agents.designer.enabled` is `true`. Offer the next step; do not start it. Optional input: a design file from `/{{prefix}}designit` (then no Designer stage). |
-| `/{{prefix}}designit` | Designer once, UX/UI only, before the spec: writes `docs/designs/<slug>.design.md`. No tracker, no spec, no git. Needs the Designer enabled. Offers `/{{prefix}}planit` with the file. Intent "learn conventions": writes `docs/designs/ux-conventions.md` (the project's UX rules, read by the Designer on later runs) and offers nothing after it. |
+| `/{{prefix}}planit` | Architect once, then the Designer when the spec has `ui: true`. Offer the next step; do not start it. Optional input: a design file from `/{{prefix}}designit` (then no Designer stage). |
+| `/{{prefix}}designit` | Designer once, UX/UI only, before the spec: writes `docs/designs/<slug>.design.md`. No tracker, no spec, no git. Offers `/{{prefix}}planit` with the file. Intent "learn conventions": writes `docs/designs/ux-conventions.md` (the project's UX rules, read by the Designer on later runs) and offers nothing after it. |
 | `/{{prefix}}doit` | Implementer, including the Consultant loop. One task or a list (parallel when the runtime allows). |
 | `/{{prefix}}checkit` | One Reviewer round per named task: review against the spec. An accepted review ends with the enabled git operations and `done`. |
 | `/{{prefix}}runit` | Architect → (Designer) → Implementer (Consultant inside) → Reviewer → fix rounds. One task per session; several keys fan out (`.seh/references/session-fanout.md`), with no dependency ordering; git or `worktree` disabled: run in this session in dependency order. |
@@ -54,6 +54,8 @@ Models and optional role `rules` (reviewer may have `checklist`) come from `agen
 
 Project lessons: [`docs/lessons/LESSONS.md`](docs/lessons/LESSONS.md).
 After a user correction or finished review fixes, offer `/{{prefix}}learnthelesson`, unless `agents.lessons.enabled` is `false` in the config.
+
+A UI question in any conversation (a screen, a flow or its states, a UX question, a review of a screen, layout or visual questions): offer `/{{prefix}}designit`; do not start it.
 
 ## Tracker
 

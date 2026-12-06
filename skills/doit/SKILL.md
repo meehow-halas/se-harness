@@ -83,7 +83,7 @@ BLOCKED: task is already implemented, in review, or done — use /{{prefix}}chec
 
 A basename/key in `depends` that does not pass the **`depends` gate** in the Implementer file is a stop **for that task** (Implementer also enforces this). Do not work around it. Continue the other named tasks.
 
-A task whose spec has `ui: true`, while `config get agents.designer.enabled` is `true`, and that has no **UX/UI decisions** section needs the Designer stage first. Stop **that task** (siblings continue):
+A task whose spec has `ui: true`, and that has no **UX/UI decisions** section needs the Designer stage first. Stop **that task** (siblings continue):
 
 ```text
 BLOCKED: <KEY> needs the Designer stage — run /{{prefix}}planit <KEY>
