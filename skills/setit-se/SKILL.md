@@ -87,9 +87,7 @@ Change any role models for <host label>? Reply skip or no to keep the table as s
 
 **Reply mapping.** Accept the table: `skip`, `no`, empty / Enter, or clear “keep / ok / leave as shown” intent in the user's language. Apply overrides: `yes`, `change`, an affirmative in the user's language, or a `role: model` list without yes. If you asked a keep-framed question by mistake and the user answered as if keeping (e.g. an affirmative with no override list), accept the table; do not ask again for overrides.
 
-**Missing role (config from before the Designer).** `agents.roles.designer` is absent while the other roles have complete maps. Treat it like a missing host key for that one role: for each **selected** host (table order; an unselected row takes `modelSuggest` silently, see **Harness selection**), prefill `designer` from that row’s `modelSuggest.designer` (when absent, from `modelSuggest.implementer`; when also absent, ask without a suggestion), show the table of that role, and ask one **change** question per host in the shape above. Skip / no = accept the table. Write the map when every host is confirmed. Then ask the **Designer switch** question below if `agents.designer.enabled` is missing.
-
-**Designer switch.** `agents.designer.enabled` (boolean). One question: enable the Designer stage (it adds UX/UI decisions to specs that have `ui: true`; `/{{prefix}}designit` needs it too)? Recommendation: yes when a UI stack was detected (see **Rule packs**), otherwise no. Write the answer. A config without the key behaves as `false`; do not write it silently on a later run, ask.
+**Missing role (config from before the Designer).** `agents.roles.designer` is absent while the other roles have complete maps. Treat it like a missing host key for that one role: for each **selected** host (table order; an unselected row takes `modelSuggest` silently, see **Harness selection**), prefill `designer` from that row’s `modelSuggest.designer` (when absent, from `modelSuggest.implementer`; when also absent, ask without a suggestion), show the table of that role, and ask one **change** question per host in the shape above. Skip / no = accept the table. Write the map when every host is confirmed.
 
 **Legacy string.** If `model` is a string, the map is incomplete. Prefill every role on every host `id` with that string. Then use **per-host confirm** on each selected host (mention `modelSuggest` for that host in helper text when a role’s suggest differs from the prefill). Write the map when all hosts are confirmed.
 
@@ -172,8 +170,6 @@ Do not write `harness.config.json` or generate live files until these are confir
 
 **Roles.** Only architect, designer, implementer, consultant, reviewer. No other roles. No brainstorm-facilitator model question. For each **selected** host (`agents.harnesses`, `.seh/references/hosts.json` table order), use **per-host confirm** from **Role model maps** (including **Question wording** and **Reply mapping**): prefill each role from that row’s `modelSuggest.<role>` when present; one question per selected host with the five-role table and optional overrides. An unselected row gets its map from `modelSuggest` with no question. Write `agents.roles.<role>.model` as a map keyed by host `id` for every row in `hosts.json`. Each value must be a non-empty string. Do not translate one host’s model id into another’s.
 
-**`agents.designer.enabled`.** Ask the **Designer switch** question from **Role model maps** once, after the role models. Skeleton default is `false`; recommend `true` when a UI stack was detected.
-
 **`agents.contentLanguage`.** Language of files and tracker text. Ask once. Suggest the conversation language.
 
 **`agents.baseBranch`.** The git branch `.seh/scripts/` cut task branches from, open PRs against, merge into a task branch on an auto-merge conflict, and return to after the PR is opened. Ask once. Suggested default is `dev`. If the repo already names a default branch, state that inference so the user can object. **Detect git first.** Git counts as connected only when both hold: `git rev-parse --is-inside-work-tree` succeeds and `git remote get-url origin` succeeds. Not connected: do not ask; leave `agents.baseBranch` empty, say what is missing (no repo, or no `origin`) and that adding it and running `/{{prefix}}setit-se` again enables git. Never accept a branch name the user types while git is not detected. Connected: ask as above; the user may answer “no git” (or decline to name a branch), which leaves it empty. Empty is the only switch for git-disabled mode (git disabled: no worktrees, branches, commits, PRs; tasks run sequentially); the scripts do not guess a base. Do not write this value into generated agent markdown.
@@ -245,7 +241,7 @@ If `.seh/VERSION` is missing:
 BLOCKED: seh install has not been run here — run seh install (npx se-harness install or npx github:meehow-halas/se-harness install), then /{{prefix}}setit-se again
 ```
 
-If any role `model` is still a string, a map is missing a `hosts.json` `id`, or `agents.roles.designer` is missing, finish **Role model maps** first (a missing `designer` role and `agents.designer.enabled` use **Missing role** and **Designer switch**). Do not regenerate live agents until every role has a complete map.
+If any role `model` is still a string, a map is missing a `hosts.json` `id`, or `agents.roles.designer` is missing, finish **Role model maps** first (a missing `designer` role uses **Missing role**). Do not regenerate live agents until every role has a complete map.
 
 If `.seh/VERSION` (trimmed) does not equal `seh.generatedFrom`: regenerate live agents, work skills, and rule packs from `.seh/` (same copy rules as first run), set `seh.generatedFrom` to `.seh/VERSION`, and tell the user the installed package templates changed. That message must name the work-skill renames: `/seh-feature` and `/seh-shipit` are now `/{{prefix}}runit`; `/seh-setup` is `/{{prefix}}setit-se`, `/seh-planit` is `/{{prefix}}planit`, `/seh-doit` is `/{{prefix}}doit`, `/seh-checkit` is `/{{prefix}}checkit`, `/seh-brainstorm` is `/{{prefix}}grillit`; leftover live `seh-*` skill directories were removed from every `skillsDir`. Do not rewrite `AGENTS.md` or `CLAUDE.md`; mention they may still contain the old name. Then continue below.
 
@@ -484,7 +480,7 @@ Detect frameworks from the repo. Generate from `.seh/packs/`. Monorepo: pack onl
 | `docs` | `mkdocs` or `docusaurus` matched (generator-neutral; see **Docs packs**) |
 | `ux-a11y` | UI stack detected: `react-native`, `angular`, or `nextjs` matched; React, Vue, or Svelte in the manifest; Django templates (`templates/` with `.html`); or Razor or Blazor in an ASP.NET Core tree (`.razor` or `.cshtml` files). It is generated together with the stack packs and is the only pack scoped to UI files (`**/*.tsx`, `**/*.jsx`, `**/*.vue`, `**/*.svelte`, `**/*.html`, `**/*.razor`, `**/*.cshtml`) |
 
-**UI stack detected** (the condition of the `ux-a11y` row, also the Designer switch recommendation): `react-native`, `angular`, or `nextjs` matched; React, Vue, or Svelte in the manifest; Django templates (`templates/` with `.html`); or Razor or Blazor in an ASP.NET Core tree (`.razor` or `.cshtml` files). State the result so the user can object.
+**UI stack detected** (the condition of the `ux-a11y` row): `react-native`, `angular`, or `nextjs` matched; React, Vue, or Svelte in the manifest; Django templates (`templates/` with `.html`); or Razor or Blazor in an ASP.NET Core tree (`.razor` or `.cshtml` files). State the result so the user can object.
 
 A tree may match more than one pack (e.g. TypeScript + Next.js). State the set so the user can object.
 
@@ -578,7 +574,7 @@ Nothing is generated until every project's config is written.
 **Projects, one by one**, in registry order. Name the project in every question. For each, with its directory in the place of the project root:
 
 - **First run** steps 1 and 2.
-- **First run** step 3 without the role models: Designer switch, content language, base branch (probe with `git -C <dir>`), git operations, change record (check `<dir>/CHANGELOG.md`), project rule, packs. From the second project on, offer the previous project's answer with each question: a clear `same` or yes takes it, anything else is a new answer, an empty or unclear reply is asked again. State what this repo suggests when it differs. Nothing is written for a project without the user's reply.
+- **First run** step 3 without the role models: content language, base branch (probe with `git -C <dir>`), git operations, change record (check `<dir>/CHANGELOG.md`), project rule, packs. From the second project on, offer the previous project's answer with each question: a clear `same` or yes takes it, anything else is a new answer, an empty or unclear reply is asked again. State what this repo suggests when it differs. Nothing is written for a project without the user's reply.
 - Write `<dir>/harness.config.json` from the skeleton, `seh.generatedFrom` = the trimmed root `.seh/VERSION`. No config is shared or inherited.
 - Ensure `<dir>/.gitignore` has the line `harness.credentials.local.json` (create the file when missing; change no other line).
 

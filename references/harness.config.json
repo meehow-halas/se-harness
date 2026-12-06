@@ -65,9 +65,6 @@
         }
       }
     },
-    "designer": {
-      "enabled": false
-    },
     "brainstorm": {
       "consult": "significant"
     },

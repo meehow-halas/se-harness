@@ -64,7 +64,7 @@ If spec or prompt is missing for a named task, stop **that** task and continue t
 BLOCKED: spec and prompt are missing — run /{{prefix}}planit or /{{prefix}}runit
 ```
 
-A task whose spec has `ui: true`, while `config get agents.designer.enabled` is `true`, and that has no **UX/UI decisions** section needs the Designer stage first. Stop **that task** (siblings continue):
+A task whose spec has `ui: true`, and that has no **UX/UI decisions** section needs the Designer stage first. Stop **that task** (siblings continue):
 
 ```text
 BLOCKED: <KEY> needs the Designer stage — run /{{prefix}}planit <KEY>

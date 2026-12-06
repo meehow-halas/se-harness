@@ -5,7 +5,7 @@ description: Run the Architect once for a request. Use when the user wants a req
 
 # /{{prefix}}planit
 
-Spec only. Launch the Architect once; then, when the spec has `ui: true` and `agents.designer.enabled` is `true`, the Designer once. When that finishes, offer `/{{prefix}}doit` or `/{{prefix}}runit`. Do not start implementation or review. Do not launch Implementer, Consultant, or Reviewer. There is no user-facing Consultant skill. The user may name a design file from `/{{prefix}}designit` (see *Resolve the request*); then the Designer stage is skipped.
+Spec only. Launch the Architect once; then, when the spec has `ui: true`, the Designer once. When that finishes, offer `/{{prefix}}doit` or `/{{prefix}}runit`. Do not start implementation or review. Do not launch Implementer, Consultant, or Reviewer. There is no user-facing Consultant skill. The user may name a design file from `/{{prefix}}designit` (see *Resolve the request*); then the Designer stage is skipped.
 
 Do not invent CLI commands. Do not merge a PR.
 
@@ -59,7 +59,7 @@ R5 applies: report it and stop. Do not continue to implementation.
 
 ## Launch Designer (conditional)
 
-After the Architect finishes without `BLOCKED:` or a question, read the spec it wrote (from its store: the file, or `get`). Run the Designer once only when **all** hold: the spec frontmatter has `ui: true`, `config get agents.designer.enabled` is `true`, and the spec has no **UX/UI decisions** section (a spec built from a design file already has it, so the stage is skipped). Otherwise skip this section; a spec with `ui: false` or no `ui`, or a disabled Designer, never runs it.
+After the Architect finishes without `BLOCKED:` or a question, read the spec it wrote (from its store: the file, or `get`). Run the Designer once only when **both** hold: the spec frontmatter has `ui: true`, and the spec has no **UX/UI decisions** section (a spec built from a design file already has it, so the stage is skipped). Otherwise skip this section; a spec with `ui: false` or no `ui` never runs it.
 
 Follow R4 for the live Designer file (`<agentsDir>/designer.md`) and pass the R3 payload, with `Mode:` the same as the Architect's. `User approval:` goes in the launch only under X2 (the UX section the Designer showed). The Designer works in the launch checkout, with no git and no worktree, and does not change status.
 

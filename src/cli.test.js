@@ -314,14 +314,15 @@ describe("seh install", () => {
     });
   });
 
-  test("config skeleton lists the designer role for every host and ships the Designer off", () => {
+  test("config skeleton lists the designer role for every host and has no Designer switch", () => {
     const cfg = JSON.parse(read(path.join(REPO_ROOT, "references", "harness.config.json")));
     const hosts = JSON.parse(read(path.join(REPO_ROOT, "references", "hosts.json"))).hosts;
     assert.deepEqual(
       Object.keys(cfg.agents.roles.designer.model).sort(),
       hosts.map((h) => h.id).sort()
     );
-    assert.equal(cfg.agents.designer.enabled, false);
+    // Old configs may still hold the key; the default config must never write it.
+    assert.equal(cfg.agents.designer?.enabled, undefined);
   });
 
   test("installs the ux-a11y pack: every rule file scoped by paths, no test files", () => {
@@ -1563,7 +1564,7 @@ describe("seh install --prefix", () => {
       const startit = read(path.join(project, ".seh", "skills", "startit", "SKILL.md"));
       assert.match(startit, /^---\nname: startit\n/);
       assert.match(startit, /\/q_testit/);
-      assert.match(startit, /agents\.designer\.enabled/);
+      assert.doesNotMatch(startit, /agents\.designer\.enabled/);
       const scopeit = read(path.join(project, ".seh", "skills", "scopeit", "SKILL.md"));
       assert.match(scopeit, /^---\nname: scopeit\n/);
       assert.match(scopeit, /\/q_planit/);
@@ -1584,7 +1585,7 @@ describe("seh install --prefix", () => {
       assert.match(designit, /^---\nname: designit\n/);
       assert.match(designit, /\/q_designit/);
       assert.match(designit, /\/q_planit/);
-      assert.match(designit, /BLOCKED: the Designer is disabled — enable it in \/q_setit-se/);
+      assert.doesNotMatch(designit, /Designer is disabled/);
       assert.equal(exists(path.join(project, ".seh", "references", "design.design.md")), true);
       assert.match(designit, /Conventions file: docs\/designs\/ux-conventions\.md/);
       assert.equal(exists(path.join(project, ".seh", "references", "ux-conventions.md")), true);
