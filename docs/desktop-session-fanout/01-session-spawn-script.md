@@ -35,14 +35,14 @@ Subcommands (exact names may be refined; the contract below is what tests assert
 - JSON parsing with `node` (as `pr-state`); `node` missing → `BLOCKED:`.
 
 ## Acceptance criteria
-- [ ] `detect` prints `spawn: sehd` only when both env vars are set and `sehd` is on PATH; each missing piece alone gives `UNCHANGED` / `spawn: host`.
-- [ ] `start` calls the stub with exactly `session start --prompt <text> --name <KEY>` (+ `--model` only when given); a multi-line prompt arrives as one argument, byte-equal.
-- [ ] `start` prints `OK`, `id:`, `name:` from the stub's JSON (fixture ids not equal to the key).
-- [ ] `start` with stub exit 1 prints `BLOCKED:` containing the stub's stderr reason; exit status non-zero.
-- [ ] `start` / `list` / `get` without detection never invoke `sehd` (stub records no call) and print `UNCHANGED`.
-- [ ] `list --name K` returns only sessions with name `K`; `phase` is right for each of: idle+last_turn_end, idle without last_turn_end, needs_input, exited, killed, lost, error.
-- [ ] `get` prints `last_reply:` text (multi-line) or `n/a` for `null`.
-- [ ] `npm test` green; `seh install` copies `session-spawn` and not its test (existing CLI test covers `*.test.js` exclusion; add the file to any explicit script list if one exists).
+- [x] `detect` prints `spawn: sehd` only when both env vars are set and `sehd` is on PATH; each missing piece alone gives `UNCHANGED` / `spawn: host`.
+- [x] `start` calls the stub with exactly `session start --prompt <text> --name <KEY>` (+ `--model` only when given); a multi-line prompt arrives as one argument, byte-equal.
+- [x] `start` prints `OK`, `id:`, `name:` from the stub's JSON (fixture ids not equal to the key).
+- [x] `start` with stub exit 1 prints `BLOCKED:` containing the stub's stderr reason; exit status non-zero.
+- [x] `start` / `list` / `get` without detection never invoke `sehd` (stub records no call) and print `UNCHANGED`.
+- [x] `list --name K` returns only sessions with name `K`; `phase` is right for each of: idle+last_turn_end, idle without last_turn_end, needs_input, exited, killed, lost, error.
+- [x] `get` prints `last_reply:` text (multi-line) or `n/a` for `null`.
+- [x] `npm test` green; `seh install` copies `session-spawn` and not its test (existing CLI test covers `*.test.js` exclusion; add the file to any explicit script list if one exists).
 
 ## Verification
 `node --test scripts/session-spawn.test.js`, then `npm test`.
