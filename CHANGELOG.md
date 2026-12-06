@@ -8,10 +8,12 @@ All notable changes to `se-harness` (`seh`). Format: [Keep a Changelog](https://
 
 - `/<prefix>designit` is available in any project and is offered in any conversation that turns to UI: a screen or flow to design, a review of a screen, a UX question, a change to a flow or its states, layout or visual questions. Trigger widened from "design from scratch" only.
 - `references/AGENTS.md`: routing rule. A UI question in any conversation offers `/<prefix>designit` (not started).
+- `scripts/session-spawn`: sehd session control for seh-desktop (`detect`, `start`, `list`, `get`). Multi-key fan-out (`/<prefix>planit`, `/<prefix>doit`, `/<prefix>checkit`, `/<prefix>runit`, `/<prefix>shipit`) starts child sessions through `sehd` when seh-desktop orchestration is on (`SEHD_SOCKET` set); a refusal on the first start prints the commands for the user instead.
 
 ### Changed
 
 - Designer gate in `/<prefix>planit`, `/<prefix>runit`, `/<prefix>doit`, `/<prefix>checkit`: the Designer runs only when the spec frontmatter has `ui: true` (and has no **UX/UI decisions** section yet).
+- Fan-out skills try sehd first when `SEHD_SOCKET` is set, whatever `sessionSpawn` in `hosts.json` says; without `SEHD_SOCKET` nothing changes. The sehd wake (`[sehd] <child> (<id>) is idle`) continues the next wave; a child in `needs_input` gives no wake.
 
 ### Removed
 
