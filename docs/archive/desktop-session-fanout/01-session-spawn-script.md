@@ -1,0 +1,56 @@
+# 01 — session-spawn script
+
+## Goal
+A POSIX helper `scripts/session-spawn` (installed as `.seh/scripts/session-spawn`) that is the only place a skill talks to `sehd`: detection, start, list and get, with the seh `OK` / `UNCHANGED` / `BLOCKED:` contract.
+
+## Scope
+- In: `scripts/session-spawn`, `scripts/session-spawn.test.js`.
+- Out: skills, references, PRD, `hosts.json`, `fanout-plan`, CLI (`src/`), CHANGELOG (stage 03). No use of `sehd session wait`.
+
+## Decisions
+Q1, Q3 (README).
+
+## Detailed plan
+Subcommands (exact names may be refined; the contract below is what tests assert):
+
+- `session-spawn detect`
+  - `SEHD_SOCKET` and `SEHD_TOKEN` non-empty and `sehd` on PATH → `OK`, `spawn: sehd`.
+  - Otherwise → `UNCHANGED`, `spawn: host` (the skill uses `sessionSpawn` from `hosts.json`). Exit 0.
+- `session-spawn start --name <KEY> --prompt <text> [--model <m>]`
+  - Not detected → `UNCHANGED`, `spawn: host`; `sehd` is not called.
+  - Runs `sehd session start --prompt <text> --name <KEY> [--model <m>]`, prompt passed as one argv element (multi-line kept intact). No `--harness` (child uses the orchestrator's harness).
+  - Exit 0 → `OK`, `id: <id>`, `name: <name>` read from the JSON.
+  - Non-zero exit → `BLOCKED: sehd refused <KEY>: <first stderr line> — run the printed command in a new session` (exit 1). Unparsable JSON on exit 0 → `BLOCKED:` too.
+  - Missing `--name` or `--prompt` → `BLOCKED:` usage.
+- `session-spawn list [--name <KEY>]`
+  - Runs `sehd session list`; prints `OK` and one line per session (filtered by exact `name` when given): `session: <name> id=<id> phase=<phase> status=<status> state=<lifecycle.state>`.
+- `session-spawn get <id>`
+  - Runs `sehd session get <id>`; prints `OK`, `name:`, `id:`, `phase:`, `status:`, `state:`, `last_turn_end:` (or `n/a`), then `last_reply:` followed by the reply text (or `n/a` when `null`).
+- `phase` (computed, the only field skills decide on):
+  - `finished`: `status` `idle` and `last_turn_end` set.
+  - `failed`: `lifecycle.state` (or `status`) `exited` / `killed` / `lost`, or `error`.
+  - `waiting`: `needs_input` (no wake will come for it).
+  - `running`: anything else.
+- `list` / `get` with `sehd` not detected → `UNCHANGED`, `spawn: host`. `sehd` failure → `BLOCKED:` with its stderr line.
+- JSON parsing with `node` (as `pr-state`); `node` missing → `BLOCKED:`.
+
+## Acceptance criteria
+- [x] `detect` prints `spawn: sehd` only when both env vars are set and `sehd` is on PATH; each missing piece alone gives `UNCHANGED` / `spawn: host`.
+- [x] `start` calls the stub with exactly `session start --prompt <text> --name <KEY>` (+ `--model` only when given); a multi-line prompt arrives as one argument, byte-equal.
+- [x] `start` prints `OK`, `id:`, `name:` from the stub's JSON (fixture ids not equal to the key).
+- [x] `start` with stub exit 1 prints `BLOCKED:` containing the stub's stderr reason; exit status non-zero.
+- [x] `start` / `list` / `get` without detection never invoke `sehd` (stub records no call) and print `UNCHANGED`.
+- [x] `list --name K` returns only sessions with name `K`; `phase` is right for each of: idle+last_turn_end, idle without last_turn_end, needs_input, exited, killed, lost, error.
+- [x] `get` prints `last_reply:` text (multi-line) or `n/a` for `null`.
+- [x] `npm test` green; `seh install` copies `session-spawn` and not its test (existing CLI test covers `*.test.js` exclusion; add the file to any explicit script list if one exists).
+
+## Verification
+`node --test scripts/session-spawn.test.js`, then `npm test`.
+
+## Files
+`scripts/session-spawn` (new, executable), `scripts/session-spawn.test.js` (new). Pattern: `scripts/pr-state`, `scripts/lib.sh` (`ok` / `unchanged` / `blocked`), stub-on-PATH tests like `scripts/git-ops.test.js:69`.
+
+Version/CHANGELOG: stage 03.
+
+## Depends on
+—
