@@ -22,13 +22,13 @@ Q1, Q2 (README). Refusal handling: README Assumptions.
 - PRD: row for `session-spawn` in the scripts table (callers: the fan-out parent; reads env `SEHD_SOCKET`, `SEHD_TOKEN`; output contract from stage 01); Session fan-out paragraph: detection order (sehd first, then `sessionSpawn`), refusal fallback, wake by `[sehd]` message.
 
 ## Acceptance criteria
-- [ ] `session-fanout.md` §3 runs `session-spawn detect` before `sessionSpawn` and describes `start`, the refusal rule (first start vs later) and ending the turn after starts.
-- [ ] §5 maps every `phase` value (`finished`, `failed`, `waiting`, `running`) to `--done` / drop / `--running` as above; `shipit` keeps `pr-state` as the finish test.
-- [ ] `shipit` SKILL.md Resolve, Start sessions, Wake and Manual hosts cover the sehd path; no `start_session`-only wording left where sehd also applies.
-- [ ] `planit`, `doit`, `checkit`, `runit` fan-out paragraphs start sessions on `spawn: sehd` and fall back to `manual` on refusal.
-- [ ] Without detection every skill text gives the same behaviour as before (diff review: the `start_session` and `manual` branches unchanged in substance).
-- [ ] PRD has the `session-spawn` row and the updated Session fan-out norm; no contradiction with `session-fanout.md`.
-- [ ] `npm test` green.
+- [x] `session-fanout.md` §3 runs `session-spawn detect` before `sessionSpawn` and describes `start`, the refusal rule (first start vs later) and ending the turn after starts.
+- [x] §5 maps every `phase` value (`finished`, `failed`, `waiting`, `running`) to `--done` / drop / `--running` as above; `shipit` keeps `pr-state` as the finish test.
+- [x] `shipit` SKILL.md Resolve, Start sessions, Wake and Manual hosts cover the sehd path; no `start_session`-only wording left where sehd also applies.
+- [x] `planit`, `doit`, `checkit`, `runit` fan-out paragraphs start sessions on `spawn: sehd` and fall back to `manual` on refusal.
+- [x] Without detection every skill text gives the same behaviour as before (diff review: the `start_session` and `manual` branches unchanged in substance).
+- [x] PRD has the `session-spawn` row and the updated Session fan-out norm; no contradiction with `session-fanout.md`.
+- [x] `npm test` green.
 
 ## Verification
 `npm test`; `git diff --stat` limited to the files in Scope; one fresh-context `Agent` checks each criterion with `path:line` evidence.

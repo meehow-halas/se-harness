@@ -84,7 +84,7 @@ Per key, each part from its store, as `/{{prefix}}runit` resolves one key (spec,
 - No spec or prompt (in its store; repo files: worktree copy when a seh worktree exists for the task, else the launch checkout): `BLOCKED: run /{{prefix}}planit <KEY> first`. That key is not started; dependents are `blocked`.
 - Target in the log (row `target: <branch>` (on a tracker: the entry whose note starts `target:`, or that row in an older entry), read where the log lives). With a launch target: another logged branch is `BLOCKED: <KEY> targets <logged> — rerun with that branch or without a branch`; no row and status past `todo` is `BLOCKED: <KEY> has work started without a target — rerun without a branch`. With no launch target, a key that has a row is `BLOCKED: <KEY> targets <logged> — rerun /{{prefix}}shipit naming that branch`. Such a key is not started.
 - Status `done` and `pr-state` is `open`: `BLOCKED: <KEY> is done but its PR is not merged — merge it, then rerun /{{prefix}}shipit`. Not started; dependents wait.
-- Status `in progress` / `implemented` / `in review`: started before. On the desktop host check `list_sessions`: a live session for the key → `--running`; none → the run was interrupted: plan the key as any other (not in `--running`); its new child resumes at the first missing stage and reuses the spec and worktree. On `manual` hosts → `--running` (see *Manual hosts*).
+- Status `in progress` / `implemented` / `in review`: started before. On the desktop host check `list_sessions`; with sehd (`.seh/scripts/session-spawn detect` prints `spawn: sehd`) run `.seh/scripts/session-spawn list --name <KEY>`: a live session for the key (sehd: `phase` `running` or `waiting`) → `--running`; none → the run was interrupted: plan the key as any other (not in `--running`); its new child resumes at the first missing stage and reuses the spec and worktree. On `manual` hosts → `--running` (see *Manual hosts*).
 - `depends` between keys in this invocation: pass `--depends KEY:DEP`. The same key list is used for `--keys`.
 - `depends` on a key **outside** the invocation: satisfied when `pr-state <DEP>` (with a target `--target <branch>`) shows it finished (pass it in `--done`; it is not in `--keys`). Without a target only: for a dependency whose status lives on the tracker (bound with `status` ON, or a tracker key no local spec holds: read with `get`): satisfied when its tracker status equals `agents.tracker.statuses.blocker`. Otherwise that key is `blocked`.
 
@@ -106,7 +106,8 @@ Record the run start time, and `git rev-parse origin/<base>` (base commit before
 
 Follow `.seh/references/session-fanout.md` (sections *Start sessions* and *Per-skill placement*, row `shipit`) with these specifics:
 
-- `sessionSpawn` is `start_session` (Claude Code desktop app): one `start_session` per `ready` key, `title` `shipit <KEY>`.
+- `.seh/scripts/session-spawn detect` prints `spawn: sehd` (seh-desktop): one `.seh/scripts/session-spawn start --name <KEY> --prompt <the lines below, joined with newlines>` per `ready` key (section *sehd* of the reference). No `background`, no `wake_when_done`. A refusal on the first start: print the *Manual hosts* blocks with the reason and stop; after a start: start no more, report the rest as `queued` and plan them again on the next wake.
+- `detect` prints `spawn: host` and `sessionSpawn` is `start_session` (Claude Code desktop app): one `start_session` per `ready` key, `title` `shipit <KEY>`.
 - The child prompt is **exactly these five lines**, in this order, and nothing else; only with a target, a sixth line `Target branch: <branch>` follows them:
 
 ```text
@@ -119,12 +120,12 @@ Auto-merge: yes
 
 - No `Worktree:` line. The parent does not run `start-task`: the child's Architect and Designer (if ever) use the launch checkout and the Implementer / Reviewer create the worktree.
 - Context goes in `background` (at least 80 characters: the run goal, the sibling keys, the `depends` edges, that done means merged into the base branch, or into the target).
-- `wake_when_done: true`. Record each session's start time and link.
+- `wake_when_done: true` (`start_session` only; with sehd end the turn after the starts: the `[sehd] <name> (<id>) is idle…` message is the wake). Record each session's start time and link (sehd: `<name> (<id>)`).
 - Do not start `waiting`, `blocked` or `queued` keys.
 
 ## Wake
 
-When woken, read `list_sessions` / `get_session` for every started key.
+When woken (sehd: by a `[sehd] <name> (<id>) is idle…` message), read `list_sessions` / `get_session` for every started key; with sehd `session-spawn list --name <KEY>` or `session-spawn get <id>`: `phase: finished` is a session that ended, `failed` ended without success (no merged PR: the *Anything else* rule below), `waiting` is waiting on the user (still running), `running` goes to `--running`; a final `BLOCKED:` is in `last_reply:` of `get`.
 
 1. A session that ended: run `.seh/scripts/pr-state <KEY>` (with a target add `--target <branch>`).
    - Finished (*Resolve*) → the key is finished: add it to `--done`. Record `merged_at:` and `merge_commit:`.
@@ -139,7 +140,7 @@ A child's `BLOCKED:` or `Q<n>` does not stop siblings.
 
 ## Manual hosts
 
-`sessionSpawn` is `manual` (Codex, Cursor, OpenCode, OMP): print one command block per `ready` key, then stop:
+`detect` prints `spawn: host` and `sessionSpawn` is `manual` (Codex, Cursor, OpenCode, OMP), or `session-spawn start` refused the first key of the wave (print its reason with the blocks): print one command block per `ready` key, then stop:
 
 ````text
 /{{prefix}}runit <KEY>
@@ -192,7 +193,7 @@ Then: `Run report: docs/run-reports/<file>`. In `autonomous` mode the report ask
 
 ## Rules
 
-- Children never spawn children. A session whose prompt has `Fan-out child: yes` runs exactly its one key in place (`/{{prefix}}runit`); it never runs this procedure and never calls `start_session`. Subagents inside a child are allowed.
+- Children never spawn children. A session whose prompt has `Fan-out child: yes` runs exactly its one key in place (`/{{prefix}}runit`); it never runs this procedure and never calls `start_session` or `session-spawn start`. Subagents inside a child are allowed.
 - The parent never merges and never does a child's work (no specs, no implementation, no review, no `start-task`, no `merge-pr`).
 - `Auto-merge: yes` goes only into the child prompt of this skill. It is never added for `/{{prefix}}doit`, `/{{prefix}}checkit` or a user-launched `/{{prefix}}runit`.
 - Run only `/{{prefix}}runit` children. Never start another skill's session, for example `planit` for a missing spec.

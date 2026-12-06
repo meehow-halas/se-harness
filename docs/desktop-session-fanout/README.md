@@ -11,7 +11,7 @@ Source: docs/backlog/012-se-harness-desktop-session-fanout.md
 | NN | Stage | Executor | Status | Verification |
 |----|-------|----------|--------|--------------|
 | 01 | [session-spawn script](01-session-spawn-script.md) | agent | done | `node --test scripts/session-spawn.test.js`; `npm test` |
-| 02 | [Reference, skills, PRD](02-reference-skills-prd.md) | agent | planned | `npm test`; `git diff --stat`; fresh-context review against the spec |
+| 02 | [Reference, skills, PRD](02-reference-skills-prd.md) | agent | done | `npm test`; `git diff --stat`; fresh-context review against the spec |
 | 03 | [Release](03-release.md) | agent | planned | `npm test`; changelog vs stages 01–02 |
 | 04 | [Manual test in seh-desktop](04-manual-test.md) | user | planned | user runs `manual-test.md` and confirms each scenario |
 
