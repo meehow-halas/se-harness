@@ -30,7 +30,7 @@ fi
 
 ROOT=${SEH_CHECK_ROOT:-$(pwd)}
 VERSION_FILE=$ROOT/.seh/VERSION
-CACHE_FILE=$ROOT/.seh/update-check.json
+CACHE_FILE=$ROOT/.seh/local/update-check.json
 REMOTE=${SEH_CHECK_REMOTE:-https://github.com/meehow-halas/se-harness.git}
 TTL=${SEH_CHECK_TTL:-86400}
 
@@ -149,7 +149,7 @@ read_cache() {
 
 write_cache() {
   dir=$(dirname "$CACHE_FILE")
-  if [ ! -d "$dir" ]; then
+  if ! mkdir -p "$dir" 2>/dev/null; then
     return 0
   fi
   printf '{"checkedAt":%s,"latest":"%s"}\n' "$now" "$1" >"$CACHE_FILE" || true
@@ -189,7 +189,7 @@ fi
 
 msg=$(
   printf \
-    'seh %s is installed; %s is available (GitHub tag). Run npx se-harness install or npx github:meehow-halas/se-harness install, then /{{prefix}}setit-se.' \
+    'seh %s is installed; %s is available (GitHub tag). Update as a team change: run npx se-harness install or npx github:meehow-halas/se-harness install, then /{{prefix}}setit-se, and commit .seh/ with the generated files in one PR.' \
     "$INSTALLED" "$LATEST"
 )
 

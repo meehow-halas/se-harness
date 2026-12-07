@@ -144,6 +144,36 @@ describe("check-update", () => {
     });
   });
 
+  test("writes the cache under .seh/local/, creating the directory when missing", () => {
+    withTempDir((cwd) => {
+      writeFile(cwd, ".seh/VERSION", "1.0.0\n");
+      const stub = writeStub(cwd, { tags: ["1.2.0"] });
+      const result = runCheck(cwd, ["--host", "claude-code"], {
+        SEH_GIT_LS_REMOTE: stub,
+        SEH_CHECK_NOW: "2000",
+      });
+      assert.equal(result.status, 0, result.stderr);
+      assert.match(result.stdout, NOTICE);
+      assert.equal(fs.existsSync(path.join(cwd, ".seh", "update-check.json")), false);
+      assert.equal(
+        fs.readFileSync(path.join(cwd, ".seh", "local", "update-check.json"), "utf8"),
+        '{"checkedAt":2000,"latest":"1.2.0"}\n'
+      );
+    });
+  });
+
+  test("names the team PR path in the notice", () => {
+    withTempDir((cwd) => {
+      writeFile(cwd, ".seh/VERSION", "1.0.0\n");
+      const stub = writeStub(cwd, { tags: ["1.2.0"] });
+      const result = runCheck(cwd, ["--host", "claude-code"], {
+        SEH_GIT_LS_REMOTE: stub,
+        SEH_CHECK_NOW: "2000",
+      });
+      assert.match(result.stdout, /commit \.seh\/ with the generated files in one PR/);
+    });
+  });
+
   test("reuses a fresh cache and does not call git ls-remote again", () => {
     withTempDir((cwd) => {
       writeFile(cwd, ".seh/VERSION", "1.0.0\n");

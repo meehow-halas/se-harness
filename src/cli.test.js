@@ -455,7 +455,7 @@ describe("seh install", () => {
       assert.equal(result.status, 0, result.stderr);
       assert.equal(
         read(path.join(project, ".gitignore")),
-        ".seh/\nharness.credentials.local.json\nharness.config.local.json\n"
+        ".seh/local/\nharness.credentials.local.json\nharness.config.local.json\n"
       );
     });
   });
@@ -473,12 +473,12 @@ describe("seh install", () => {
       assert.equal(result.status, 0, result.stderr);
       assert.equal(
         read(path.join(project, ".gitignore")),
-        "node_modules/\n*.log\n.seh/\nharness.credentials.local.json\nharness.config.local.json\n"
+        "node_modules/\n*.log\n.seh/local/\nharness.credentials.local.json\nharness.config.local.json\n"
       );
     });
   });
 
-  test("appends credentials when .gitignore already ignores .seh", () => {
+  test("drops every .seh/ tree form, keeps other lines in order, and appends the per-clone entries", () => {
     withTempDir((root) => {
       const pkg = path.join(root, "pkg");
       const project = path.join(root, "project");
@@ -487,20 +487,57 @@ describe("seh install", () => {
       makePackageRoot(pkg);
 
       for (const existing of [".seh", ".seh/", "/.seh", "/.seh/"]) {
-        const body = `node_modules/\n${existing}\n`;
-        fs.writeFileSync(path.join(project, ".gitignore"), body);
+        const before = `node_modules/\n${existing}\n*.log\n`;
+        fs.writeFileSync(path.join(project, ".gitignore"), before);
         const result = runCli(["install"], { cwd: project, packageRoot: pkg });
         assert.equal(result.status, 0, result.stderr);
         assert.equal(
           read(path.join(project, ".gitignore")),
-          `${body}harness.credentials.local.json\nharness.config.local.json\n`,
+          "node_modules/\n*.log\n.seh/local/\nharness.credentials.local.json\nharness.config.local.json\n",
           existing
         );
+        assert.match(result.stdout, /removed `\.seh\/` from \.gitignore/, existing);
       }
     });
   });
 
-  test("appends .seh/ when .gitignore already ignores credentials", () => {
+  test("install keeps a user-owned .seh/ rule and warns about it", () => {
+    withTempDir((root) => {
+      const pkg = path.join(root, "pkg");
+      const project = path.join(root, "project");
+      fs.mkdirSync(pkg);
+      fs.mkdirSync(project);
+      makePackageRoot(pkg);
+      const body = "node_modules/\n.seh/**\n";
+      fs.writeFileSync(path.join(project, ".gitignore"), body);
+
+      const result = runCli(["install"], { cwd: project, packageRoot: pkg });
+      assert.equal(result.status, 0, result.stderr);
+      assert.equal(
+        read(path.join(project, ".gitignore")),
+        `${body}.seh/local/\nharness.credentials.local.json\nharness.config.local.json\n`
+      );
+      assert.match(result.stdout, /still ignores \.seh\/ files/);
+    });
+  });
+
+  test("install removes the old update-check cache from .seh/ root", () => {
+    withTempDir((root) => {
+      const pkg = path.join(root, "pkg");
+      const project = path.join(root, "project");
+      fs.mkdirSync(pkg);
+      fs.mkdirSync(project);
+      makePackageRoot(pkg);
+      fs.mkdirSync(path.join(project, ".seh"));
+      fs.writeFileSync(path.join(project, ".seh", "update-check.json"), '{"checkedAt":1,"latest":"9.9.9"}\n');
+
+      const result = runCli(["install"], { cwd: project, packageRoot: pkg });
+      assert.equal(result.status, 0, result.stderr);
+      assert.equal(exists(path.join(project, ".seh", "update-check.json")), false);
+    });
+  });
+
+  test("appends .seh/local/ when .gitignore already ignores credentials", () => {
     withTempDir((root) => {
       const pkg = path.join(root, "pkg");
       const project = path.join(root, "project");
@@ -512,7 +549,7 @@ describe("seh install", () => {
 
       const result = runCli(["install"], { cwd: project, packageRoot: pkg });
       assert.equal(result.status, 0, result.stderr);
-      assert.equal(read(path.join(project, ".gitignore")), `${body}.seh/\nharness.config.local.json\n`);
+      assert.equal(read(path.join(project, ".gitignore")), `${body}.seh/local/\nharness.config.local.json\n`);
     });
   });
 
@@ -528,7 +565,7 @@ describe("seh install", () => {
 
       const result = runCli(["install"], { cwd: project, packageRoot: pkg });
       assert.equal(result.status, 0, result.stderr);
-      assert.equal(read(path.join(project, ".gitignore")), `${body}.seh/\nharness.config.local.json\n`);
+      assert.equal(read(path.join(project, ".gitignore")), `${body}.seh/local/\nharness.config.local.json\n`);
     });
   });
 
@@ -539,7 +576,7 @@ describe("seh install", () => {
       fs.mkdirSync(pkg);
       fs.mkdirSync(project);
       makePackageRoot(pkg);
-      const body = "/.seh/\n/harness.credentials.local.json\n/harness.config.local.json\nnode_modules/\n";
+      const body = "/.seh/local/\n/harness.credentials.local.json\n/harness.config.local.json\nnode_modules/\n";
       fs.writeFileSync(path.join(project, ".gitignore"), body);
 
       const result = runCli(["install"], { cwd: project, packageRoot: pkg });
@@ -777,7 +814,7 @@ describe("seh uninstall", () => {
       );
       assert.equal(
         read(path.join(project, ".gitignore")),
-        ".seh/\nharness.credentials.local.json\nharness.config.local.json\n"
+        ".seh/local/\nharness.credentials.local.json\nharness.config.local.json\n"
       );
     });
   });
