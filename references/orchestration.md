@@ -32,7 +32,7 @@ When the user asks in this session (or the launch carries it) for a disabled tra
 
 ## R8 Guard
 
-Before any work, compare `.seh/VERSION` and `seh.generatedFrom` after trimming whitespace. Check in this order; the first failing check stops the run.
+Before any work, compare `.seh/VERSION` with `seh.generatedFrom` and with the live-agents marker `.seh/local/agents-version`, after trimming whitespace. Check in this order; the first failing check stops the run.
 
 1. If `.seh/` or `.seh/VERSION` is missing:
 
@@ -52,7 +52,13 @@ BLOCKED: setup is incomplete — run /{{prefix}}setit-se
 BLOCKED: generated files do not match the installed templates — run /{{prefix}}setit-se
 ```
 
-4. If the skill launches an agent and that agent's live file (from this host's row in `.seh/references/hosts.json`, `agentsDir`) is missing:
+4. If `.seh/local/agents-version` is missing, or its trimmed contents do not equal `.seh/VERSION` (a pull brought a new `.seh/`; the local agents were generated from an older one):
+
+```text
+BLOCKED: live agents are out of date — run /{{prefix}}setit-se
+```
+
+5. If the skill launches an agent and that agent's live file (from this host's row in `.seh/references/hosts.json`, `agentsDir`) is missing:
 
 ```text
 BLOCKED: live agents are missing — run /{{prefix}}setit-se

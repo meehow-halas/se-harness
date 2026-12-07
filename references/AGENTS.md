@@ -10,7 +10,7 @@ Supported hosts are the rows in `.seh/references/hosts.json`. Live skills, agent
 
 The only supported adoption path:
 
-1. **Bootstrap** — `npx se-harness install` (npm or GitHub). Result: `.seh/` plus the install-owned `/{{prefix}}setit-se` skill in every `skillsDir`, and `.seh/`, `harness.credentials.local.json`, `harness.config.local.json` and live agent file entries in the project-root `.gitignore`. Setup is not done. Do not offer work skills yet.
+1. **Bootstrap** — `npx se-harness install` (npm or GitHub). Result: `.seh/` (commit it: it is pinned to this seh version for the whole repo) plus the install-owned `/{{prefix}}setit-se` skill in every `skillsDir`, and `.seh/local/`, `harness.credentials.local.json`, `harness.config.local.json` and live agent file entries in the project-root `.gitignore`. Setup is not done. Do not offer work skills yet.
 2. **Finish setup** — `/{{prefix}}setit-se` only. The CLI does not configure the project.
 3. **Work** — `/{{prefix}}runit`, `/{{prefix}}shipit`, `/{{prefix}}planit`, `/{{prefix}}designit`, `/{{prefix}}doit`, `/{{prefix}}checkit`, `/{{prefix}}scopeit`, `/{{prefix}}grillit`, `/{{prefix}}testit`, `/{{prefix}}startit`, or later `/{{prefix}}setit-se`.
 4. **Remove bootstrap (optional)** — `seh uninstall` with the **same source** as install. Removes `.seh/`, the install-owned `/{{prefix}}setit-se` skill from every `skillsDir`, and the install-owned session-start hook command. Leaves `harness.config.json` and files `/{{prefix}}setit-se` generated.

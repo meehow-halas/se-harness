@@ -13,6 +13,9 @@ All notable changes to `se-harness` (`seh`). Format: [Keep a Changelog](https://
 
 ### Changed
 
+- `seh install` no longer ignores `.seh/`: it is committed per repo (pinned version, a fresh clone runs `/<prefix>setit-se` without `seh install`). Only `.seh/local/` (per-clone state) is ignored. Install removes a `.seh/` line from `.gitignore` in the forms `.seh`, `.seh/`, `/.seh`, `/.seh/` and prints that `.seh/` belongs in the commit; other lines stay as they are, and a user rule that still ignores `.seh/` files triggers a warning.
+- Work skills stop with `BLOCKED: live agents are out of date` when `.seh/local/agents-version` is missing or differs from `.seh/VERSION` (a pull brought a new `.seh/`). `/<prefix>setit-se` then regenerates only the local agents and writes the marker; no committed file changes.
+- The update-check cache moves to `.seh/local/update-check.json`; install removes the old `.seh/update-check.json`. The update notice says an update is a team change: `seh install`, `/<prefix>setit-se`, one PR with the `.seh/` diff and the generated files.
 - Designer gate in `/<prefix>planit`, `/<prefix>runit`, `/<prefix>doit`, `/<prefix>checkit`: the Designer runs only when the spec frontmatter has `ui: true` (and has no **UX/UI decisions** section yet).
 - Fan-out skills try sehd first when `SEHD_SOCKET` is set, whatever `sessionSpawn` in `hosts.json` says; without `SEHD_SOCKET` nothing changes. The sehd wake (`[sehd] <child> (<id>) is idle`) continues the next wave; a child in `needs_input` gives no wake.
 
