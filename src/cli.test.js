@@ -594,7 +594,7 @@ describe("seh install", () => {
       git(project, ["commit", "-m", "setup"]);
 
       const written = ["harness.config.local.json"];
-      for (const role of ["architect", "designer", "implementer", "consultant", "reviewer"]) {
+      for (const role of ["architect", "designer", "implementer", "consultant", "reviewer", "critic"]) {
         for (const dir of [".claude", ".cursor", ".opencode", ".omp"]) {
           written.push(`${dir}/agents/${role}.md`);
         }
@@ -604,7 +604,7 @@ describe("seh install", () => {
         writeFile(project, rel, "model: mine\n");
       }
       assert.equal(git(project, ["status", "--porcelain", "--untracked-files=all"]).stdout, "");
-      // Only seh's five agents are ignored, not the user's own.
+      // Only seh's six agents are ignored, not the user's own.
       writeFile(project, ".claude/agents/my-own.md", "mine\n");
       assert.match(git(project, ["status", "--porcelain", "--untracked-files=all"]).stdout, /my-own\.md/);
     });

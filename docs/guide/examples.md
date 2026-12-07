@@ -52,7 +52,7 @@ design the UX of a login screen with "remember me"
 
 1. The Designer is enabled (`agents.designer.enabled` in `/_setit-se`). Otherwise: `BLOCKED: the Designer is disabled — enable it in /_setit-se`.
 2. The Designer reads the project's UI code and design system and asks you one question at a time: flows, screens, states (loading, empty, error), copy, accessibility, components to reuse.
-3. It shows the whole file and writes `docs/designs/login-screen.design.md` (`status: draft`). After you accept it, it sets `ready`. The tracker, the spec and git are not touched.
+3. It shows the whole file and writes `docs/designs/login-screen.design.md` (`status: draft`). The Critic then reviews it without the Designer's context and you see its report with the draft. After you accept it, the Designer applies or rejects the critique and sets `ready` (an open `must` keeps it `draft`). The tracker, the spec and git are not touched.
 4. It suggests the next step without starting it:
 
 ```text

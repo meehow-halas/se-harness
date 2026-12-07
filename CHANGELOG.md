@@ -2,6 +2,14 @@
 
 All notable changes to `se-harness` (`seh`). Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions: [Semantic Versioning](https://semver.org/).
 
+## [3.1.0] - 2026-12-07
+
+### Added
+
+- `critic` agent (`agents/critic.md`, model `sonnet`, read-only): fresh-eyes critique of a UX design file or a spec's UX section, positive and negative findings, `VERDICT: ready | revise`, with no Designer context.
+- Designer critique round: after a draft, `/<prefix>designit` and `/<prefix>planit` (specs with `ui: true`) run the Critic once, in every mode; the Designer revises once on a `revise` verdict (`Critique:` in the launch), and a design file stays `draft` until the critique round ends: the Designer writes `draft` in every mode, `/<prefix>designit` sets `ready` on `VERDICT: ready` (critical / autonomous), and an open `must` keeps it `draft`. Rejected `must` items need a reason. In `interactive` the Critic's report is shown with the draft.
+- `agents.roles.critic` in `harness.config.json`; `critic` in every host's `modelSuggest` in `hosts.json`. `/<prefix>setit-se` asks for six roles and prefills `critic` for configs from before 3.1.0, generates `critic` on every host (Codex TOML and OMP included), and makes it read-only like the Consultant (Cursor `readonly`, OpenCode `permissions`, Codex `--read-only`). `agents.roles.critic.model` may be set in `harness.config.local.json`.
+
 ## [3.0.1] - 2026-12-07
 
 ### Changed
