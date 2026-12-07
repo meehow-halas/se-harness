@@ -95,7 +95,7 @@ describe("agentToToml", { skip: !HAVE_TOML && "python3 tomllib unavailable" }, (
   });
 
   test("all shipped agent templates convert", () => {
-    for (const role of ["architect", "designer", "implementer", "consultant", "reviewer"]) {
+    for (const role of ["architect", "designer", "implementer", "consultant", "reviewer", "critic"]) {
       const md = fs.readFileSync(path.join(AGENTS_DIR, role + ".md"), "utf8");
       const p = parseToml(lib.agentToToml(md, { model: "m" }));
       assert.equal(p.name, role);

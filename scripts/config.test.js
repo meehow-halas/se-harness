@@ -120,6 +120,16 @@ describe("config", () => {
     });
   });
 
+  test("a local critic model overrides the team value for that host only", () => {
+    withTempDir((cwd) => {
+      project(cwd, { roles: { critic: { model: { "claude-code": "team-c", cursor: "team-cc" } } } }, {
+        agents: { roles: { critic: { model: { cursor: "mine-critic" } } } },
+      });
+      assert.equal(get(cwd, "agents.roles.critic.model.cursor"), "mine-critic");
+      assert.equal(get(cwd, "agents.roles.critic.model.claude-code"), "team-c");
+    });
+  });
+
   test("a partial local agents.git keeps the other operations on when the team has no block", () => {
     withTempDir((cwd) => {
       project(cwd, {}, { agents: { git: { pr: false } } });

@@ -101,7 +101,7 @@ Whole runs step by step, from a single `/_doit` to an overnight `/_shipit`: [Exa
 - **[Example runs](docs/guide/examples.md).** What you can ask SE Harness to do and what happens then, simple runs first.
 - **[Install and setup](docs/guide/setup.md).** Install sources and `--prefix`, everything `/_setit-se` asks and changes, local user settings, workspaces, package updates, uninstall, rule packs, git worktrees and language.
 - **[Git worktrees](docs/guide/worktrees.md).** Where each task's worktree lives, when it is created and removed, when it stays, and manual cleanup.
-- **[Skills, agents, and modes](docs/guide/workflow.md).** What each skill does, where each team role starts, the five agents (Architect, Designer, Implementer, Consultant, Reviewer), and the `interactive` / `critical` / `autonomous` modes.
+- **[Skills, agents, and modes](docs/guide/workflow.md).** What each skill does, where each team role starts, the six agents (Architect, Designer, Critic, Implementer, Consultant, Reviewer), and the `interactive` / `critical` / `autonomous` modes.
 - **[Project lessons](docs/guide/lessons.md).** How `/_learnthelesson` turns corrections and review fixes into rules, where they are stored, and how to turn it off.
 - **[Trackers and statuses](docs/guide/trackers.md).** One active tracker: repo files (default), Jira, or Azure DevOps, with a switch per tracker write. Credentials, field mapping, and the `todo → in progress → implemented → in review → done` statuses.
 - **[Brainstorm](docs/guide/brainstorm.md).** Optional personae that comment on a spec in isolation through `/_grillit`; the Architect decides.

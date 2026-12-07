@@ -9,13 +9,14 @@ const { spawnSync } = require("child_process");
 
 const SCRIPT = path.join(__dirname, "omp-adapters.cjs");
 const AGENTS_DIR = path.join(__dirname, "..", "agents");
-const ROLES = ["architect", "consultant", "designer", "implementer", "reviewer"];
+const ROLES = ["architect", "consultant", "critic", "designer", "implementer", "reviewer"];
 const OMP_TOOLS = new Set(["read", "glob", "grep", "bash", "write", "edit", "web_search"]);
 
 // Expected OMP tool lists, written out by hand from the seh agent templates.
 const EXPECTED_TOOLS = {
   architect: ["read", "glob", "grep", "web_search", "write", "edit", "bash"],
   consultant: ["read", "glob", "grep", "bash"],
+  critic: ["read", "glob", "grep"],
   designer: ["read", "glob", "grep", "web_search", "write", "edit", "bash"],
   implementer: ["read", "write", "edit", "glob", "grep", "bash"],
   reviewer: ["read", "glob", "grep", "bash", "edit", "write"],
@@ -91,12 +92,14 @@ describe("omp-adapters agent", () => {
     });
   }
 
-  test("consultant has no edit or write tool", () => {
-    const result = run(["agent", path.join(AGENTS_DIR, "consultant.md"), "--model", "m-1"]);
-    const tools = parseAgent(result.stdout).fields.tools.split(", ");
-    assert.equal(tools.includes("edit"), false);
-    assert.equal(tools.includes("write"), false);
-  });
+  for (const role of ["consultant", "critic"]) {
+    test(`${role} has no edit or write tool`, () => {
+      const result = run(["agent", path.join(AGENTS_DIR, role + ".md"), "--model", "m-1"]);
+      const tools = parseAgent(result.stdout).fields.tools.split(", ");
+      assert.equal(tools.includes("edit"), false);
+      assert.equal(tools.includes("write"), false);
+    });
+  }
 
   test("WebFetch maps to read and is listed once", () => {
     tmp((dir) => {
