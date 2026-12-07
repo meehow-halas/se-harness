@@ -158,7 +158,8 @@ describe("opencode check-update plugin", () => {
     await withProject(async (project) => {
       const countFile = path.join(project, "calls");
       const stub = installSeh(project, { tags: [], countFile });
-      const cache = path.join(project, ".seh", "update-check.json");
+      fs.mkdirSync(path.join(project, ".seh", "local"), { recursive: true });
+      const cache = path.join(project, ".seh", "local", "update-check.json");
       fs.writeFileSync(cache, '{"checkedAt":1000,"latest":"1.0.0"}\n');
       const plugin = await loadPlugin(project);
       const events = (function* () {

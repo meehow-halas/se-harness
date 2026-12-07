@@ -26,11 +26,10 @@ const HOST_COMMAND_SRC = path.join("references", "host-command.md");
 function ignoreEntry(line) {
   return { line, alreadyPresent: new Set([line, `/${line}`]) };
 }
+// `.seh/` is committed (vendored, pinned per repo). Only per-clone state is ignored.
+const SEH_TREE_FORMS = new Set([".seh", ".seh/", "/.seh", "/.seh/"]);
 const GITIGNORE_ENTRIES = [
-  {
-    line: ".seh/",
-    alreadyPresent: new Set([".seh", ".seh/", "/.seh", "/.seh/"]),
-  },
+  ignoreEntry(".seh/local/"),
   {
     line: "harness.credentials.local.json",
     alreadyPresent: new Set([
@@ -313,6 +312,9 @@ function agentIgnoreEntries(packageRoot, hosts) {
     });
 }
 
+// Older installs ignored the whole `.seh/` tree. Drop exactly those lines (the
+// forms in SEH_TREE_FORMS), keep every other line byte for byte, and warn about
+// any other rule that still ignores `.seh/` files.
 function ensureGitignore(cwd, agentEntries) {
   const entries = [...GITIGNORE_ENTRIES, ...agentEntries];
   const gitignorePath = path.join(cwd, ".gitignore");
@@ -320,16 +322,31 @@ function ensureGitignore(cwd, agentEntries) {
     fs.writeFileSync(gitignorePath, gitignoreOwnedBody(entries));
     return;
   }
-  const contents = fs.readFileSync(gitignorePath, "utf8");
+  const original = fs.readFileSync(gitignorePath, "utf8");
+  const lines = original.split("\n");
+  const kept = lines.filter((line) => !SEH_TREE_FORMS.has(gitignorePattern(line)));
+  const removed = kept.length !== lines.length;
+  let contents = kept.join("\n");
   const missing = entries.filter(
     (entry) => !gitignoreHasEntry(contents, entry.alreadyPresent)
   );
-  if (missing.length === 0) {
-    return;
+  if (missing.length > 0) {
+    const prefix = contents.length === 0 || contents.endsWith("\n") ? "" : "\n";
+    const added = missing.map((entry) => `${entry.line}\n`).join("");
+    contents = `${contents}${prefix}${added}`;
   }
-  const prefix = contents.length === 0 || contents.endsWith("\n") ? "" : "\n";
-  const added = missing.map((entry) => `${entry.line}\n`).join("");
-  fs.writeFileSync(gitignorePath, `${contents}${prefix}${added}`);
+  if (contents !== original) {
+    fs.writeFileSync(gitignorePath, contents);
+  }
+  if (removed) {
+    console.log("seh install: removed `.seh/` from .gitignore; `.seh/` is committed now, add it to your commit");
+  }
+  for (const line of kept) {
+    const pattern = gitignorePattern(line);
+    if (/^\/?\.seh\b/.test(pattern) && !/^\/?\.seh\/local(\/|$)/.test(pattern)) {
+      console.log(`seh install: warning: .gitignore line \`${pattern}\` still ignores .seh/ files; .seh/ is meant to be committed, review it`);
+    }
+  }
 }
 
 function checkUpdateCommand(host) {
@@ -632,6 +649,8 @@ function install(ctx, prefixArg) {
       : DEFAULT_PREFIX;
   const prefix = prefixArg === undefined ? storedPrefix : prefixArg;
   fs.mkdirSync(sehDir, { recursive: true });
+  // The update-check cache moved to .seh/local/ (per clone); drop the old file.
+  fs.rmSync(path.join(sehDir, "update-check.json"), { force: true });
   if (previousPrefix !== undefined && PREFIX_PATTERN.test(previousPrefix) && previousPrefix !== prefix) {
     for (const host of hosts) {
       const old = setupSkillDir(cwd, host, previousPrefix);
