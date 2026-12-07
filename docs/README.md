@@ -19,7 +19,6 @@ Five kinds of things live here. Only the PRD is normative.
 | Path | What | Status |
 |------|------|--------|
 | `<slug>/` | A feature plan being executed (`docs/<slug>/`). Moved to `archive/` when every stage is `done`. | `Planning: complete` |
-| [committed-seh/](committed-seh/README.md) | `.seh/` committed in the consumer repo (pinned seh version, working fresh clone); only per-user and per-clone files stay local. | `Planning: complete` |
 
 ## Not approved, for later
 

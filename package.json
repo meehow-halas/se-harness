@@ -1,6 +1,6 @@
 {
   "name": "se-harness",
-  "version": "3.0.0",
+  "version": "3.0.1",
   "description": "SE Harness: a software engineering layer for AI coding assistants",
   "bin": {
     "seh": "./src/cli.js"
