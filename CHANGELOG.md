@@ -8,6 +8,7 @@ All notable changes to `se-harness` (`seh`). Format: [Keep a Changelog](https://
 
 - `/<prefix>designit` is available in any project and is offered in any conversation that turns to UI: a screen or flow to design, a review of a screen, a UX question, a change to a flow or its states, layout or visual questions. Trigger widened from "design from scratch" only.
 - `references/AGENTS.md`: routing rule. A UI question in any conversation offers `/<prefix>designit` (not started).
+- Reviewer archives a task's files on acceptance: `docs/features/<task>.feature.md`, `docs/prompt/<task>.prompt.md` and `docs/feature-log/<task>.log.md` move to `docs/archive/features/`, `docs/archive/prompt/` and `docs/archive/feature-log/` before the commit (plain move; also without git).
 - `scripts/session-spawn`: sehd session control for seh-desktop (`detect`, `start`, `list`, `get`). Multi-key fan-out (`/<prefix>planit`, `/<prefix>doit`, `/<prefix>checkit`, `/<prefix>runit`, `/<prefix>shipit`) starts child sessions through `sehd` when seh-desktop orchestration is on (`SEHD_SOCKET` set); a refusal on the first start prints the commands for the user instead.
 
 ### Changed
