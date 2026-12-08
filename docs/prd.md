@@ -440,7 +440,7 @@ Goal, phase-grain order, new dependencies, existing code to reuse, **what not to
 
 ### Log (`*.log.md`)
 
-In a log file, a table `date | agent | action | note`. Cadence, in either store: checkpoint rows are one write each, immediately, never batched: the `start` row (the Implementer’s start row, the Reviewer’s review-started row), `target:`, each user decision `Q<n>:` and each `repro:` row. Every other row (`C<id>:` accepted or stale, a skipped `should-fix`, `design:`, `D<n>:`, the run summary, any other) goes into one consolidated entry written at the end of the agent’s run, also when the run stops early (Reviewer: an accepted run writes it before the git steps, and a later failure may add one more; a run waiting for acceptance writes its held rows without the final review); each item starts its own line with its prefix (in a log file, one table row with lines joined by `<br>`). A record required before an overwrite or before asking the user (original text, `Proposed spec`, `Proposed UX section`) is written when that rule says. A checkpoint note, and each item of the consolidated entry, is at most 3 short lines: no headings, no markdown tables, facts as `path:line`, no restated spec or reasoning; the review report, those proposed blocks and quoted original text are exempt from the length.
+In a log file, a table `date | agent | action | note`. Cadence, in either store: checkpoint rows are one write each, immediately, never batched: the `start` row (the Implementer’s start row, the Reviewer’s review-started row), `target:`, each user decision `Q<n>:` and each `repro:` row. Every other row (`C<id>:` accepted or stale, a skipped `should-fix`, the per-phase Consultant verdict `C<phase>: <verdict> (pass <p>)`, each `open:` item, `design:`, `D<n>:`, the run summary, any other) goes into one consolidated entry written at the end of the agent’s run, also when the run stops early (Reviewer: an accepted run writes it before the git steps, and a later failure may add one more; a run waiting for acceptance writes its held rows without the final review); each item starts its own line with its prefix (in a log file, one table row with lines joined by `<br>`). A record required before an overwrite or before asking the user (original text, `Proposed spec`, `Proposed UX section`) is written when that rule says. A checkpoint note, and each item of the consolidated entry, is at most 3 short lines: no headings, no markdown tables, facts as `path:line`, no restated spec or reasoning; the review report, those proposed blocks and quoted original text are exempt from the length.
 
 On a tracker each entry is one write (`comment` or `set <key> log`), in plain text without a date:
 
@@ -449,7 +449,7 @@ On a tracker each entry is one write (`comment` or `set <key> log`), in plain te
 <note>
 ```
 
-`<entry kind>` is the row’s action; `Q<n>:`, `D<n>:`, `C<id>:`, `design:`, `target:` and `repro:` start the note (in the consolidated entry, their item’s line), and a “log row” on a tracker is that entry or item (entries written before 2.7.0 may hold it as a table row and are still read). A log mapped to a field appends entries separated by a blank line. A log file moved on binding is written row by row (dates dropped) and deleted after the last write succeeds. Quoted text with a table goes inside a code fence. User decisions: `Q<n>: …`. Designer decisions: `D<n>: …` (for a design file they live in that file, not in a log). A spec built from a design file has a row `design: <path>`. A task that works against a target branch (see **Target branch**) has a row `target: <branch>` (agent `implementer`, action `target`), written once by the Implementer, in the store where the log lives. Later runs (Reviewer, `/<prefix>checkit`, a `/<prefix>runit` resume) read it. A launch target that differs from the logged one is `BLOCKED: <task> targets <logged> — rerun with that branch or without a branch`. A launch target for a task with no such row whose status is past `todo` is `BLOCKED: <task> has work started without a target — rerun without a branch` (its branch may come from the base); at `todo` the row is written and the run continues. The Implementer therefore writes the row on any start with a target and no row, before it sets `in progress`. Consultant items: `C<phase>.<n>: …`. A `type: bug` task has `repro:` rows (agent `implementer`, action `reproduction`; see **Reproduction before the fix**). No second approvals file.
+`<entry kind>` is the row’s action; `Q<n>:`, `D<n>:`, `C<id>:`, `open:`, `design:`, `target:` and `repro:` start the note (in the consolidated entry, their item’s line), and a “log row” on a tracker is that entry or item (entries written before 2.7.0 may hold it as a table row and are still read). A log mapped to a field appends entries separated by a blank line. A log file moved on binding is written row by row (dates dropped) and deleted after the last write succeeds. Quoted text with a table goes inside a code fence. User decisions: `Q<n>: …`. Designer decisions: `D<n>: …` (for a design file they live in that file, not in a log). A spec built from a design file has a row `design: <path>`. A task that works against a target branch (see **Target branch**) has a row `target: <branch>` (agent `implementer`, action `target`), written once by the Implementer, in the store where the log lives. Later runs (Reviewer, `/<prefix>checkit`, a `/<prefix>runit` resume) read it. A launch target that differs from the logged one is `BLOCKED: <task> targets <logged> — rerun with that branch or without a branch`. A launch target for a task with no such row whose status is past `todo` is `BLOCKED: <task> has work started without a target — rerun without a branch` (its branch may come from the base); at `todo` the row is written and the run continues. The Implementer therefore writes the row on any start with a target and no row, before it sets `in progress`. Consultant items: `C<phase>.<n>: …`. Each Consultant pass leaves one item `C<phase>: <verdict> (pass <p>)` in the Implementer’s consolidated entry, also for `continue` with no findings; a skipped `should-fix` is `C<phase>.<n>: skipped — <reason>`. Open items of the Implementer’s close-out: `open: <item> — <category>: <evidence>` (see **Implementer**, **Close-out**). A `type: bug` task has `repro:` rows (agent `implementer`, action `reproduction`; see **Reproduction before the fix**). No second approvals file.
 
 ---
 
@@ -561,11 +561,29 @@ Conditional: runs only after a Designer run on a spec with `ui: true` (`/<prefix
 - Set status `in progress`.
 - `type: bug`: **Reproduction before the fix** (below), before phase 1.
 - Plan 2–6 phases. A phase is a coherent slice (e.g. model + tests, then API), not one file.
-- After **each** phase: launch Consultant (see below). Do not start the next phase until the Consultant protocol says `continue`.
+- After **each** phase: launch Consultant (see below), also for a small or docs-only phase. Do not start the next phase until the Consultant protocol says `continue`. Each pass leaves a `C<phase>: <verdict> (pass <p>)` item in the log (see **Log**).
+- **No stop between phases.** The run does not end or report between phases unless there is a `BLOCKED:` line or a `Q<n>` question. “Better not in one go” or “needs reading more files” is not a stop.
 - Do not edit `CHANGELOG.md`, even when project rules ask for a changelog line with every change; the Reviewer records the change after acceptance.
 - Unclear spec: follow Questions; do not invent architecture beyond that.
 - If the **project** test/lint command fails on code they did not touch: stop and tell the user. Do not label it unrelated and continue.
-- When all phases have `continue`, set status `implemented`. The Reviewer moves it to `in review` when it starts.
+- When all phases have `continue`, run the **Close-out** (below), then set status `implemented`. The Reviewer moves it to `in review` when it starts.
+
+#### Close-out
+
+Mandatory before `implemented`, in every mode and after every Reviewer fix round. No script checks it; the Reviewer does (see **Reviewer**, close-out check).
+
+1. **Requirements and AC.** Every requirement and acceptance criterion of the spec is `met` with evidence produced after the last change (test name, command with output, or measurement), or it is an open item.
+2. **Consultant.** Every phase has a Consultant verdict in the log. Every `should-fix` is applied, or skipped with an allowed reason (see **Consultant**).
+3. **Open items**, closed list of categories:
+   - `decision Q<n>`: asked of the user (`interactive`, or a critical decision in `critical`) and recorded; in `autonomous` the recorded decision.
+   - `environment`: the attempt (command or steps with real output) and which verification lesson was read, or that none exists.
+   - `deferred`: cites the spec line or the PRD **Deferred** entry that puts it out of scope.
+   - `pre-existing`: a project check fails on code this task did not touch; the evidence is the same check on the base with its output. The stop above then applies. It is not repeated as “probably pre-existing” in later reports.
+   Anything else is done before `implemented`. Not reasons: “v1 limit”, “cosmetic”, “cheap”, “out of scope” without a citation, “in a later phase”, “needs reading more files”.
+4. **Claims of impossibility or absence** (“cannot run”, “not installed”, “no tsconfig”, “no access”, “needs a manual session”): before writing one, the Implementer reads the verification lessons (`docs/lessons/`, group `general`), the project’s scripts (`package.json` or equivalent) and `command -v <tool>`, then tries at least one way. A tool that must be installed is a `decision` (ask; in `autonomous` the choice is recorded), not `environment`.
+5. **“Fixed” / “works”** only with evidence produced after the change. Otherwise the item is open (unverified) and goes through point 3.
+6. **New verification method.** A way to verify that no lesson describes (for example starting the app with CDP, a live CLI run): the report offers `/<prefix>learnthelesson`. With `agents.lessons.enabled: false` the method is only recorded in the log.
+7. **Log and report.** Each open item is one item of the consolidated entry: `open: <item> — <category>: <evidence>`. The report lists open items with the same categories. Handed-off work (the change record, done by the Reviewer) is not an open item: it is reported under “handed off”.
 
 #### Reproduction before the fix
 
@@ -615,10 +633,12 @@ notes:
 VERDICT: rework | continue
 ```
 
-- `must-fix`: correctness, tests broken **by this phase**, generated-rule violations that are objective (e.g. forbidden API, missing test for new behaviour). In a docs task also: a docs build or link check broken by this phase, a statement that contradicts the source of truth, a code sample or command that does not match the source of truth (judged by reading; the Consultant does not execute it). These can block the phase.
-- `should-fix`: naming, duplication, structure. Never block. Implementer may apply or skip; skipped items get one line in the consolidated entry.
+- `must-fix`: correctness (a wrong result on valid input, even a rare one, is `must-fix`, not `should-fix`), tests broken **by this phase**, generated-rule violations that are objective (e.g. forbidden API, missing test for new behaviour). In a docs task also: a docs build or link check broken by this phase, a statement that contradicts the source of truth, a code sample or command that does not match the source of truth (judged by reading; the Consultant does not execute it). These can block the phase.
+- `should-fix`: naming, duplication, structure. Never block. The Implementer applies them by default. A skip needs one reason from a closed list: it contradicts the spec; it is outside this phase’s files; it reopens an Architect decision. A skipped item gets one line in the consolidated entry with that reason (`C<phase>.<n>: skipped — <reason>`). “Cosmetic”, “cheap”, “acceptable for v1” or “later” is not a reason.
 - `notes`: observations. Never block.
 - `VERDICT: rework` only when at least one `must-fix` is open. Otherwise `continue`.
+- No “acceptable for v1”, “acceptable if noted” or equivalent without citing the spec or PRD **Deferred**.
+- Project checks come from the project’s scripts (`package.json` or equivalent); “no tsconfig” without reading the scripts is not a finding.
 
 Ids are stable for the phase (`C2.1` stays `C2.1` on pass 2).
 
@@ -656,11 +676,20 @@ phase work → Consultant pass 1
 - `critical`: if tests **this phase changed or added** still fail → stop (not taste; the phase is broken). The reproducing test of a bug task does not count while it is expected to fail (see **Reproduction before the fix**). Otherwise accept debt, record, continue.
 - `autonomous`: same as critical.
 
-Reviewer **does not** turn leftover `should-fix` into ❌. Reviewer **may** ❌ leftover `must-fix` when it actually misses an acceptance criterion. Quality leftovers that are not AC stay in the log.
+Reviewer turns a `should-fix` skipped without an allowed reason into ❌; one skipped with an allowed reason is not ❌. Reviewer **may** ❌ leftover `must-fix` when it actually misses an acceptance criterion. Quality leftovers that are not AC stay in the log.
 
 ### Reviewer
 
-Checks the finished implementation against the spec, and in a `type: bug` task also the reproduction evidence. Not formatting, not Consultant’s `should-fix` list.
+Checks the finished implementation against the spec, and in a `type: bug` task also the reproduction evidence, and the Implementer’s close-out. Not formatting; it does not judge the content of a `should-fix`, only whether it was applied or skipped with an allowed reason.
+
+The Reviewer runs the project’s test and typecheck scripts (`package.json` or equivalent; for documentation also its docs build, prose lint and link check) in every round. A failure on code nobody on this task touched stays a stop, not an ❌.
+
+**Close-out check** (every task; the Reviewer is the challenger). ❌, each starting a fix round:
+
+- An `open:` item with no allowed category, or missing any part of the evidence its category requires (for `environment` both the attempt with real output and the verification lesson read or that none exists). The Reviewer first probes the claim cheaply and read-only (`command -v`, the project’s scripts, the verification lessons, file existence); a disproved claim is ❌ with that evidence (“says X is impossible: `<command>` shows it is available”).
+- A requirement or AC that is neither `met` with evidence nor an open item in an allowed category, including an AC marked “unverified” with no attempt. A requirement listed under open items is not accepted with status `done`.
+- A phase with no Consultant verdict in the log.
+- A `should-fix` skipped without an allowed reason.
 
 **Reproduction evidence** (`type: bug`):
 
@@ -944,11 +973,15 @@ Target branch (see **Target branch**): the launch target, else the logged one. T
 4. Open ❌ → Implementer with those items only, then Reviewer again (max 3).
 5. Interactive: stop on agent questions. Critical/autonomous: clean review = PR URL (or, with a git operation disabled, what is left to the user); do not merge unless launched as a fan-out child with `Auto-merge: yes`. Autonomous: the final report lists decisions and asks nothing.
 
-Do not pause between stages when there is no question and no stop. Report once at the end or at the first stop.
+Do not pause between stages when there is no question and no stop. Report once at the end or at the first stop. The session runs the Implementer inline and does not end or report between its phases either (see **Implementer**, no stop between phases).
+
+The final report (also at a stop) lists the Implementer's open items with their close-out category and evidence, and the Reviewer's verdict on each (❌ with its evidence when a close-out ❌ names it, otherwise accepted); a "handed off" list (the change record to the Reviewer); each ❌ of the Reviewer's close-out check with its evidence; and the Implementer's `/<prefix>learnthelesson` offer for a new verification method, when there is one.
 
 ### `/<prefix>doit` and `/<prefix>checkit` (one or many)
 
 The user may name one basename/issue key or several. For each task the parent: resolves the spec, enforces `depends` (unmet `depends` stops **that** task; siblings continue), runs `start-task` from the launch checkout, and launches the role with `Worktree: <abs>` from the script output. With a target branch (see **Target branch**) the parent runs `start-task … --target <branch>` and adds `Target branch: <branch>`. For both skills, a task with `ui: true` and no **UX/UI decisions** section in its spec stops with `BLOCKED: <KEY> needs the Designer stage — run /<prefix>planit <KEY>` (that task only; siblings continue). N>1: in parallel when the runtime allows; otherwise sequential, still one worktree per task. Git disabled: always sequential, no `start-task`, no `Worktree:`. `worktree` disabled: always sequential, in the launch checkout. A `Q<n>` or interactive acceptance on one task does not stop siblings; the parent asks the user and resumes that child. Interactive acceptance is per task. Overlapping product files across parallel tasks are not a stop.
+
+Reports. `/<prefix>doit` does not end or report between the Implementer's phases (it runs the Implementer inline; only `BLOCKED:` or `Q<n>` ends a task early). Its report per task: status, Consultant verdict per phase, **open items** with their close-out category (`decision Q<n>`, `environment`, `deferred`, `pre-existing`) and evidence (an item without them is shown marked so), a **handed off** list (the change record to the Reviewer), and the `/<prefix>learnthelesson` offer for a new verification method, when there is one. `/<prefix>checkit` lists each ❌ of the Reviewer's close-out check on its own, with the challenged item and the Reviewer's evidence.
 
 ### `/<prefix>scopeit`
 
@@ -964,7 +997,7 @@ Creates or updates the project PRD. It is a work skill: the guard is the same as
 
 Turns what the conversation taught into project lessons, so agents do not repeat the same mistakes in this project. It is a work skill (same guard as the others), with one exception: it stays model-invocable.
 
-**Trigger.** Intent, in any language, not commands: a user correction, finished review fixes, a resolved conflict or CI failure with a clear cause, a mistake repeated in the session, an explicit “remember this”. On its own initiative it only proposes. Nothing is written without acceptance. The acceptance table talks to the user in their language; the skill, templates and lesson bodies are in English.
+**Trigger.** Intent, in any language, not commands: a user correction, finished review fixes, a resolved conflict or CI failure with a clear cause, a mistake repeated in the session, an explicit “remember this”, an Implementer that verified in a way no lesson describes (close-out, new verification method). On its own initiative it only proposes. Nothing is written without acceptance. The acceptance table talks to the user in their language; the skill, templates and lesson bodies are in English.
 
 **Storage.** A lesson is stored where it works best for its purpose:
 
@@ -972,7 +1005,8 @@ Turns what the conversation taught into project lessons, so agents do not repeat
 |---------|-----------|
 | Code (language, framework, tests) | Path-scoped lesson in the framework group |
 | Domain or module knowledge | **In this project** section of the lesson for that area (group `domain-<area>`) |
-| Project convention (naming, characters, commit language), agent behaviour, commands | Group `general`, always loaded |
+| Project convention (naming, characters, commit language), agent behaviour, commands | Group `general`, always loaded (in a workspace: loaded for that project's files only) |
+| Verification recipe (how to run the app, live CLIs, check scripts) | Group `general`, topic such as `verification`; the project's commands go in **In this project** |
 | One seh role only | `agents.roles.<role>.rules` (reviewer: `checklist`) in `harness.config.json` |
 | UX | `docs/designs/ux-conventions.md` |
 | One-off decision of a single PR | Not a lesson: nothing is written |

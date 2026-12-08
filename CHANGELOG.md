@@ -2,6 +2,22 @@
 
 All notable changes to `se-harness` (`seh`). Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions: [Semantic Versioning](https://semver.org/).
 
+## [3.2.0] - 2026-12-08
+
+### Added
+
+- Implementer **Close-out**, mandatory before `implemented` in every mode and after every Reviewer fix round: every requirement and AC is `met` with evidence produced after the last change, or an open item in a closed list of categories (`decision Q<n>`, `environment` with the attempt and the verification lesson read, `deferred` citing the spec or PRD **Deferred**, `pre-existing` with the same check run on the base). Claims of impossibility or absence ("cannot run", "not installed", "no tsconfig") need the verification lessons, the project's scripts, `command -v` and one attempt first; "fixed" needs evidence after the change. Open items are logged as `open: <item> — <category>: <evidence>`; handed-off work (the change record) is reported apart.
+- Reviewer **Close-out check** (the Reviewer is the challenger): ❌ for an open item without an allowed category or without the full evidence that category requires (for `environment`: the attempt and the verification lesson read or that none exists; after a cheap read-only probe of the claim), a requirement or AC neither met nor open in an allowed category, a phase without a Consultant verdict item `C<phase>: <verdict> (pass <p>)` in the log, or a `should-fix` skipped without an allowed reason. The Reviewer runs the project's test and typecheck scripts in every round.
+- Verification lessons: `/<prefix>learnthelesson` stores a verification recipe (how to run the app, live CLIs, check scripts) in group `general` (topic such as `verification`, commands under **In this project**), and offers it when a run verified in a way no lesson describes. The Implementer reads them before claiming something cannot be verified and offers `/<prefix>learnthelesson` for a new method (with `agents.lessons.enabled: false` it only logs it).
+- `/<prefix>doit` and `/<prefix>runit` reports list the Implementer's open items with category and evidence and a "handed off" list; `/<prefix>checkit` and the `/<prefix>runit` Reviewer stage list each close-out ❌ with its evidence.
+
+### Changed
+
+- Consultant `should-fix` is applied by default. A skip needs one reason from a closed list (contradicts the spec; outside the phase's files; reopens an Architect decision), logged as `C<id>: skipped — <reason>`; "cosmetic", "cheap", "acceptable for v1" or "later" are not reasons.
+- Consultant: a wrong result on valid input is `must-fix`; no "acceptable for v1" unless the spec or PRD **Deferred** says so. It may read the project's scripts, the spec and the PRD **Deferred** list to cite them.
+- Implementer: a Consultant pass for every phase, also a small or docs-only one, logged per phase. No stop between phases: only `BLOCKED:` or `Q<n>` ends the run early; the same rule is stated in `/<prefix>doit` and `/<prefix>runit`, which run the Implementer inline.
+- `/<prefix>learnthelesson` Storage table: `general` lessons are always loaded, in a workspace only for that project's files (wording; matches the existing workspace rendering).
+
 ## [3.1.0] - 2026-12-07
 
 ### Added

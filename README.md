@@ -2,7 +2,7 @@
 
 **SE Harness** is a software engineering (SE) layer for an AI coding assistant. Supported hosts in this version are **Claude Code**, **Cursor Agent**, **OpenCode**, **Codex**, and **OMP** (oh-my-pi, `omp`). It ships **skills**, **agents**, **rule packs**, and a **small CLI** so a project can specify, implement (with a quality loop), and review work without each agent inventing its own process.
 
-One path: request → spec → implementation with quality feedback → review against the spec.
+One path: request → spec → implementation with quality feedback → review against the spec and of what the implementation left open.
 
 The same path covers **docs-as-code**: documentation kept in the repo and built by MkDocs or Docusaurus, alone or next to application code. Setup adds docs rule packs, and a documentation task is checked with the project’s own docs checks. Details: [Docs-as-code projects](docs/guide/setup.md#docs-as-code-projects).
 

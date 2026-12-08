@@ -6,9 +6,9 @@ Source: conversation 2026-12-08, analysis of `/_doit` sessions 027–037 in se-h
 ## Stages
 | NN | Stage | Executor | Status | Verification |
 |----|-------|----------|--------|--------------|
-| 01 | [PRD and agents: close-out, challenge, should-fix](01-prd-and-agents.md) | agent | planned | `npm test`; grep for old rules in `docs/prd.md` and `agents/`; trace of 3 cases (037 C1.3, 035 Electron, 029 phase 2) ends as must-fix / ❌ |
-| 02 | [Skills, lessons, CHANGELOG, 3.2.0](02-skills-and-release.md) | agent | planned | `npm test`; `package.json` 3.2.0; trace `/_doit` and `/_checkit` reports with an `environment` item without evidence |
-| 03 | [Guide and README](03-guide-and-readme.md) | agent | planned | `grep -rn "may apply or skip" docs/guide README.md` empty; guide/README vs PRD contradiction check |
+| 01 | [PRD and agents: close-out, challenge, should-fix](01-prd-and-agents.md) | agent | done | `npm test`; grep for old rules in `docs/prd.md` and `agents/`; trace of 3 cases (037 C1.3, 035 Electron, 029 phase 2) ends as must-fix / ❌ |
+| 02 | [Skills, lessons, CHANGELOG, 3.2.0](02-skills-and-release.md) | agent | done | `npm test`; `package.json` 3.2.0; trace `/_doit` and `/_checkit` reports with an `environment` item without evidence |
+| 03 | [Guide and README](03-guide-and-readme.md) | agent | done | `grep -rn "may apply or skip" docs/guide README.md` empty; guide/README vs PRD contradiction check |
 
 Order: 01 → 02 → 03.
 
