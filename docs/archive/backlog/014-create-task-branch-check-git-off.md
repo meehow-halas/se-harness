@@ -20,3 +20,4 @@ create-task sprawdza branch, na którym jest implementacja, nawet gdy git jest w
 
 ## History
 - 2026-12-10: created
+- 2026-12-12: moved to plan commit-current-branch (create-task = `commit-task`)

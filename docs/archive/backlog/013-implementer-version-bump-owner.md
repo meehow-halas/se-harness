@@ -20,3 +20,4 @@ doit/implementer pyta usera o bump wersji. Bump powinien zależeć od zaliczenia
 
 ## History
 - 2026-12-10: created
+- 2026-12-12: zamknięte, nie błąd produktu (bump tylko w CLAUDE.md repo)
