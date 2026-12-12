@@ -38,3 +38,4 @@ Zaparkowane: wykracza poza etap 01 (nowa reguła, nie poprawka tekstu); część
 
 ## History
 - 2026-12-12: created
+- 2026-12-12: moved to plan close-out-gaps (luki 1, 3, 4; luki 2 i 5 poza zakresem)

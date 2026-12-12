@@ -25,3 +25,4 @@ Gdy user prosi o branch dla taska przy wyłączonym worktree, create-task nadal 
 
 ## History
 - 2026-12-10: created
+- 2026-12-12: zamknięte jako superseded przez plan commit-current-branch (create-task = `commit-task`; skill `create-task` nie istnieje w repo)
