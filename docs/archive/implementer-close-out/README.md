@@ -1,6 +1,6 @@
 # Implementer close-out (no early give-up)
 Goal: The Implementer finishes what it can before `implemented` instead of leaving doable items as "not done". Every open item has an allowed category and evidence of an attempt, and the Reviewer rejects (❌) any item that has neither.
-Planning: draft
+Planning: complete
 Source: conversation 2026-12-08, analysis of `/_doit` sessions 027–037 in se-harness-desktop (about 120 open items; about 35 user pushes, almost all done in one turn; more than 10 real bugs found only after a push)
 
 ## Stages
