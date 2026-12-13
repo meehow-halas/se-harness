@@ -17,6 +17,7 @@ All notable changes to `se-harness` (`seh`). Format: [Keep a Changelog](https://
 - Consultant: a wrong result on valid input is `must-fix`; no "acceptable for v1" unless the spec or PRD **Deferred** says so. It may read the project's scripts, the spec and the PRD **Deferred** list to cite them.
 - Implementer: a Consultant pass for every phase, also a small or docs-only one, logged per phase. No stop between phases: only `BLOCKED:` or `Q<n>` ends the run early; the same rule is stated in `/<prefix>doit` and `/<prefix>runit`, which run the Implementer inline.
 - `/<prefix>learnthelesson` Storage table: `general` lessons are always loaded, in a workspace only for that project's files (wording; matches the existing workspace rendering).
+- `/<prefix>planit` **Launch Critic**: the Critic and the one Designer revision run without asking the user first in every mode (wording; the step already said "every mode").
 
 ## [3.1.0] - 2026-12-07
 
