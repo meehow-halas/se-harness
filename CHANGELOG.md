@@ -2,6 +2,17 @@
 
 All notable changes to `se-harness` (`seh`). Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions: [Semantic Versioning](https://semver.org/).
 
+## [3.3.0] - 2026-12-13
+
+### Added
+
+- `/<prefix>designit` recognises a UI change to an unfinished task (named by the user, or the one the conversation planned, built or reviewed) and has the Designer write it into that task's spec, in the task worktree when there is one, instead of a separate design file. Log row `ux change:`; a review older than it no longer counts and the Reviewer round limit counts from it. A finished task gets a design file and a follow-up task; an unclear case is one question (autonomous: a design file).
+- Design files are archived with their tasks: the Architect records the tasks in the file's `tasks` line, and after acceptance the Reviewer runs the new `scripts/archive-design`, which moves the file to `docs/archive/designs/` when no other unfinished task uses it.
+
+### Changed
+
+- `/<prefix>planit` **Launch Critic**: the Critic and the one Designer revision run without asking the user first in every mode (wording; the step already said "every mode").
+
 ## [3.2.0] - 2026-12-08
 
 ### Added
@@ -17,12 +28,6 @@ All notable changes to `se-harness` (`seh`). Format: [Keep a Changelog](https://
 - Consultant: a wrong result on valid input is `must-fix`; no "acceptable for v1" unless the spec or PRD **Deferred** says so. It may read the project's scripts, the spec and the PRD **Deferred** list to cite them.
 - Implementer: a Consultant pass for every phase, also a small or docs-only one, logged per phase. No stop between phases: only `BLOCKED:` or `Q<n>` ends the run early; the same rule is stated in `/<prefix>doit` and `/<prefix>runit`, which run the Implementer inline.
 - `/<prefix>learnthelesson` Storage table: `general` lessons are always loaded, in a workspace only for that project's files (wording; matches the existing workspace rendering).
-
-## [3.2.1] - 2026-12-13
-
-### Changed
-
-- `/<prefix>planit` **Launch Critic**: the Critic and the one Designer revision run without asking the user first in every mode (wording; the step already said "every mode").
 
 ## [3.1.0] - 2026-12-07
 

@@ -63,7 +63,9 @@ write the spec for the login screen, using docs/designs/login-screen.design.md
 
 5. The Architect writes the spec with `ui: true` and takes the UX decisions and `UX:` criteria from that file. The log gets a row `design: docs/designs/login-screen.design.md`. The Designer does not run again: the UX section is already there.
 
-To change the design later, ask for the change and name `docs/designs/login-screen.design.md` (`/_designit`). A run request takes the same design file as a spec request. If the task already has a spec, ask for it to be rebuilt from the design file first.
+Once the task is built, remarks on its screens belong to that task: ask for the change in the same conversation, or name the task (`/_designit`). It goes into the task's spec, not into a new file, until the task is finished. The design file is archived to `docs/archive/designs/` with the last task built from it.
+
+To change the design file itself before that, ask for the change and name `docs/designs/login-screen.design.md` (`/_designit`). A run request takes the same design file as a spec request. If the task already has a spec, ask for it to be rebuilt from the design file first.
 
 Why: the UX is worked out on its own, without the requirements and the tracker. The file stays in the repo. The Architect uses it only when you name it, so nothing picks up a half-finished design by itself.
 
