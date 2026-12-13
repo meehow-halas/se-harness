@@ -96,11 +96,12 @@ implement MT-01
 1. `/_doit` checks that `MT-01` has a spec and a prompt. If not: `BLOCKED: run /_planit MT-01 first`.
 2. It checks `depends`: every task this one depends on must already be `done`. Otherwise `MT-01` stops, because building on missing code would fail later.
 3. `start-task` creates the worktree and branch `MT-01` from the base branch. Your checkout stays as it is.
-4. The Implementer sets `in progress`, splits the work into 2–6 phases and builds them one by one.
-5. After each phase the **Consultant** checks code quality on that phase only. Serious findings (`must-fix`) are fixed before the next phase; smaller ones may be skipped with a log line.
-6. At the end the status is `implemented`. No review, no commit, no PR yet. `/_doit` suggests the review as the next step.
+4. The Implementer sets `in progress`, splits the work into 2–6 phases and builds them one by one, without stopping between phases. Only a question or a `BLOCKED:` line ends the run early (a project check failing on code the task did not touch is such a stop).
+5. After each phase the **Consultant** checks code quality on that phase only. Serious findings (`must-fix`) are fixed before the next phase. Smaller ones (`should-fix`) are applied too; one is skipped only when it contradicts the spec, lies outside the phase's files, or reopens an Architect decision, with that reason in the log.
+6. Before it finishes, the Implementer runs a [close-out](workflow.md#close-out): every requirement and acceptance criterion is met with evidence, or stays an open item with a category and the evidence that category needs: `decision Q<n>` (the question and the recorded answer), `environment` (the attempt with its real output), `deferred` (the spec line or PRD **Deferred** entry), `pre-existing` (the same check run on the base; the run then stops and tells you). "Can't run the app" without a try is not an open item; it is work still to do.
+7. At the end the status is `implemented`. No review, no commit, no PR yet. The report lists the open items with their category and evidence, and what was handed off to the Reviewer (the change record). `/_doit` suggests the review as the next step.
 
-Why: implementation and review are different jobs. The Consultant judges *how* the code is written; the Reviewer later judges *whether it matches the spec*.
+Why: implementation and review are different jobs. The Consultant judges *how* the code is written; the Reviewer later judges *whether it matches the spec* and challenges what the Implementer left open.
 
 ### Implement two tasks
 
@@ -125,8 +126,8 @@ review MT-01
 *Answered by `/_checkit`.*
 
 1. The status must be `implemented` (or `in review` on a later round).
-2. The Reviewer sets `in review` and compares the code with the spec: each requirement and acceptance criterion, met or not.
-3. It reports ✅ (matches), ⚠️ (note, nothing to fix) and ❌ (misses the spec).
+2. The Reviewer sets `in review`, runs the project's tests and typecheck, and compares the code with the spec: each requirement and acceptance criterion, met or not. It also checks the Implementer's close-out: an open item without an allowed category or evidence, a phase without a Consultant verdict, or a `should-fix` skipped without an allowed reason. It probes a claim like "cannot run" itself before it accepts it.
+3. It reports ✅ (matches), ⚠️ (note, nothing to fix) and ❌ (misses the spec or fails the close-out check). Each close-out ❌ comes with its evidence, for example "says the app cannot run: `npm run dev` starts it".
 4. With ❌, the status goes back to `in progress`; ask for `MT-01` to be implemented again to fix those items only.
 5. With no ❌, interactive mode waits for your "accept". Then the Reviewer writes the final review to the log, sets `done`, adds a `CHANGELOG.md` line, commits, pushes and opens the PR, and removes the worktree.
 6. You merge the PR on GitHub. The task is already `done` and needs nothing more from SE Harness.
@@ -193,7 +194,7 @@ take MT-01 from start to PR, don't ask me
 1. "Don't ask me" means `autonomous`: no question to you at any stage.
 2. If `MT-01` has no spec yet, the Architect writes one from the tracker item and your words, and decides open points itself (each one logged as `Q<n>` with its reason).
 3. Implementer, Consultant and Reviewer run as above. A clean review counts as acceptance, so the PR opens without waiting.
-4. The final report lists the decisions the agents took, as facts. To change one, give a new request.
+4. The final report lists the decisions the agents took, as facts, the open items with their category, evidence and the Reviewer's verdict, each close-out ❌ with its evidence, what was handed off, and a `/_learnthelesson` offer when the Implementer found a new way to verify. To change a decision, give a new request.
 5. You merge the PR on GitHub.
 
 If the Architect finds that `MT-01` needs another task that is not `done` yet, the run stops right after the spec: `BLOCKED: depends on MT-02 — rerun /_runit MT-01 after MT-02 is merged`. The spec stays, so the rerun starts at the Implementer, in a fresh worktree that already contains the merged `MT-02` code.

@@ -23,6 +23,7 @@ On **intent**, in any language, not on a command. For example:
 - review comments have been fixed;
 - a merge conflict or CI failure with a clear cause has been resolved;
 - the same mistake repeats in a session;
+- the Implementer verified in a way no lesson describes (for example started the app with CDP, or ran a live CLI) and offers it at the end of its report;
 - you say "remember this".
 
 This is the one work skill the assistant may start on its own. On its own initiative it **only proposes**: it finishes the work in hand, then offers the lesson in one line at the end of its reply. No table and no writes until you want it, and the same lesson is offered once. You can also ask for it directly:
@@ -39,7 +40,8 @@ It is stored where it works best for its purpose:
 |---------|-----------|
 | Code (language, framework, tests) | Path-scoped lesson in the framework group |
 | Domain or module knowledge | **In this project** section of the lesson for that area (group `domain-<area>`) |
-| Project convention (naming, characters, commit language), agent behaviour, commands | Group `general`, always loaded |
+| Project convention (naming, characters, commit language), agent behaviour, commands | Group `general`, always loaded (in a workspace: loaded for that project's files only) |
+| Verification recipe (how to run the app, live CLIs, check scripts) | Group `general`, topic such as `verification`; the project's commands go in **In this project** ([below](#verification-recipes)) |
 | One agent role only | `agents.roles.<role>.rules` (reviewer: `checklist`) in `harness.config.json` |
 | UX | `docs/designs/ux-conventions.md` |
 | One-off decision of a single pull request | Not a lesson: nothing is written |
@@ -96,6 +98,39 @@ Regenerating rule packs keeps your lessons: `/_setit-se` replaces only `seh-*` f
 | List lessons | Grouped list; points out an index line without a file, or the reverse |
 | Change or merge lessons | Before and after, written after your OK, then rendered |
 | Remove a lesson | Shows what goes; after your OK deletes the file and its index line, then renders |
+
+## Verification recipes
+
+A verification recipe says how to check a change in this project: how to start the app, which live CLI to run, which check scripts exist. It is a `general` lesson, so every agent has it loaded. The Implementer reads these lessons before it claims something cannot be verified ("cannot run the app", "no typecheck"), and the Reviewer reads them to probe such a claim. When the Implementer verifies in a new way, its report offers `/_learnthelesson` for it (with lessons off it only logs the method).
+
+The **Rule** stays project-agnostic; the commands go in **In this project**:
+
+```markdown
+---
+group: general
+topic: verification
+---
+
+# Verification
+
+## Rule
+
+- Verify UI changes in the running app, not only by reading the code.
+- Run the project's typecheck script before reporting a change as done.
+
+## Why
+
+- Reading code missed broken screens; type errors surfaced only in CI.
+
+## In this project
+
+- Start the Electron app with a debug port: `npm run dev -- --remote-debugging-port=9222 --user-data-dir=/tmp/app-test`, then drive it over CDP.
+- Typecheck: `npm run typecheck`.
+
+## Evidence
+
+- Implementer report: "cannot run Electron" — the app started with the command above.
+```
 
 ## Turning lessons off
 
