@@ -15,6 +15,10 @@ All notable changes to `se-harness` (`seh`). Format: [Keep a Changelog](https://
 - The per-phase file-scope reason for skipping a `should-fix` is replaced by "a file this task does not change" (a note on a file changed in another phase of the task is fixed); "contradicts the spec" and "reopens an Architect decision" need a spec quote or `path:line`.
 - `/<prefix>planit` **Launch Critic**: the Critic and the one Designer revision run without asking the user first in every mode (wording; the step already said "every mode").
 
+### Fixed
+
+- With `agents.git.worktree` off and no seh worktree for the task, a requested `commit-task`, `push-task` or `open-pr` uses the checked-out branch whatever its name (was `BLOCKED: checkout is <x>, not task branch <task>`); `open-pr --target` never takes the base or the target as head. On the base branch `commit-task` still creates the task branch, and a detached HEAD is still `BLOCKED:`.
+
 ## [3.2.0] - 2026-12-08
 
 ### Added
