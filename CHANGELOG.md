@@ -19,6 +19,12 @@ All notable changes to `se-harness` (`seh`). Format: [Keep a Changelog](https://
 
 - With `agents.git.worktree` off and no seh worktree for the task, a requested `commit-task`, `push-task` or `open-pr` uses the checked-out branch whatever its name (was `BLOCKED: checkout is <x>, not task branch <task>`); `open-pr --target` never takes the base or the target as head. On the base branch `commit-task` still creates the task branch, and a detached HEAD is still `BLOCKED:`.
 
+## [3.2.1] - 2026-12-13
+
+### Changed
+
+- `/<prefix>planit` **Launch Critic**: the Critic and the one Designer revision run without asking the user first in every mode (wording; the step already said "every mode").
+
 ## [3.2.0] - 2026-12-08
 
 ### Added
