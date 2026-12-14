@@ -295,20 +295,139 @@ describe("agents.git: --user-request", () => {
     });
   });
 
-  test("worktree off: a requested commit on another branch is BLOCKED", () => {
+  const OTHER = "feature/login-fix";
+  const branchNames = (dir) =>
+    git(dir, ["branch", "--format=%(refname:short)"]).stdout.trim().split("\n").sort();
+  const remoteRefs = (bare) =>
+    git(bare, ["for-each-ref", "--format=%(refname)", "refs/heads"]).stdout.trim().split("\n");
+
+  test("worktree off: a requested commit on the checked-out branch commits there, no branch made", () => {
     launchFixture(OPS, ({ cwd, bare }) => {
-      git(cwd, ["checkout", "-q", "-b", "mine"]);
+      git(cwd, ["checkout", "-q", "-b", OTHER]);
+      git(cwd, ["branch", TASK]);
+      const head = revParse(cwd, "HEAD");
+      const taskRef = revParse(cwd, TASK);
+      const baseRef = revParse(cwd, "trunk");
+      writeFile(cwd, "other.txt", "other\n");
+      const parsed = assertOk(runScript("commit-task", [TASK, ...WORDS, "work.txt"], { cwd }));
+      assert.equal(parsed.fields.branch, OTHER);
+      assert.equal(branchOf(cwd), OTHER);
+      assert.equal(revParse(cwd, `${OTHER}~1`), head);
+      assert.equal(git(cwd, ["show", "--name-only", "--format=", OTHER]).stdout.trim(), "work.txt");
+      assert.equal(revParse(cwd, TASK), taskRef);
+      assert.equal(revParse(cwd, "trunk"), baseRef);
+      assert.deepEqual(branchNames(cwd), [TASK, OTHER, "trunk"]);
+      assert.equal(git(cwd, ["status", "--porcelain"]).stdout, "?? other.txt\n");
+      assert.equal(remoteRefs(bare).length, 1);
+    });
+  });
+
+  test("worktree off: push-task and open-pr use the checked-out branch, not <task> or the base", () => {
+    launchFixture(OPS, ({ cwd, bare }) => {
+      git(cwd, ["checkout", "-q", "-b", OTHER]);
+      git(cwd, ["branch", TASK]);
+      assertOk(runScript("commit-task", [TASK, ...WORDS, "work.txt"], { cwd }));
+      assertOk(runScript("push-task", [TASK, ...WORDS], { cwd }));
+      assert.deepEqual(remoteRefs(bare), [`refs/heads/${OTHER}`, "refs/heads/trunk"]);
+      assert.equal(revParse(bare, `refs/heads/${OTHER}`), revParse(cwd, OTHER));
+      assert.equal(revParse(bare, "refs/heads/trunk"), revParse(cwd, "trunk"));
+      const stub = gh(cwd);
+      assertOk(runScript("open-pr", [TASK, "--title", "T", ...WORDS], { cwd, env: stub.env }));
+      assert.deepEqual(
+        stub.log().find((a) => a[1] === "create"),
+        ["pr", "create", "--base", "trunk", "--head", OTHER, "--title", "T"]
+      );
+    });
+  });
+
+  test("worktree off: open-pr --target uses the checked-out branch as head and the target as base", () => {
+    launchFixture(OPS, ({ cwd }) => {
+      git(cwd, ["checkout", "-q", "-b", OTHER]);
+      git(cwd, ["branch", "release"]);
+      const stub = gh(cwd);
+      assertOk(
+        runScript("open-pr", [TASK, "--target", "release", "--title", "T", ...WORDS], {
+          cwd,
+          env: stub.env,
+        })
+      );
+      assert.deepEqual(
+        stub.log().find((a) => a[1] === "create"),
+        ["pr", "create", "--base", "release", "--head", OTHER, "--title", "T"]
+      );
+    });
+  });
+
+  test("worktree off: on the base branch the head is <task>, never the base or the target", () => {
+    launchFixture(OPS, ({ cwd, bare }) => {
+      git(cwd, ["branch", "release"]);
+      const stub = gh(cwd);
+      const flag = ["--target", "release", ...WORDS];
+      assertBlocked(runScript("open-pr", [TASK, ...flag], { cwd, env: stub.env }), /task branch ABC-7 does not exist/);
+      assertBlocked(runScript("push-task", [TASK, ...WORDS], { cwd }), /task branch ABC-7 does not exist/);
+      assert.deepEqual(stub.log(), []);
+      git(cwd, ["branch", TASK]);
+      assertOk(runScript("open-pr", [TASK, ...flag], { cwd, env: stub.env }));
+      const create = stub.log().find((a) => a[1] === "create");
+      assert.equal(create[create.indexOf("--head") + 1], TASK);
+      assert.equal(create[create.indexOf("--base") + 1], "release");
+      assertOk(runScript("push-task", [TASK, ...WORDS], { cwd }));
+      assert.equal(revParse(bare, `refs/heads/${TASK}`), revParse(cwd, TASK));
+      assert.equal(revParse(bare, "refs/heads/trunk"), revParse(cwd, "trunk"));
+    });
+  });
+
+  test("worktree off: a requested commit on a detached HEAD is BLOCKED and commits nothing", () => {
+    launchFixture(OPS, ({ cwd, bare }) => {
+      git(cwd, ["checkout", "-q", "--detach"]);
+      const head = revParse(cwd, "HEAD");
+      const before = state(cwd, bare);
+      assertBlocked(runScript("commit-task", [TASK, ...WORDS, "work.txt"], { cwd }), /detached HEAD/);
+      assert.equal(revParse(cwd, "HEAD"), head);
+      assert.equal(state(cwd, bare), before);
+    });
+  });
+
+  test("worktree off: with the task's worktree, the main checkout's branch is not used for it", () => {
+    fixture(({ cwd, bare, wt }) => {
+      commitWork(wt);
+      setOps(cwd, ops("worktree"));
+      git(cwd, ["checkout", "-q", "-b", OTHER]);
+      writeFile(cwd, "other.txt", "other\n");
       const before = state(cwd, bare);
       assertBlocked(
         runScript("commit-task", [TASK, ...WORDS, "work.txt"], { cwd }),
-        /not task branch.*check out trunk/
+        /checkout is feature\/login-fix, not task branch ABC-7/
       );
       assert.equal(state(cwd, bare), before);
-      git(cwd, ["branch", TASK]);
+      assertOk(runScript("push-task", [TASK, ...WORDS], { cwd }));
+      assert.equal(revParse(bare, `refs/heads/${TASK}`), revParse(wt, "HEAD"));
+      assert.deepEqual(remoteRefs(bare), [`refs/heads/${TASK}`, "refs/heads/trunk"]);
+    });
+  });
+
+  test("worktree on: a requested commit on another branch is still BLOCKED", () => {
+    launchFixture(["commit", "push", "pr"], ({ cwd }) => {
+      git(cwd, ["checkout", "-q", "-b", OTHER]);
+      const head = revParse(cwd, "HEAD");
       assertBlocked(
         runScript("commit-task", [TASK, ...WORDS, "work.txt"], { cwd }),
-        new RegExp(`not task branch.*check out ${TASK},`)
+        /checkout is feature\/login-fix, not task branch ABC-7/
       );
+      assert.equal(revParse(cwd, "HEAD"), head);
+    });
+  });
+
+  test("worktree off: without the flag a disabled operation on another branch is UNCHANGED", () => {
+    launchFixture(OPS, ({ cwd, bare }) => {
+      git(cwd, ["checkout", "-q", "-b", OTHER]);
+      const before = state(cwd, bare);
+      const stub = gh(cwd);
+      assertDisabled(runScript("commit-task", [TASK, "work.txt"], { cwd }), "commit");
+      assertDisabled(runScript("push-task", [TASK], { cwd }), "push");
+      assertDisabled(runScript("open-pr", [TASK], { cwd, env: stub.env }), "pr");
+      assert.equal(state(cwd, bare), before);
+      assert.deepEqual(stub.log(), []);
     });
   });
 

@@ -63,7 +63,9 @@ write the spec for the login screen, using docs/designs/login-screen.design.md
 
 5. The Architect writes the spec with `ui: true` and takes the UX decisions and `UX:` criteria from that file. The log gets a row `design: docs/designs/login-screen.design.md`. The Designer does not run again: the UX section is already there.
 
-To change the design later, ask for the change and name `docs/designs/login-screen.design.md` (`/_designit`). A run request takes the same design file as a spec request. If the task already has a spec, ask for it to be rebuilt from the design file first.
+Once the task is built, remarks on its screens belong to that task: ask for the change in the same conversation, or name the task (`/_designit`). It goes into the task's spec, not into a new file, until the task is finished. The design file is archived to `docs/archive/designs/` with the last task built from it.
+
+To change the design file itself before that, ask for the change and name `docs/designs/login-screen.design.md` (`/_designit`). A run request takes the same design file as a spec request. If the task already has a spec, ask for it to be rebuilt from the design file first.
 
 Why: the UX is worked out on its own, without the requirements and the tracker. The file stays in the repo. The Architect uses it only when you name it, so nothing picks up a half-finished design by itself.
 
@@ -97,7 +99,7 @@ implement MT-01
 2. It checks `depends`: every task this one depends on must already be `done`. Otherwise `MT-01` stops, because building on missing code would fail later.
 3. `start-task` creates the worktree and branch `MT-01` from the base branch. Your checkout stays as it is.
 4. The Implementer sets `in progress`, splits the work into 2–6 phases and builds them one by one, without stopping between phases. Only a question or a `BLOCKED:` line ends the run early (a project check failing on code the task did not touch is such a stop).
-5. After each phase the **Consultant** checks code quality on that phase only. Serious findings (`must-fix`) are fixed before the next phase. Smaller ones (`should-fix`) are applied too; one is skipped only when it contradicts the spec, lies outside the phase's files, or reopens an Architect decision, with that reason in the log.
+5. After each phase the **Consultant** checks code quality on that phase only. Serious findings (`must-fix`) are fixed before the next phase. Smaller ones (`should-fix`) are applied too; one is skipped only when it contradicts the spec, concerns a file the task does not change, or reopens an Architect decision, with that reason and its evidence (a spec line or the file path) in the log. The Implementer first writes its phase plan to the log (`phases:`), and each Consultant verdict there names the fate of every finding.
 6. Before it finishes, the Implementer runs a [close-out](workflow.md#close-out): every requirement and acceptance criterion is met with evidence, or stays an open item with a category and the evidence that category needs: `decision Q<n>` (the question and the recorded answer), `environment` (the attempt with its real output), `deferred` (the spec line or PRD **Deferred** entry), `pre-existing` (the same check run on the base; the run then stops and tells you). "Can't run the app" without a try is not an open item; it is work still to do.
 7. At the end the status is `implemented`. No review, no commit, no PR yet. The report lists the open items with their category and evidence, and what was handed off to the Reviewer (the change record). `/_doit` suggests the review as the next step.
 
@@ -126,7 +128,7 @@ review MT-01
 *Answered by `/_checkit`.*
 
 1. The status must be `implemented` (or `in review` on a later round).
-2. The Reviewer sets `in review`, runs the project's tests and typecheck, and compares the code with the spec: each requirement and acceptance criterion, met or not. It also checks the Implementer's close-out: an open item without an allowed category or evidence, a phase without a Consultant verdict, or a `should-fix` skipped without an allowed reason. It probes a claim like "cannot run" itself before it accepts it.
+2. The Reviewer sets `in review`, runs the project's tests and typecheck, and compares the code with the spec: each requirement and acceptance criterion, met or not. It also checks the Implementer's close-out: an open item without an allowed category or evidence, a phase of the logged plan without a Consultant verdict, a finding without a fate, or a `should-fix` skipped without an allowed reason or with false evidence. It probes a claim like "cannot run" itself before it accepts it.
 3. It reports ✅ (matches), ⚠️ (note, nothing to fix) and ❌ (misses the spec or fails the close-out check). Each close-out ❌ comes with its evidence, for example "says the app cannot run: `npm run dev` starts it".
 4. With ❌, the status goes back to `in progress`; ask for `MT-01` to be implemented again to fix those items only.
 5. With no ❌, interactive mode waits for your "accept". Then the Reviewer writes the final review to the log, sets `done`, adds a `CHANGELOG.md` line, commits, pushes and opens the PR, and removes the worktree.
