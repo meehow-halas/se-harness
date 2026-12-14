@@ -6,7 +6,7 @@ Source: docs/archive/backlog/014-create-task-branch-check-git-off.md
 ## Stages
 | NN | Stage | Executor | Status | Verification |
 |----|-------|----------|--------|--------------|
-| 01 | Use the current branch in commit-task, push-task, open-pr | agent | planned | `node --test scripts/git-ops.test.js`, potem testy pozostałych skryptów git |
+| 01 | Use the current branch in commit-task, push-task, open-pr | agent | done | `node --test scripts/git-ops.test.js`, potem testy pozostałych skryptów git |
 
 ## Decisions
 - Q1: "create-task" z backlogu to `commit-task`. (Logi sesji se-harness-desktop: `BLOCKED: checkout is <branch>, not task branch <task>` dla tasków 010, 031, 041, 048; `create-task` nie występuje w repo ani w logach wywołań.)
