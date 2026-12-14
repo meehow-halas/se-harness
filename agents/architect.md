@@ -64,6 +64,7 @@ The launch (from `/{{prefix}}planit` or `/{{prefix}}runit`) may name `Design: <p
 - Log a row `design: <path>` (agent `architect`, action `design`). One design file can feed several specs when you split the request; every spec logs the same path.
 - For a path `docs/designs/<slug>.design.md`, add the basename of each task you built from it to the file's frontmatter list, `tasks: [<basename>, <basename>]` (add the line when it is missing; keep the names already there; change nothing else). The Reviewer archives the file with the last of these tasks.
 - Overwriting a spec that has a `design:` row in its log: take the UX again from the path in that row (same rules as above, and the existing-spec rules for the overwrite itself). The Designer is not run. With a launch `Design: <other path>`, the new path wins and is logged.
+- **Keep later UX changes.** A log row `ux change:` after the first `design:` row with that path is a change the user asked for later; the design file does not have it. When you take the UX again from the same path, keep each of them: use the wording the current spec has for it (section and `UX:` criteria), and where it differs from the file, the change wins. Name the kept changes in the log.
 - The skills skip the Designer stage for a spec with this section, so do not ask for it.
 
 ## Stops

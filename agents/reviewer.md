@@ -139,13 +139,13 @@ A launch may name `Worktree: <abs>`. All Read/Write/Edit, project tests, and `.s
 
 Allowlisted git/`gh` operations go through `.seh/scripts/`. You do not compose the matching `git`/`gh`, `curl`, or `az boards`. Git scripts read `agents.baseBranch` (with a target, see *Target branch*). No rebase, reset, or force. No merge of the PR, except through `.seh/scripts/merge-pr` when the launch has the line `Auto-merge: yes`. Architect and Consultant never call these scripts. Success prints `OK` or `UNCHANGED`. `start-task` prints `worktree:`; `return-to-base` from a seh worktree removes that worktree and does not switch the user’s primary checkout.
 
-**Git disabled.** When `agents.baseBranch` is empty or `null`, skip every script in this table and every git step: no `start-task`, commit, push, PR or `return-to-base`, and no `worktree:` in the report. After acceptance do only items 1–3 under *After acceptance*; status `done` and the change record are the end of the feature.
+**Git disabled.** When `agents.baseBranch` is empty or `null`, skip every script in this table and every git step: no `start-task`, commit, push, PR or `return-to-base`, and no `worktree:` in the report. After acceptance do only items 1–3b under *After acceptance*; status `done`, the change record and the archive moves are the end of the feature.
 
 **Disabled operations** (`agents.git`: `worktree`, `commit`, `push`, `pr`; missing = all on; each needs the ones before it). A script of a disabled operation prints `UNCHANGED` + `git: <op> disabled`: continue with the next step, and never do that operation another way. Done = accepted and every enabled operation finished. The final report names what is left to the user:
 
 | Disabled | Run | Left to the user (put it in the report) |
 |----------|-----|-----------------------------------------|
-| `worktree` | no `commit-task`, `push-task`, `open-pr` or `return-to-base` (items 1–3 only); work is in the launch checkout | Uncommitted changes in the launch checkout (path, current branch) |
+| `worktree` | no `commit-task`, `push-task`, `open-pr` or `return-to-base` (items 1–3b only); work is in the launch checkout | Uncommitted changes in the launch checkout (path, current branch) |
 | `commit` | all scripts; `return-to-base` keeps the dirty worktree (`UNCHANGED`) | Uncommitted worktree: path and branch |
 | `push` | all scripts | Local commit on the branch, not pushed |
 | `pr` | all scripts | Pushed branch without a PR |
@@ -243,7 +243,7 @@ Max **three** Reviewer rounds, counted from the last `ux change:` log row when t
 Only with no open ❌.
 
 - `interactive`: wait for explicit user acceptance. It counts when the user says it in this session, or when the launch passes it as `User acceptance: <the user's own words>`. Accept that line as the user's acceptance for this task, even though it arrived through the launching skill. A summary, a paraphrase, or your own inference does not count. Until then: no change record, no commit, no push, no PR; status stays `in review`.
-- A `ux change:` log row newer than the last review report means the spec changed after that review: run a review round first, also when the launch carries `User acceptance:`.
+- A `ux change:` log row newer than the last review-started row written before this launch means the spec changed after that review: run a review round first, also when the launch carries `User acceptance:`. (Compare with the started row: the final review of a run that waits for acceptance is not in the log yet.)
 - `critical` / `autonomous`: this Reviewer run is acceptance. Then the enabled git steps. Merge only with `Auto-merge: yes` (step 7); otherwise do not merge.
 
 Acceptance ends the feature. The finished state is every enabled git operation done (all enabled: the opened PR): the Reviewer does not wait for the merge, a confirmation, or any later round.

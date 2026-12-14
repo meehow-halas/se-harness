@@ -100,6 +100,23 @@ describe("archive-design", () => {
     });
   }
 
+  test("a launch from the user's own linked worktree: its file is archived, not another checkout's", () => {
+    withTempDir((cwd) => {
+      repo(cwd);
+      const rel = "docs/designs/cart.design.md";
+      const linked = path.join(fs.realpathSync(cwd), "my side");
+      git(cwd, ["worktree", "add", "-q", "-b", "side", linked]);
+      writeFile(linked, "harness.config.json", read(cwd, "harness.config.json"));
+      writeFile(cwd, rel, design(["009-x"], "someone else's"));
+      writeFile(linked, rel, design(["004-cart"], "cart screens"));
+      const wt = startWorktree(linked, "004-cart");
+      const { fields } = assertOk(archive(wt, "004-cart", rel));
+      assert.match(read(wt, fields.archived), /cart screens/);
+      assert.equal(has(linked, rel), false);
+      assert.match(read(cwd, rel), /someone else's/);
+    });
+  });
+
   test("a shared design is kept for an unfinished task and archived by the last one", () => {
     withTempDir((cwd) => {
       repo(cwd);
