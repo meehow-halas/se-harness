@@ -190,3 +190,44 @@ A decision is **critical** when the request contradicts itself or an existing sp
 ```
 
 Consultant never talks to the user; the Implementer does, if the debt protocol requires it.
+
+## Files a task creates
+
+One task has the same basename on all its files (example `001-feature-example-name`). On the files tracker they live in these folders; on Jira or Azure DevOps the spec, prompt and log go into the work item instead ([Trackers](trackers.md)).
+
+| File | Written by | Path | What it holds |
+|------|------------|------|---------------|
+| Spec `.feature.md` | Architect | `docs/features/` | Frontmatter (`id`, `title`, `status`, `type`, `depends`, `relates`, `ui`, `tracker`) and the body: abstract, requirements, acceptance criteria, architecture decisions, UX decisions when `ui: true`. Status is kept here. |
+| Prompt `.prompt.md` | Architect | `docs/prompt/` | Goal, phase order, new dependencies, code to reuse, what not to change. The Implementer still writes its own plan. |
+| Log `.log.md` | Every agent | `docs/feature-log/` | Table `date \| agent \| action \| note`. User decisions (`Q<n>:`), Consultant verdicts (`C<phase>:`), open items (`open:`), reproduction for bugs (`repro:`). Written in order during the run. |
+| Design `.design.md` | Designer (`/_designit`, or `/_planit` with `ui: true`) | `docs/designs/` | UX only: flows, screens, states, copy, accessibility, `UX:` criteria. Always in the repo. After acceptance of the last task built from it, moved to `docs/archive/designs/`. |
+| Test `.test.md` | Tester (`/_testit`) | `docs/tests/` | One section per scenario with the result `pass`, `fail` or `blocked`. Always in the repo. |
+
+- Design and test files stay in the repo whatever tracker you use.
+- When a worktree starts, the three task files move into it and live on the task branch from then on ([Worktrees](worktrees.md)).
+- The status strings in the spec come from `agents.statuses` in config ([Statuses](trackers.md#statuses)).
+
+## When a run stops
+
+Two kinds of stop:
+
+- **`Q<n>`**: a question with one recommended answer. Answer it and the run continues.
+- **`BLOCKED: <what stopped> — <what to do>`**: one line. The run cannot go on until that is fixed. Ask again after the fix.
+
+Common `BLOCKED:` causes:
+
+| Message says (cause) | What to do |
+|----------------------|------------|
+| `seh install` missing, `.seh/` not there | Run `npx se-harness install` in the project directory. |
+| `/_setit-se` not run yet, or not run after a package update | Run `/_setit-se`. |
+| `.seh/VERSION` does not match `seh.generatedFrom` | Run `/_setit-se`; to force it, see [Force a reinstall](setup.md#force-a-reinstall-when-the-version-did-not-change). |
+| Open blocker task (`depends` gate) | Finish the task it depends on first. `/_runit` stops after the Architect, before the worktree is created. |
+| Dirty task worktree when the worktree must be removed | Commit or discard the changes in that worktree yourself, then ask again ([Worktrees](worktrees.md)). |
+| Project tests fail on code the task did not touch | Fix those tests on the base branch first. The Reviewer does not count them as ❌ for the task. |
+| Tracker comment or log with a markdown table | Remove the table, or put it in a code fence. The write is refused even with `--user-request`. |
+| `<task> targets <branch>` (launch target differs from the logged one) | Run again with the logged branch, or without a branch. |
+| `<task> has work started without a target` | Run again without a branch. |
+| `/_shipit needs worktree, commit, push and pr enabled` | Enable them in `/_setit-se` ([Git operations](setup.md#git-operations)). |
+| A helper in `.seh/scripts/` refused | Read the reason in the line. Usually an operation is off in config: ask for it explicitly ([On your request](setup.md#on-your-request)) or enable it. |
+
+If the cause is not in this table, the `BLOCKED:` line names what the run needs. The PRD lists the full set: [`docs/prd.md`](../prd.md) under **Stops**.
