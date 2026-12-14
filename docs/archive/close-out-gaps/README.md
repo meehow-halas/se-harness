@@ -3,10 +3,12 @@ Goal: Reviewer wykrywa z logu fazę bez przeglądu Consultanta i `should-fix` po
 Planning: complete
 Source: docs/archive/backlog/016-close-out-gaps-phase-list-and-should-fix-label.md
 
+Done 2026-12-14, in the unreleased 3.3.0 entry (the plan assumed 3.2.0, which was already released). The stage prompt was removed.
+
 ## Stages
 | NN | Stage | Executor | Status | Verification |
 |----|-------|----------|--------|--------------|
-| 01 | [Kompletny log faz i should-fix](01-log-completeness.md) | agent | planned | `npm test`; grep starego powodu; prześledzenie 5 logów (4 × ❌, 1 bez ❌) |
+| 01 | [Kompletny log faz i should-fix](01-log-completeness.md) | agent | done | `npm test`; grep starego powodu; prześledzenie 5 logów (4 × ❌, 1 bez ❌) |
 
 ## Decisions
 - Q1: Zakres to luki 1, 3 i 4 z backlogu 016. Luka 2 (etykieta Consultanta) i 5 (`must-fix` poza AC jako dług) poza zakresem (sprawdzalne fakty, rola Reviewera bez zmian; `should-fix` jest domyślnie naprawiany, więc zła etykieta szkodzi głównie przy pominięciu)
