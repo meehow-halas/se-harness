@@ -6,7 +6,7 @@ Cadence: the `start` row, `target:`, `Q<n>:` and `repro:` are written immediatel
 
 Files tracker path: `docs/feature-log/<basename>.log.md`. Example basename: `001-feature-example-name`. Append-only. No second approvals file.
 
-Bug reproduction: `repro: …` (`type: bug`). User decisions: `Q<n>: …`. Designer decisions: `D<n>: …`. UI change to an existing task: `ux change: …` (a review older than this row no longer counts). Consultant items: `C<phase>.<n>: …`. Debt: `C<id>: accepted — <reason>`. Stale: `C<id>: stale`.
+Bug reproduction: `repro: …` (`type: bug`). User decisions: `Q<n>: …`. Designer decisions: `D<n>: …`. UI change to an existing task: `ux change: …` (a review started before this row no longer counts). Consultant items: `C<phase>.<n>: …`. Debt: `C<id>: accepted — <reason>`. Stale: `C<id>: stale`.
 
 | date | agent | action | note |
 |------|-------|--------|------|

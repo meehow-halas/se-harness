@@ -6,7 +6,7 @@ All notable changes to `se-harness` (`seh`). Format: [Keep a Changelog](https://
 
 ### Added
 
-- `/<prefix>designit` recognises a UI change to an unfinished task (named by the user, or the one the conversation planned, built or reviewed) and has the Designer write it into that task's spec, in the task worktree when there is one, instead of a separate design file. Log row `ux change:`; a review older than it no longer counts and the Reviewer round limit counts from it. A finished task gets a design file and a follow-up task; an unclear case is one question (autonomous: a design file).
+- `/<prefix>designit` recognises a UI change to an unfinished task (named by the user, or the one the conversation planned, built or reviewed) and has the Designer write it into that task's spec, in the task worktree when there is one, instead of a separate design file. Log row `ux change:`; a review started before it no longer counts and the Reviewer round limit counts from it. A finished task gets a design file and a follow-up task; an unclear case is one question (autonomous: a design file). Rebuilding a spec from its design file keeps the later UX changes.
 - Design files are archived with their tasks: the Architect records the tasks in the file's `tasks` line, and after acceptance the Reviewer runs the new `scripts/archive-design`, which moves the file to `docs/archive/designs/` when no other unfinished task uses it.
 
 ### Changed

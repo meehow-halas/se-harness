@@ -18,7 +18,7 @@ In a [workspace](setup.md#workspace-several-projects) each project keeps its tas
 | Work | Implementer, Consultant, Reviewer | All code changes, commits and the PR come from the worktree. |
 | Remove | `return-to-base` (Reviewer, last step) | Drops the symlinks and runs `git worktree remove`. The task branch stays, locally and on the remote. Your checkout is not switched. |
 
-The Architect and Designer never use a worktree; they write in your checkout.
+The Architect and Designer write in your checkout. One exception: a UI change to a task that already has a worktree is written there by the Designer.
 
 ## Target branch
 
