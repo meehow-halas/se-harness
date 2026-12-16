@@ -102,6 +102,10 @@ For an agent whose launch names `Project: <name>` and `Project dir: <abs>`:
 
 A launch in a workspace root without those two lines: `BLOCKED: the launch names no project — relaunch with Project: and Project dir:`.
 
+## R11 Reviewer launch and task status
+
+The session that runs the pipeline launches the Reviewer with the R3 lines only. It does not narrow the job (for example "report only", "do not write the log or the changelog"), and it does not write a Reviewer log row, run `.seh/scripts/close-task`, or set `in review` or `done` itself. When a Reviewer comes back without its log row or its status, launch it again for the missing part. `implemented` is set before the Reviewer is launched. After the Architect's `todo` a status changes only through `.seh/scripts/set-status`, run by the role that owns the step: never by editing a `status:` line or calling `transition`.
+
 ## X1 Offer the next step
 
 End with the next step as an offer (`/{{prefix}}<skill>`). Do not start it.

@@ -115,7 +115,7 @@ R5 applies per task: a `BLOCKED:` or `Q<n>` from the Implementer stops that task
 
 **No stop between phases.** This session runs the Implementer inline, so it does not end the turn or report between phases, or between the last phase and the **Close-out**. Only a `BLOCKED:` line or a `Q<n>` question (R5) ends a task early. "Better not in one go", context size, "needs reading more files" or the number of phases left are not stops.
 
-When all phases have `continue`, the Implementer runs its **Close-out**, then sets status `implemented` and appends its log row, each in its store. Do not set `in review` or `done`. Do not start Reviewer.
+When all phases have `continue`, the Implementer runs its **Close-out**, appends its log row, then sets status `implemented` with `.seh/scripts/set-status`. Do not set `in review` or `done`. Do not start Reviewer.
 
 ## After Implementer finishes
 

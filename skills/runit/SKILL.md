@@ -138,7 +138,7 @@ On success (the Implementer ran its **Close-out**), status is `implemented`. Kee
 
 Review is due when status is the configured `implemented` or `in review` string. If it is `in progress`, a fix round is open after a ❌: run stage 2 again.
 
-Follow R4 for the live Reviewer file (`<agentsDir>/reviewer.md`). One review round. R6 applies: read the result from the store, not from the Reviewer's report.
+Follow R4 for the live Reviewer file (`<agentsDir>/reviewer.md`). Launch it with the R3 lines only and do its job for it in no part (R11): no narrowed request, no Reviewer log row, `close-task`, `in review` or `done` from this session; a missing row or status means launch it again. One review round. R6 applies: read the result from the store, not from the Reviewer's report.
 
 Pass the same `Mode:`, the task key, and `Worktree: <abs>` (when stage 2 did not run in this session, run `.seh/scripts/start-task <task> --existing` (with a target add `--target <branch>`) first: it reuses the worktree or attaches the task branch and never creates one; git or `worktree` disabled: no `start-task`, no `Worktree:`). Add `Auto-merge: yes` only under the rule in *Auto-merge*; otherwise do not merge.
 

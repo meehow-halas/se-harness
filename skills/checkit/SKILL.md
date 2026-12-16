@@ -74,7 +74,7 @@ Do not launch the Designer from this skill.
 
 ## Status gate (before Reviewer)
 
-Read the status where it lives (tracker for a bound task with `status` ON, compared to `agents.tracker.statuses`; else the spec's `status:`, worktree copy when a worktree exists, compared to `agents.statuses`). It must be `implemented` (tracker `codeReview`) or `in review` (`inReview`). Any other value stops that task: `BLOCKED: status <value> does not allow review — set the status the Implementer should have left, or run /{{prefix}}doit <task>`. Do not launch Reviewer on a task that fails this gate.
+Read the status where it lives (tracker for a bound task with `status` ON, compared to `agents.tracker.statuses`; else the spec's `status:`, worktree copy when a worktree exists, compared to `agents.statuses`). It must be `implemented` (tracker `codeReview`) or `in review` (`inReview`). Any other value stops that task: `BLOCKED: status <value> does not allow review — run /{{prefix}}doit <task>`. Do not launch Reviewer on a task that fails this gate.
 
 ## Explicit user request
 
@@ -82,7 +82,7 @@ R7 applies to the Reviewer's call. A requested worktree: the `start-task` call t
 
 ## Launch Reviewer
 
-This skill is the parent. Follow R4 for the live Reviewer file (`<agentsDir>/reviewer.md`).
+This skill is the parent. Follow R4 for the live Reviewer file (`<agentsDir>/reviewer.md`). Launch it with the R3 lines only and do its job for it in no part (R11): no narrowed request, no Reviewer log row, `close-task`, `in review` or `done` from this session; a missing row or status means launch it again.
 
 For each resolved task:
 

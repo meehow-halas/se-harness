@@ -2,6 +2,25 @@
 
 All notable changes to `se-harness` (`seh`). Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions: [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Added
+
+- `.seh/scripts/set-status <task> "in progress"|implemented|"in review"|done`: the only way to move a task after `todo`, for file, Jira and ADO status. It refuses an illegal transition, missing log evidence (`phases:`, a Consultant verdict per phase, the Implementer's `implemented` entry, the Reviewer's `review: accepted` line), red tests, and `done` on a task that is not closed, and writes a receipt in `.seh/local/receipts/`.
+- `.seh/scripts/close-task <task> --text <line>`: change record, archive of spec, prompt, log and design files in one call, safe to run again.
+- Config key `agents.testCommand` (team only, `false` for a project without tests). `/<prefix>setit-se` asks for it. Until it is set, `set-status` refuses `implemented` and `done`.
+- `set-status` refuses `implemented` when a project version changed during the task (common version files, per app in a monorepo).
+
+### Changed
+
+- During a seh task only the Reviewer changes the project version, picks the level itself (minor and major included) and asks nobody; it follows the project's own bump rules instead of the seh directory list. Specs and prompts hold no bump, level or target version; a planned bump in an older spec is ignored (`references/AGENTS.md`, Architect, Designer, Implementer, Reviewer).
+- New order after acceptance: review entry, `close-task`, version bump, `set-status done`, git operations. The session that runs the pipeline launches the Reviewer with the launch lines only and does not close the task for it (`references/orchestration.md` R11, `runit`, `checkit`).
+
+### Fixed
+
+- `record-change` adds no second entry for a task that already has one; `archive-design` run again makes no second copy.
+- `ado get` returns log comments oldest first.
+
 ## [3.4.0] - 2026-12-16
 
 ### Changed
