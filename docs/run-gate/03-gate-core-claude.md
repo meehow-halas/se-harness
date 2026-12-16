@@ -1,0 +1,81 @@
+# 03: Run gate core and Claude Code
+
+## Goal
+In Claude Code a `runit`, `doit` or `checkit` run cannot end its turn before the expected status, unless a script registered an allowed reason. The decision logic is host-neutral.
+
+## Scope in
+- `scripts/run-gate` with the host-neutral logic, and its test.
+- The Claude Code hooks: prompt submit and stop.
+- Install and uninstall of more than one hook per host.
+- Skill and orchestration text for the run id and for registering a stop.
+- PRD: hooks, install-owned set, stops, Decisions.
+
+## Scope out
+Other hosts (04). `shipit` and other skills. Choosing the model. Blocking individual tools.
+
+## Decisions
+Q1, Q3, A1 to A6.
+
+## Detailed plan
+**Subcommands**
+
+| Call | Caller | Effect |
+|------|--------|--------|
+| `run-gate prompt --host <id>` | prompt hook | arms a run when the raw prompt starts with a guarded skill; otherwise does nothing |
+| `run-gate tasks <run> <key>…` | agent | names the run's tasks once they are known |
+| `run-gate stop <run> --blocked <text> --evidence <text>` | agent | registers a blocked end |
+| `run-gate stop <run> --question <Q<n>> --text <text>` | agent | registers a user decision; refused in `autonomous` |
+| `run-gate stop <run> --handed-off <session>…` | agent | a fan-out parent whose keys run in other sessions |
+| `run-gate resume <run>` | agent | continues a paused run |
+| `run-gate check --host <id>` | stop hook | allows or blocks the end of the turn |
+
+**Arming.** Read the prefix from `.seh/PREFIX`. Write `.seh/local/runs/<run>.json` with the session id, skill, time, launch checkout and mode if known. Add context for the agent: the run id, the expected status, the rule files of the skill that must be read before work, and how to register a stop. A new guarded prompt in the same session replaces the old run. The agent registers the mode with `tasks --mode <mode>`, because free text in any language cannot be classified by a script.
+
+**Expected status**
+
+| Skill | Run is complete when every task has a receipt from this run with |
+|-------|-------------------------------------------------------------------|
+| `doit` | `implemented` |
+| `runit` | `done` |
+| `checkit` | `done`, or `in progress` after a review with ❌ |
+
+**Check order:** no armed run for this session → allow. Complete → allow and close the run. Registered stop → allow and mark it paused. Background work or a scheduled wake-up reported by the host → allow, keep it armed. Third block in a row without a new receipt, registration or task list → allow, record `gave-up`, and warn the user with the last known status. Otherwise block, and name the run id, the current status, the next stage and its rule file, and the exact command to register a stop.
+
+**Paused runs.** The next ordinary prompt gets one line of context: the run is paused on that reason, and `run-gate resume <run>` continues it when the message answers it. An unrelated question is then not blocked.
+
+**A run that is complete before it starts.** `runit` on a `done` task, a failed guard or a usage error ends with a registered `--blocked`, where the evidence is the line of the failing check.
+
+**Failure.** Missing Node, broken JSON or an unknown format allows the end and shows a warning. Remove run files older than 14 days when arming.
+
+**Receipts.** `set-status --run <id>` from stage 01 writes the run id. Without `--run` a receipt does not complete a run, and the block message says so. `run-gate` never writes a status.
+
+**Install.** `references/hosts.json` gets a list of hooks per host instead of one event, or a second field; choose the smaller change and keep `check-update` as it is. Install merges without touching foreign hooks, is idempotent, and upgrades a 3.4.0 file. Uninstall removes only seh's commands. Update the PRD's "full install-owned set".
+
+**Skills.** Say once, in `references/orchestration.md`: use the run id, name the tasks, register every `BLOCKED:` and `Q<n>` before ending. The printed `BLOCKED:` line stays as it is. With no run id (an unsupported host) the rule does not apply. Skills loaded by the model without a typed command are not armed in this stage; record this in the PRD, or cover it if stage 02 captured a reliable event.
+
+## Acceptance criteria
+- [ ] Replaying the 063 sequence (guarded prompt, work with no seh script, end of turn with status `todo`) blocks, with a reason that names the next stage.
+- [ ] A typed `/<prefix>runit` is armed with the default and with a custom prefix; `/other`, a mention in the middle of a sentence and an ordinary prompt are not.
+- [ ] Each skill is released by its own expected receipt and not by another task's, another run's or an older one.
+- [ ] A hand-edited `status: done` does not release the run.
+- [ ] `--question` is refused in `autonomous`; `--blocked` is refused without evidence.
+- [ ] Two sessions in one checkout do not affect each other; a receipt written in a worktree releases its run.
+- [ ] Running background work allows the end and the run stays armed.
+- [ ] The third block without progress is followed by a warning and `gave-up`; progress resets the count.
+- [ ] Broken state or input allows the end with a warning.
+- [ ] Install twice gives one copy of each hook and keeps foreign hooks; uninstall restores the foreign content; an upgrade from a 3.4.0 fixture works.
+- [ ] A live Claude Code session in a scratch project is blocked once and then continues the pipeline by itself.
+
+## Verification
+1. `node --test scripts/run-gate.test.js`
+2. `node --test src/cli.test.js`
+3. `npm test`
+4. Live: scratch project, `seh install` from this checkout, a small task, `/_runit`, with the captured hook output.
+
+## Files
+`scripts/run-gate`, `scripts/run-gate.test.js`, `scripts/set-status`, `src/cli.js`, `src/cli.test.js`, `references/hosts.json`, `references/orchestration.md`, `references/BLOCKED.md`, `references/session-fanout.md`, `skills/{runit,doit,checkit}/SKILL.md`, `docs/prd.md`, `CHANGELOG.md`.
+
+Version: no bump (Q5).
+
+## Depends on
+02 (`done`), with Claude Code classed `full`. Any other class stops this stage for a user decision.
