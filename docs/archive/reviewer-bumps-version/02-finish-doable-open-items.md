@@ -21,12 +21,12 @@ Out:
 - Q1 and Q2 (README) carry over. Q3: stage 02 runs after stage 01.
 
 ## Acceptance criteria
-- [ ] `agents/implementer.md` Close-out point 3 states that an action the agent can run itself (for example a Consultant re-run or a check on a copy) is done before `implemented`, and is not put to the user.
-- [ ] `agents/implementer.md` says that a "shall I do X?" question for an agent-doable action ends no run in any mode; a run ends early only with `BLOCKED:` or a recorded `Q<n>` decision.
-- [ ] The `Not reasons` list contains "asks whether to do it" and "waits for approval" for agent-doable actions.
-- [ ] `agents/implementer.md` forbids `git checkout`/`git restore` on uncommitted work to check a baseline, and requires a copy or stash with a restore check.
-- [ ] `CHANGELOG.md` `[3.4.0]` has a Changed line for this rule; `package.json` remains `3.4.0`.
-- [ ] `npm test` passes; output quoted.
+- [x] `agents/implementer.md` Close-out point 3 states that an action the agent can run itself (for example a Consultant re-run or a check on a copy) is done before `implemented`, and is not put to the user. Evidence: `agents/implementer.md:277`.
+- [x] `agents/implementer.md` says that a "shall I do X?" question for an agent-doable action ends no run in any mode; a run ends early only with `BLOCKED:` or a recorded `Q<n>` decision. Evidence: `agents/implementer.md:220`.
+- [x] The `Not reasons` list contains "asks whether to do it" and "waits for approval" for agent-doable actions. Evidence: `agents/implementer.md:277`.
+- [x] `agents/implementer.md` forbids `git checkout`/`git restore` on uncommitted work to check a baseline, and requires a copy or stash with a restore check. Evidence: `agents/implementer.md:277`.
+- [x] `CHANGELOG.md` `[3.4.0]` has a Changed line for this rule; `package.json` remains `3.4.0`. Evidence: `CHANGELOG.md:9-10`, `package.json:3`.
+- [x] `npm test` passes; output quoted. Evidence: `# tests 849`, `# pass 849`, `# fail 0` (background run, same command).
 
 ## Verification
 `npm test` (full run, as project rules say). Quote the real output. Then grep `agents/implementer.md` for "asks whether", "waits for approval", "git checkout", "stop" to confirm each criterion by hand.

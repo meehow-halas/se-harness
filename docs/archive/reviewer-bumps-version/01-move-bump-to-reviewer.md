@@ -22,12 +22,12 @@ Out:
 - Q2: minor, 3.3.0 -> 3.4.0.
 
 ## Acceptance criteria
-- [ ] `agents/implementer.md` has no instruction to edit `package.json`, to add a version bump, or to ask about its level.
-- [ ] `agents/reviewer.md` `After acceptance` has a version step before the commit step: patch is bumped without asking; minor or major asks the user first.
-- [ ] `AGENTS.md` Versioning and `references/AGENTS.md` name the Reviewer as the one who bumps after acceptance.
-- [ ] `CHANGELOG.md` has `## [3.4.0]` with a Changed line describing the move.
-- [ ] `package.json` `version` is `3.4.0`.
-- [ ] `npm test` passes; output quoted.
+- [x] `agents/implementer.md` has no instruction to edit `package.json`, to add a version bump, or to ask about its level. Evidence: `agents/implementer.md:183` is a prohibition only.
+- [x] `agents/reviewer.md` `After acceptance` has a version step before the commit step: patch is bumped without asking; minor or major asks the user first. Evidence: `agents/reviewer.md:260` (item 3c) before item 4 at `:264`.
+- [ ] `AGENTS.md` Versioning and `references/AGENTS.md` name the Reviewer as the one who bumps after acceptance. **Waived by Q4 (see README)**: not done; `AGENTS.md` is this repo's own rule, the consumer rule lives in `se-harness-desktop/AGENTS.md`.
+- [x] `CHANGELOG.md` has `## [3.4.0]` with a Changed line describing the move. Evidence: `CHANGELOG.md:5-9`.
+- [x] `package.json` `version` is `3.4.0`. Evidence: `package.json:3`; no `package-lock.json` in repo.
+- [x] `npm test` passes; output quoted. Evidence: `# tests 849`, `# pass 849`, `# fail 0` (run after the 01 edits, before 02).
 
 ## Verification
 `npm test` (full run; the project rule says run `npm test`). Quote the real output. Then grep `agents/implementer.md` for `package.json`, `bump`, `version` to confirm the criteria above by hand.
