@@ -2,6 +2,13 @@
 
 All notable changes to `se-harness` (`seh`). Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions: [Semantic Versioning](https://semver.org/).
 
+## [3.4.0] - 2026-12-16
+
+### Changed
+
+- The version bump moves from the Implementer to the Reviewer. The Reviewer bumps `package.json` and adds the `CHANGELOG.md` line after an accepted, verified task (`agents/reviewer.md`, *After acceptance* item 3c): a patch without asking, a minor or major after the user approves the level. The Implementer does not bump the version or edit `package.json`, and does not ask about the level (`agents/implementer.md`).
+- The Implementer finishes every open item it can do itself before `implemented` (a Consultant pass on a fix, a check on a copy) instead of asking the user whether to do it. A run ends with a question only for a user decision (`Q<n>`) or with `BLOCKED:`. It does not restore a baseline with `git checkout` or `git restore` on uncommitted work (`agents/implementer.md`, Close-out and *No stop between phases*).
+
 ## [3.3.0] - 2026-12-13
 
 ### Added
