@@ -11,6 +11,8 @@ Prefer reporting ❌ and offering `/{{prefix}}doit`. Do not chain into Implement
 
 Do not invent CLI commands.
 
+With a run id in your context, R12 (orchestration) applies: name the tasks with `.seh/scripts/run-gate tasks`, pass the run id on, and register every `BLOCKED:` or `Q<n>` before the turn ends.
+
 Stops (not questions) are one line:
 
 ```text
@@ -25,7 +27,7 @@ Before any work, R8 applies (`.seh/references/orchestration.md`): the four check
 
 In a workspace root (`seh.workspace.json` here) select the project first and run the guard for it: R10 in `.seh/references/orchestration.md`.
 
-Orchestration: follow `.seh/references/orchestration.md` (R1–R10, X1–X4). The rules below add to it.
+Orchestration: follow `.seh/references/orchestration.md` (R1–R12, X1–X4). The rules below add to it.
 
 ## Mode
 

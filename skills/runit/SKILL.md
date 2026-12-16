@@ -7,7 +7,9 @@ description: Full path Architect → (Designer) → Implementer (Consultant insi
 
 Full path for **one task**. Single-stage skills (`/{{prefix}}planit`, `/{{prefix}}doit`, `/{{prefix}}checkit`) do not chain; **this** skill runs the pipeline. Starts at the first missing stage. Does not merge the GitHub PR, except in a fan-out child launched with `Auto-merge: yes`. There is no user-facing Consultant skill (Consultant stays inside Implementer). Several keys: see *Several keys*.
 
-Orchestration: follow `.seh/references/orchestration.md` (R1–R10, X1–X4). The rules below add to it. Do not invent CLI commands.
+Orchestration: follow `.seh/references/orchestration.md` (R1–R12, X1–X4). The rules below add to it. Do not invent CLI commands.
+
+With a run id in your context, R12 (orchestration) applies: name the tasks with `.seh/scripts/run-gate tasks`, pass the run id on, and register every `BLOCKED:` or `Q<n>` before the turn ends.
 
 Stops (not questions) are one line:
 

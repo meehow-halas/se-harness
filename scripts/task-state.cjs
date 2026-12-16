@@ -536,10 +536,13 @@ function setStatus(args) {
     if (wanted) value = wanted;
   }
 
+  // The step this one came from; a repeated call of the same run keeps it.
+  const came = unchanged && run && ctx.receipt.run === run && ctx.receipt.from ? ctx.receipt.from : from;
   const receipt = {
     ...ctx.receipt,
     task: ctx.name,
     step: target,
+    from: came,
     store: status.store,
     seen: value,
     time: new Date().toISOString(),
@@ -676,13 +679,17 @@ function main([command, ...args]) {
   process.stdout.write(`${run(args).join("\n")}\n`);
 }
 
-try {
-  main(process.argv.slice(2));
-} catch (err) {
-  if (err instanceof Relay || err instanceof Blocked) {
-    process.stdout.write(`${err.message}\n`);
-  } else {
-    process.stdout.write(`BLOCKED: ${err.message} — fix that and retry\n`);
+module.exports = { basename, frontmatter };
+
+if (require.main === module) {
+  try {
+    main(process.argv.slice(2));
+  } catch (err) {
+    if (err instanceof Relay || err instanceof Blocked) {
+      process.stdout.write(`${err.message}\n`);
+    } else {
+      process.stdout.write(`BLOCKED: ${err.message} — fix that and retry\n`);
+    }
+    process.exitCode = 1;
   }
-  process.exitCode = 1;
 }

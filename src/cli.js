@@ -20,6 +20,7 @@ const PREFIX_TOKEN = "{{prefix}}";
 const PREFIX_PATTERN = /^[A-Za-z0-9_-]*$/;
 const HOSTS_FILE = "hosts.json";
 const CHECK_UPDATE_SCRIPT = ".seh/scripts/check-update";
+const GATE_SCRIPT = ".seh/scripts/run-gate";
 const OPENCODE_PLUGIN_SRC = path.join("references", "opencode-check-update.js");
 const OMP_EXTENSION_SRC = path.join("references", "omp-check-update.js");
 const HOST_COMMAND_SRC = path.join("references", "host-command.md");
@@ -388,6 +389,47 @@ function eventList(data, eventName) {
   return data.hooks[eventName];
 }
 
+// Run-gate hooks (hosts.json gateHooks: run-gate subcommand -> host event).
+// The quoted variable keeps the hook working when the session's directory moves.
+function gateCommand(host, subcommand) {
+  const arg = host.hooksHostArg || host.id;
+  return `"$CLAUDE_PROJECT_DIR"/${GATE_SCRIPT} ${subcommand} --host ${arg}`;
+}
+
+function isGateHook(hook) {
+  return Boolean(hook) && String(hook.command || "").includes(GATE_SCRIPT);
+}
+
+function ensureGateHooks(data, host) {
+  for (const [subcommand, eventName] of Object.entries(host.gateHooks || {})) {
+    const list = eventList(data, eventName);
+    if (list.some((entry) => entry && Array.isArray(entry.hooks) && entry.hooks.some(isGateHook))) {
+      continue;
+    }
+    list.push({ hooks: [{ type: "command", command: gateCommand(host, subcommand) }] });
+  }
+}
+
+function removeGateHooks(data, host) {
+  if (!data.hooks || typeof data.hooks !== "object") {
+    return;
+  }
+  for (const eventName of Object.values(host.gateHooks || {})) {
+    if (!Array.isArray(data.hooks[eventName])) {
+      continue;
+    }
+    data.hooks[eventName] = data.hooks[eventName]
+      .map((entry) => {
+        if (!entry || !Array.isArray(entry.hooks) || !entry.hooks.some(isGateHook)) {
+          return entry;
+        }
+        const hooks = entry.hooks.filter((hook) => !isGateHook(hook));
+        return hooks.length === 0 ? null : { ...entry, hooks };
+      })
+      .filter(Boolean);
+  }
+}
+
 function claudeEntryHasCheckUpdate(entry) {
   if (!entry || typeof entry !== "object") {
     return false;
@@ -568,6 +610,7 @@ function ensureHostHook(cwd, host, packageRoot) {
     ensureCursorHook(data, host.hooksEvent, command);
   } else if (host.hooksShape === "claude-nested") {
     ensureClaudeHook(data, host.hooksEvent, command, host.hooksMatcher);
+    ensureGateHooks(data, host);
   } else {
     console.error(
       `seh: references/hosts.json unknown hooksShape ${host.hooksShape}`
@@ -607,6 +650,7 @@ function removeHostHook(cwd, host, packageRoot) {
     removeCursorHook(data, host.hooksEvent);
   } else if (host.hooksShape === "claude-nested") {
     removeClaudeHook(data, host.hooksEvent);
+    removeGateHooks(data, host);
   }
   pruneEmptyHookLists(data);
   if (hooksFileIsDisposable(data, host.hooksShape) && !data.hooks) {
