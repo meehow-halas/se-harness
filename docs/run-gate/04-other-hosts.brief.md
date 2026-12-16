@@ -11,6 +11,7 @@ Decisions:
 - Q3: an early end needs a reason registered by a script.
 - Q4: no test command configured means refusal; `false` means no tests.
 - Q5: the version is agreed with the user in stage 05.
+- Q7: during a task nobody asks the user about a version bump; only the Reviewer bumps, after acceptance, and picks the level itself.
 - A1: the host arms the guard from the raw prompt; scripts take `--run <id>`.
 - A2: the hook trusts receipts, not status text.
 - A3: 3 blocks without progress, then the end is allowed with a warning.

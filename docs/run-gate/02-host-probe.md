@@ -10,7 +10,7 @@ Claude Code, Cursor, OpenCode, OMP, Codex. Throwaway probe hooks in a scratch pr
 Product code, changes to user-wide host settings, and any change in an existing project.
 
 ## Decisions
-Q1, A6.
+Q1, Q7, A6.
 
 ## Detailed plan
 For each host record its version, then answer with a raw capture:
@@ -23,13 +23,14 @@ For each host record its version, then answer with a raw capture:
 7. Does the event show running background work? Does it fire on a user interrupt?
 8. Does it work in interactive mode, in print mode and in a desktop app, where the host has them?
 9. What must the user trust or approve before the hook runs?
+10. Does the prompt event fire, with the raw first line, in a session that another session started (the child of a `/_shipit` or fan-out run, prompt `/_runit KEY` plus a `Mode:` line)? Test each way of starting sessions the host has: `start_session` in the Claude desktop app, `session-spawn` through sehd. The user agrees before such a session is started.
 
 Known at planning time: `claude`, `cursor-agent`, `opencode` and `omp` are installed on the planning machine; `codex` is not. Installing Codex or signing in to a host needs the user. The Claude Code and Codex findings in the README come from documentation and still need a capture.
 
 Classify each host: `full` (arms and blocks), `partial` (say what is missing), `none`. A host that could not be run is `unverified` with the attempt, and gets no adapter in stage 04 until it is probed.
 
 ## Acceptance criteria
-- [ ] `host-probe.md` answers all nine questions for each host with a trimmed raw capture, or states `unverified` with the attempted command and its output.
+- [ ] `host-probe.md` answers all ten questions for each host with a trimmed raw capture, or states `unverified` with the attempted command and its output.
 - [ ] Each host has a version, a date and a class.
 - [ ] Captures contain no tokens, e-mail addresses or private paths.
 - [ ] `git status` shows only files under `docs/run-gate/`.

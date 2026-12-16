@@ -11,6 +11,7 @@ Decisions:
 - Q3: an early end needs a reason registered by a script.
 - Q4: no test command configured means refusal; `false` means no tests.
 - Q5: the version is agreed with the user in stage 05.
+- Q7: during a task nobody asks the user about a version bump; only the Reviewer bumps, after acceptance, and picks the level itself.
 - A1: the host arms the guard from the raw prompt; scripts take `--run <id>`.
 - A2: the hook trusts receipts, not status text.
 - A3: 3 blocks without progress, then the end is allowed with a warning.
@@ -55,7 +56,7 @@ In Claude Code a `runit`, `doit` or `checkit` run cannot end its turn before the
 Other hosts (04). `shipit` and other skills. Choosing the model. Blocking individual tools.
 
 ### Decisions
-Q1, Q3, A1 to A6.
+Q1, Q3, Q7, A1 to A6.
 
 ### Detailed plan
 **Subcommands**
@@ -65,7 +66,7 @@ Q1, Q3, A1 to A6.
 | `run-gate prompt --host <id>` | prompt hook | arms a run when the raw prompt starts with a guarded skill; otherwise does nothing |
 | `run-gate tasks <run> <key>…` | agent | names the run's tasks once they are known |
 | `run-gate stop <run> --blocked <text> --evidence <text>` | agent | registers a blocked end |
-| `run-gate stop <run> --question <Q<n>> --text <text>` | agent | registers a user decision; refused in `autonomous` |
+| `run-gate stop <run> --question <Q<n>> --kind <kind> --text <text>` | agent | registers a user decision; refused in `autonomous`; kind `version` is refused in every mode |
 | `run-gate stop <run> --handed-off <session>…` | agent | a fan-out parent whose keys run in other sessions |
 | `run-gate resume <run>` | agent | continues a paused run |
 | `run-gate check --host <id>` | stop hook | allows or blocks the end of the turn |
@@ -79,6 +80,10 @@ Q1, Q3, A1 to A6.
 | `doit` | `implemented` |
 | `runit` | `done` |
 | `checkit` | `done`, or `in progress` after a review with ❌ |
+
+**Question kinds.** `--kind` is required and is one of `requirement`, `design`, `technical`, `consent`, `version`. `version` (a bump, its level, a release number) is always `BLOCKED:`, with a message that the Reviewer sets the version after acceptance and the run goes on. The list is in the skill text and in the output of an invalid call. The script checks the declared kind; it does not guess from the text, which can be in any language, so a question with a wrong kind passes.
+
+**Runs started by another session.** A `/<prefix>shipit` or fan-out child gets `/<prefix>runit <KEY>` as its first prompt and must be armed like a typed one. Build this from the answer to question 10 in `host-probe.md`; if the event does not fire there, stop and bring it to the user. The `shipit` parent stays unguarded (A5).
 
 **Check order:** no armed run for this session → allow. Complete → allow and close the run. Registered stop → allow and mark it paused. Background work or a scheduled wake-up reported by the host → allow, keep it armed. Third block in a row without a new receipt, registration or task list → allow, record `gave-up`, and warn the user with the last known status. Otherwise block, and name the run id, the current status, the next stage and its rule file, and the exact command to register a stop.
 
@@ -100,6 +105,8 @@ Q1, Q3, A1 to A6.
 - [ ] Each skill is released by its own expected receipt and not by another task's, another run's or an older one.
 - [ ] A hand-edited `status: done` does not release the run.
 - [ ] `--question` is refused in `autonomous`; `--blocked` is refused without evidence.
+- [ ] `--question` with kind `version` is refused in every mode and the run stays armed; a missing or unknown kind is refused and the allowed kinds are printed.
+- [ ] A child session started by `/<prefix>shipit` is armed: the prompt event fixture is the capture from stage 02, and a premature end in such a session is blocked.
 - [ ] Two sessions in one checkout do not affect each other; a receipt written in a worktree releases its run.
 - [ ] Running background work allows the end and the run stays armed.
 - [ ] The third block without progress is followed by a warning and `gave-up`; progress resets the count.
