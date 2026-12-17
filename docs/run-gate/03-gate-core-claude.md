@@ -64,7 +64,7 @@ Q1, Q3, Q7, A1 to A6.
 - [x] A hand-edited `status: done` does not release the run.
 - [x] `--question` is refused in `autonomous`; `--blocked` is refused without evidence.
 - [x] `--question` with kind `version` is refused in every mode and the run stays armed; a missing or unknown kind is refused and the allowed kinds are printed.
-- [ ] A child session started by `/<prefix>shipit` is armed: the prompt event fixture is the capture from stage 02, and a premature end in such a session is blocked. (open: not verified; no capture from a started session, the user declined starting one in stage 02)
+- [x] A child session started by `/<prefix>shipit` is armed: the prompt event fixture is the capture from stage 02, and a premature end in such a session is blocked. (the user agreed to one test session on 2026-12-17: the prompt arrives wrapped, the first line is not the command, so the gate also reads the line after `Task:` of a wrapped brief; fixture `test/fixtures/start-session-prompt.json` is the capture; `session-spawn` through sehd is not probed)
 - [x] Two sessions in one checkout do not affect each other; a receipt written in a worktree releases its run.
 - [x] Running background work allows the end and the run stays armed.
 - [x] The third block without progress is followed by a warning and `gave-up`; progress resets the count.

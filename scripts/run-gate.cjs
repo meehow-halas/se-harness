@@ -150,6 +150,20 @@ function howToStop(root, run) {
   ].join("; ");
 }
 
+// The line that holds the command. Normally the first one. A session started by
+// another Claude session (start_session) gets its brief wrapped, and the command
+// is the line after "Task:" (captured 2026-12-17, Claude desktop app).
+const WRAPPED = /^Background \(from the session that started this one\):/;
+
+function commandLine(text) {
+  const lines = text.trimStart().split(/\r?\n/);
+  if (WRAPPED.test(lines[0])) {
+    const at = lines.indexOf("Task:");
+    if (at >= 0 && lines[at + 1] !== undefined) return lines[at + 1];
+  }
+  return lines[0];
+}
+
 function prompt(host, input) {
   const root = findRoot(input.root || input.cwd || process.cwd());
   const text = typeof input.prompt === "string" ? input.prompt : "";
@@ -160,7 +174,7 @@ function prompt(host, input) {
   const info = hostInfo(root, host);
   const invoke = info.invokePrefix || "/";
   const prefix = prefixOf(root);
-  const first = text.trimStart().split(/\r?\n/)[0];
+  const first = commandLine(text);
   const skill = Object.keys(SKILLS).find(
     (name) => first === `${invoke}${prefix}${name}` || first.startsWith(`${invoke}${prefix}${name} `)
   );

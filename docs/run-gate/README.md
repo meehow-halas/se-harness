@@ -8,7 +8,7 @@ Source: conversation 2026-12-16, analysis of the `/_runit` 063 session in se-har
 |----|-------|----------|--------|--------------|
 | 01 | [Status script, test command, agents](01-status-script.md) | agent | done | `node --test scripts/set-status.test.js scripts/close-task.test.js`, then `npm test` |
 | 02 | [Probe the hooks of five hosts](02-host-probe.md) | mixed | done | `host-probe.md` has a real capture or a stated gap for every host and question |
-| 03 | [Run gate core and Claude Code](03-gate-core-claude.md) | agent | gaps | `node --test scripts/run-gate.test.js src/cli.test.js`, then `npm test`; live replay of the 063 failure |
+| 03 | [Run gate core and Claude Code](03-gate-core-claude.md) | agent | done | `node --test scripts/run-gate.test.js src/cli.test.js`, then `npm test`; live replay of the 063 failure |
 | 04 | [Adapters: Cursor, OpenCode, OMP, Codex](04-other-hosts.md) | mixed | planned | adapter tests, then `npm test`; one live blocked stop per supported host |
 | 05 | [Guide, end-to-end check, version](05-guide-e2e-version.md) | mixed | planned | end-to-end scenarios; version agreed with the user |
 

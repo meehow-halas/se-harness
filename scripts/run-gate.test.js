@@ -108,6 +108,28 @@ describe("run-gate arming", () => {
       }
     }));
 
+  test("a child session started by another session (captured prompt) is armed and blocked", () =>
+    withTempDir((cwd) => {
+      seh(cwd);
+      const captured = JSON.parse(fs.readFileSync(path.join(__dirname, "..", "test", "fixtures", "start-session-prompt.json"), "utf8"));
+      const out = hook(cwd, "prompt", { ...captured, session_id: "child-9", cwd });
+      const run = /run ([0-9a-f]{10}) /.exec(out.hookSpecificOutput.additionalContext)[1];
+      const state = runState(cwd, run);
+      assert.equal(state.skill, "runit");
+      assert.deepEqual(state.args, ["002-mul"]);
+      assert.equal(state.mode, "autonomous");
+      assertBlocks(end(cwd, { session_id: "child-9" }));
+    }));
+
+  test("a wrapped brief whose Task line is no guarded command, or text that only mentions one, is not armed", () =>
+    withTempDir((cwd) => {
+      seh(cwd);
+      const wrap = (task) => `Background (from the session that started this one):\nnotes\n\nTask:\n${task}\nMode: autonomous`;
+      assert.equal(arm(cwd, wrap("fix the readme")), null);
+      assert.equal(arm(cwd, wrap("/_shipit A-1")), null);
+      assert.equal(arm(cwd, "notes\n\nTask:\n/_runit A-1"), null);
+    }));
+
   test("run files older than 14 days are removed when arming", () =>
     withTempDir((cwd) => {
       seh(cwd);

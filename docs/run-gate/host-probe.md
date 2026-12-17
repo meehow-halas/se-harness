@@ -106,7 +106,13 @@ A new folder asks once, in interactive mode: `Is this a project you created or o
 
 ### 10. Sessions started by another session
 
-**Unverified.** Not attempted: `start_session` (desktop app) and `session-spawn` through sehd. The user did not agree to start test sessions. A `claude -p` call with `/_runit KEY-1` plus a `Mode:` line arms as in (1), but that is not proof for either way of starting.
+`start_session` (Claude desktop app, 2026-12-17, with the user's consent): the event fires, but the prompt is **wrapped**, so the raw first line is not the command. Capture (trimmed):
+
+```json
+{"session_id":"63bd5ab3-…","permission_mode":"acceptEdits","hook_event_name":"UserPromptSubmit","prompt":"Background (from the session that started this one):\n<background>\n\nTask:\n/_runit 002-mul\nMode: autonomous\nConversation language: English\nFan-out child: yes\n\nShared notes folder for this group of sessions …"}
+```
+
+`session-spawn` through sehd: **unverified**, not attempted.
 
 ### Rerun
 
