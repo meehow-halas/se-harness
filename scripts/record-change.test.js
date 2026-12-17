@@ -69,6 +69,20 @@ describe("record-change", () => {
     });
   });
 
+  test("a task that has an entry gets no second one, another task does", () => {
+    withTempDir((cwd) => {
+      writeFile(cwd, "CHANGELOG.md", EXISTING);
+      assertOk(runScript("record-change", ["QX-4", "--text", "first"], { cwd }));
+      const once = readChangelog(cwd).replace("## [Unreleased]", "## [9.0.0] - 2026-02-03");
+      writeFile(cwd, "CHANGELOG.md", once);
+      assertUnchanged(runScript("record-change", ["QX-4", "--text", "second"], { cwd }), {
+        entry: "exists",
+      });
+      assert.equal(readChangelog(cwd), once);
+      assertOk(runScript("record-change", ["QX-41", "--text", "third"], { cwd }));
+    });
+  });
+
   test("agents.reportChange false writes nothing and reports the disabled state", () => {
     withTempDir((cwd) => {
       writeConfig(cwd, JSON.stringify({ agents: { reportChange: false, commitTrailer: "" } }));

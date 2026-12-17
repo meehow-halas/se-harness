@@ -647,6 +647,45 @@ describe("seh install", () => {
     });
   });
 
+  test("installs one run-gate hook per event, upgrades a 3.4.0 file, uninstall keeps foreign hooks", () => {
+    withTempDir((project) => {
+      const file = path.join(project, ".claude", "settings.json");
+      // What 3.4.0 left behind, plus the user's own hooks on the same events.
+      const before = {
+        hooks: {
+          SessionStart: [
+            { matcher: "startup", hooks: [{ type: "command", command: ".seh/scripts/check-update --host claude-code" }] },
+          ],
+          Stop: [{ hooks: [{ type: "command", command: "echo keep-stop" }] }],
+          UserPromptSubmit: [{ hooks: [{ type: "command", command: "echo keep-prompt" }] }],
+        },
+      };
+      writeFile(project, ".claude/settings.json", JSON.stringify(before));
+
+      assert.equal(runCli(["install"], { cwd: project }).status, 0);
+      assert.equal(runCli(["install"], { cwd: project }).status, 0);
+      const commands = (data, event) => data.hooks[event].flatMap((e) => e.hooks.map((h) => h.command));
+      const after = JSON.parse(read(file));
+      assert.deepEqual(commands(after, "UserPromptSubmit"), [
+        "echo keep-prompt",
+        '"$CLAUDE_PROJECT_DIR"/.seh/scripts/run-gate prompt --host claude-code',
+      ]);
+      assert.deepEqual(commands(after, "Stop"), [
+        "echo keep-stop",
+        '"$CLAUDE_PROJECT_DIR"/.seh/scripts/run-gate check --host claude-code',
+      ]);
+      assert.equal(after.hooks.SessionStart.length, 1);
+      // Codex and Cursor get their own run-gate hooks, without Claude's project variable.
+      assert.equal(read(path.join(project, ".codex/hooks.json")).includes("\"$CLAUDE_PROJECT_DIR\""), false);
+      assert.equal(read(path.join(project, ".cursor/hooks.json")).includes("run-gate check --host cursor"), true);
+
+      assert.equal(runCli(["uninstall"], { cwd: project }).status, 0);
+      assert.deepEqual(JSON.parse(read(file)), {
+        hooks: { Stop: before.hooks.Stop, UserPromptSubmit: before.hooks.UserPromptSubmit },
+      });
+    });
+  });
+
   test("second install does not duplicate the check-update hook", () => {
     withTempDir((root) => {
       const pkg = path.join(root, "pkg");
@@ -666,7 +705,7 @@ describe("seh install", () => {
         true
       );
       const pluginDir = path.join(project, ".opencode", "plugins");
-      assert.deepEqual(fs.readdirSync(pluginDir), ["seh-check-update.js"]);
+      assert.deepEqual(fs.readdirSync(pluginDir), ["seh-check-update.js", "seh-run-gate.js"]);
     });
   });
 
@@ -929,6 +968,8 @@ describe("seh uninstall", () => {
                 hooks: [{ type: "command", command: ".seh/scripts/check-update --host codex" }],
               },
             ],
+            UserPromptSubmit: [{ hooks: [{ type: "command", command: ".seh/scripts/run-gate prompt --host codex" }] }],
+            Stop: [{ hooks: [{ type: "command", command: ".seh/scripts/run-gate check --host codex" }] }],
           },
         });
         const claude = JSON.parse(read(path.join(project, ".claude", "settings.json")));
@@ -1229,6 +1270,7 @@ describe("omp host", () => {
       );
       assert.deepEqual(fs.readdirSync(path.join(project, ".omp", "extensions")), [
         "seh-check-update.js",
+        "seh-run-gate.js",
       ]);
     });
   });
