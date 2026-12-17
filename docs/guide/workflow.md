@@ -209,6 +209,8 @@ One task has the same basename on all its files (example `001-feature-example-na
 
 ## When a run stops
 
+A run you typed (`/_runit`, `/_doit`, `/_checkit`) also cannot end before its status unless a script registered why: [Run gate](run-gate.md).
+
 Two kinds of stop:
 
 - **`Q<n>`**: a question with one recommended answer. Answer it and the run continues.
