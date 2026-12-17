@@ -58,19 +58,19 @@ Q1, Q3, Q7, A1 to A6.
 **Skills.** Say once, in `references/orchestration.md`: use the run id, name the tasks, register every `BLOCKED:` and `Q<n>` before ending. The printed `BLOCKED:` line stays as it is. With no run id (an unsupported host) the rule does not apply. Skills loaded by the model without a typed command are not armed in this stage; record this in the PRD, or cover it if stage 02 captured a reliable event.
 
 ## Acceptance criteria
-- [ ] Replaying the 063 sequence (guarded prompt, work with no seh script, end of turn with status `todo`) blocks, with a reason that names the next stage.
-- [ ] A typed `/<prefix>runit` is armed with the default and with a custom prefix; `/other`, a mention in the middle of a sentence and an ordinary prompt are not.
-- [ ] Each skill is released by its own expected receipt and not by another task's, another run's or an older one.
-- [ ] A hand-edited `status: done` does not release the run.
-- [ ] `--question` is refused in `autonomous`; `--blocked` is refused without evidence.
-- [ ] `--question` with kind `version` is refused in every mode and the run stays armed; a missing or unknown kind is refused and the allowed kinds are printed.
-- [ ] A child session started by `/<prefix>shipit` is armed: the prompt event fixture is the capture from stage 02, and a premature end in such a session is blocked.
-- [ ] Two sessions in one checkout do not affect each other; a receipt written in a worktree releases its run.
-- [ ] Running background work allows the end and the run stays armed.
-- [ ] The third block without progress is followed by a warning and `gave-up`; progress resets the count.
-- [ ] Broken state or input allows the end with a warning.
-- [ ] Install twice gives one copy of each hook and keeps foreign hooks; uninstall restores the foreign content; an upgrade from a 3.4.0 fixture works.
-- [ ] A live Claude Code session in a scratch project is blocked once and then continues the pipeline by itself.
+- [x] Replaying the 063 sequence (guarded prompt, work with no seh script, end of turn with status `todo`) blocks, with a reason that names the next stage.
+- [x] A typed `/<prefix>runit` is armed with the default and with a custom prefix; `/other`, a mention in the middle of a sentence and an ordinary prompt are not.
+- [x] Each skill is released by its own expected receipt and not by another task's, another run's or an older one.
+- [x] A hand-edited `status: done` does not release the run.
+- [x] `--question` is refused in `autonomous`; `--blocked` is refused without evidence.
+- [x] `--question` with kind `version` is refused in every mode and the run stays armed; a missing or unknown kind is refused and the allowed kinds are printed.
+- [x] A child session started by `/<prefix>shipit` is armed: the prompt event fixture is the capture from stage 02, and a premature end in such a session is blocked. (the user agreed to one test session on 2026-12-17: the prompt arrives wrapped, the first line is not the command, so the gate also reads the line after `Task:` of a wrapped brief; fixture `test/fixtures/start-session-prompt.json` is the capture; `session-spawn` through sehd is not probed)
+- [x] Two sessions in one checkout do not affect each other; a receipt written in a worktree releases its run.
+- [x] Running background work allows the end and the run stays armed.
+- [x] The third block without progress is followed by a warning and `gave-up`; progress resets the count.
+- [x] Broken state or input allows the end with a warning.
+- [x] Install twice gives one copy of each hook and keeps foreign hooks; uninstall restores the foreign content; an upgrade from a 3.4.0 fixture works.
+- [x] A live Claude Code session in a scratch project is blocked once and then continues the pipeline by itself.
 
 ## Verification
 1. `node --test scripts/run-gate.test.js`

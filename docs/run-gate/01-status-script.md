@@ -68,29 +68,29 @@ Evidence, read from the store where the log lives:
 - Reviewer in a monorepo: bump only what the task changed. Apps with their own version: each changed app, each with its own level. One shared version: that one, once. A shared library: the library if it has a version; the apps that use it only when the project's rules say so. When the rules do not settle it, take the narrowest option, do not ask, and say so in the report.
 
 ## Acceptance criteria
-- [ ] Every allowed transition changes the status; every other pair is `BLOCKED:` and leaves the store unchanged.
-- [ ] `implemented` is refused when one phase of the newest `phases:` entry has no Consultant verdict, and when there is no close-out row.
-- [ ] `done` is refused without a Reviewer row, with an open ❌, and when the only Reviewer row is older than the last fix round.
-- [ ] A red test command refuses `implemented` and `done`, the status stays unchanged, and the output path is printed.
-- [ ] Missing key refuses, `false` passes with `tests: none`.
-- [ ] The script uses configured status strings; the fixture uses non-default ones.
-- [ ] `done` is refused when the spec, prompt or log is still in an active folder and when there is no `closed` entry; the message names the missing part. It passes after `close-task`, in all three stores.
-- [ ] `close-task` records the change and archives the spec, prompt, log and design files in one call, with git on and off; a second run changes nothing; a run interrupted after any part is completed by the next one; the changelog has one entry.
-- [ ] `close-task` passes for a task without local files, with `agents.reportChange: false`, and with a design another unfinished task still uses.
-- [ ] `agents/reviewer.md` has the new order, and the launch rule is in `references/orchestration.md`, `runit` and `checkit`.
-- [ ] File, Jira and ADO stores pass the same cases, with only the HTTP boundary stubbed.
-- [ ] A receipt from a worktree call lands in the launch checkout; a refusal writes none.
-- [ ] `agents/`, `skills/` and `references/` contain no instruction to set these statuses by editing the file or calling `transition` directly.
-- [ ] `implemented` is refused when a project version changed since the first `in progress`, also after a resume, and the message names the file. Tested for every known file type, with the status unchanged on refusal.
-- [ ] Monorepo fixture with several ASP.NET Core apps and one app in another stack: a changed version in one nested app is refused and only that file is named.
-- [ ] These pass: no version change; a changed dependency version; a new app with its first version; a value brought in from the base branch; a project with no known version file; a file that cannot be parsed (with a note).
-- [ ] `agents/architect.md` forbids a bump, level or target version in the spec, prompt and questions, gives the reason, and asks for incompatible changes to be stated as facts.
-- [ ] The Implementer and Reviewer texts say to ignore a planned bump in an existing spec.
-- [ ] Live check in a scratch project whose `AGENTS.md` asks for approval of a minor bump: `planit` for a new feature gives a spec, prompt and questions without a bump, level or target version.
-- [ ] The Reviewer text covers the monorepo cases: own versions, one shared version, a shared library, and unclear rules.
-- [ ] `references/AGENTS.md` states the version rule and that it wins over project rules; no text in `agents/`, `skills/` or `references/` tells a role to ask the user about a bump or its level.
-- [ ] The Reviewer text has no hard-coded list of seh directories for the bump, and requires the version, the level and the reason in the report.
-- [ ] `docs/prd.md` describes the script, the key and the version rule, and the Deferred list has only the log helper.
+- [x] Every allowed transition changes the status; every other pair is `BLOCKED:` and leaves the store unchanged.
+- [x] `implemented` is refused when one phase of the newest `phases:` entry has no Consultant verdict, and when there is no close-out row.
+- [x] `done` is refused without a Reviewer row, with an open ❌, and when the only Reviewer row is older than the last fix round.
+- [x] A red test command refuses `implemented` and `done`, the status stays unchanged, and the output path is printed.
+- [x] Missing key refuses, `false` passes with `tests: none`.
+- [x] The script uses configured status strings; the fixture uses non-default ones.
+- [x] `done` is refused when the spec, prompt or log is still in an active folder and when there is no `closed` entry; the message names the missing part. It passes after `close-task`, in all three stores.
+- [x] `close-task` records the change and archives the spec, prompt, log and design files in one call, with git on and off; a second run changes nothing; a run interrupted after any part is completed by the next one; the changelog has one entry.
+- [x] `close-task` passes for a task without local files, with `agents.reportChange: false`, and with a design another unfinished task still uses.
+- [x] `agents/reviewer.md` has the new order, and the launch rule is in `references/orchestration.md`, `runit` and `checkit`.
+- [x] File, Jira and ADO stores pass the same cases, with only the HTTP boundary stubbed. (accepted by the user 2026-12-16: `close-task` has 2 cases each for Jira and ADO)
+- [x] A receipt from a worktree call lands in the launch checkout; a refusal writes none.
+- [x] `agents/`, `skills/` and `references/` contain no instruction to set these statuses by editing the file or calling `transition` directly. (accepted by the user 2026-12-16: the one-time status migration in `setit-se` still asks for a hand edit; *Move on binding* keeps the existing status)
+- [x] `implemented` is refused when a project version changed since the first `in progress`, also after a resume, and the message names the file. Tested for every known file type, with the status unchanged on refusal.
+- [x] Monorepo fixture with several ASP.NET Core apps and one app in another stack: a changed version in one nested app is refused and only that file is named.
+- [x] These pass: no version change; a changed dependency version; a new app with its first version; a value brought in from the base branch; a project with no known version file; a file that cannot be parsed (with a note).
+- [x] `agents/architect.md` forbids a bump, level or target version in the spec, prompt and questions, gives the reason, and asks for incompatible changes to be stated as facts.
+- [x] The Implementer and Reviewer texts say to ignore a planned bump in an existing spec.
+- [x] Live check in a scratch project whose `AGENTS.md` asks for approval of a minor bump: `planit` for a new feature gives a spec, prompt and questions without a bump, level or target version.
+- [x] The Reviewer text covers the monorepo cases: own versions, one shared version, a shared library, and unclear rules.
+- [x] `references/AGENTS.md` states the version rule and that it wins over project rules; no text in `agents/`, `skills/` or `references/` tells a role to ask the user about a bump or its level.
+- [x] The Reviewer text has no hard-coded list of seh directories for the bump, and requires the version, the level and the reason in the report.
+- [x] `docs/prd.md` describes the script, the key and the version rule, and the Deferred list has only the log helper.
 
 ## Verification
 1. `node --test scripts/set-status.test.js scripts/close-task.test.js`

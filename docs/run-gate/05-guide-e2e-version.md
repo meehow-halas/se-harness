@@ -20,11 +20,11 @@ Q5.
 - Version: list what changed for an existing project, propose a level, and ask the user. Then bump `package.json` and turn the `Unreleased` lines into the version entry. Fetch tags first; add to an untagged entry instead of creating a second one.
 
 ## Acceptance criteria
-- [ ] Every scenario has a recorded result; a failure is fixed or accepted by the user.
-- [ ] The guide agrees with the PRD on skills, statuses, hosts and the limit.
-- [ ] Backlog 004 describes only the log helper.
-- [ ] User consent: the version level.
-- [ ] `package.json` and `CHANGELOG.md` carry the agreed version and cover stages 01 to 04.
+- [x] Every scenario has a recorded result; a failure is fixed or accepted by the user.
+- [x] The guide agrees with the PRD on skills, statuses, hosts and the limit.
+- [x] Backlog 004 describes only the log helper.
+- [x] User consent: the version level.
+- [x] `package.json` and `CHANGELOG.md` carry the agreed version and cover stages 01 to 04.
 
 ## Verification
 1. `npm test`

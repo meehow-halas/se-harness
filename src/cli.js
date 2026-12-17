@@ -20,6 +20,7 @@ const PREFIX_TOKEN = "{{prefix}}";
 const PREFIX_PATTERN = /^[A-Za-z0-9_-]*$/;
 const HOSTS_FILE = "hosts.json";
 const CHECK_UPDATE_SCRIPT = ".seh/scripts/check-update";
+const GATE_SCRIPT = ".seh/scripts/run-gate";
 const OPENCODE_PLUGIN_SRC = path.join("references", "opencode-check-update.js");
 const OMP_EXTENSION_SRC = path.join("references", "omp-check-update.js");
 const HOST_COMMAND_SRC = path.join("references", "host-command.md");
@@ -388,6 +389,103 @@ function eventList(data, eventName) {
   return data.hooks[eventName];
 }
 
+// Run-gate hooks (hosts.json gateHooks: run-gate subcommand -> host event, in the
+// hook file of the host's hooksShape). gateCommandPrefix is the command's
+// directory part: Claude Code quotes its project variable so the hook still
+// works when the session's directory moves.
+function gateCommand(host, subcommand) {
+  const arg = host.hooksHostArg || host.id;
+  return `${host.gateCommandPrefix || ""}${GATE_SCRIPT} ${subcommand} --host ${arg}`;
+}
+
+function isGateHook(hook) {
+  return Boolean(hook) && String(hook.command || "").includes(GATE_SCRIPT);
+}
+
+// Hook entries of one event, in the host's shape: nested (hooks: [..]) or flat.
+function gateEntries(list, host) {
+  return host.hooksShape === "cursor-flat"
+    ? list.filter(isGateHook)
+    : list.filter((entry) => entry && Array.isArray(entry.hooks) && entry.hooks.some(isGateHook));
+}
+
+function ensureGateHooks(data, host) {
+  for (const [subcommand, eventName] of Object.entries(host.gateHooks || {})) {
+    const list = eventList(data, eventName);
+    if (gateEntries(list, host).length > 0) {
+      continue;
+    }
+    const command = gateCommand(host, subcommand);
+    list.push(
+      host.hooksShape === "cursor-flat"
+        ? { command, timeout: 10 }
+        : { hooks: [{ type: "command", command }] }
+    );
+  }
+}
+
+function removeGateHooks(data, host) {
+  if (!data.hooks || typeof data.hooks !== "object") {
+    return;
+  }
+  for (const eventName of Object.values(host.gateHooks || {})) {
+    if (!Array.isArray(data.hooks[eventName])) {
+      continue;
+    }
+    data.hooks[eventName] = data.hooks[eventName]
+      .map((entry) => {
+        if (host.hooksShape === "cursor-flat") {
+          return isGateHook(entry) ? null : entry;
+        }
+        if (!entry || !Array.isArray(entry.hooks) || !entry.hooks.some(isGateHook)) {
+          return entry;
+        }
+        const hooks = entry.hooks.filter((hook) => !isGateHook(hook));
+        return hooks.length === 0 ? null : { ...entry, hooks };
+      })
+      .filter(Boolean);
+  }
+}
+
+// A host whose hooks are a plugin or extension file gets a second file for the
+// run gate (hosts.json gateFile, copied from gateSource). A file with the marker
+// is seh's, of any version: install replaces it, uninstall removes it. Any other
+// file at that path belongs to the user and is left alone.
+const GATE_MARKER = "seh-managed: run-gate";
+
+function isSehGateFile(file) {
+  return fs.existsSync(file) && fs.readFileSync(file, "utf8").split(/\r?\n/).slice(0, 5).some((l) => l.includes(GATE_MARKER));
+}
+
+function ensureGateFile(cwd, host, packageRoot) {
+  if (!host.gateFile) {
+    return;
+  }
+  const src = path.join(packageRoot, posixJoin(host.gateSource));
+  if (!fs.existsSync(src)) {
+    console.error(`seh install: missing package file at ${host.gateSource}`);
+    process.exit(1);
+  }
+  const dest = path.join(cwd, posixJoin(host.gateFile));
+  if (fs.existsSync(dest) && !isSehGateFile(dest)) {
+    console.log(`seh install: ${host.gateFile} is not seh's file; left unchanged`);
+    return;
+  }
+  fs.mkdirSync(path.dirname(dest), { recursive: true });
+  fs.copyFileSync(src, dest);
+}
+
+function removeGateFile(cwd, host, packageRoot) {
+  if (!host.gateFile) {
+    return;
+  }
+  const file = path.join(cwd, posixJoin(host.gateFile));
+  if (isSehGateFile(file)) {
+    fs.rmSync(file, { force: true });
+    pruneEmptyAncestors(path.dirname(file), cwd);
+  }
+}
+
 function claudeEntryHasCheckUpdate(entry) {
   if (!entry || typeof entry !== "object") {
     return false;
@@ -566,8 +664,10 @@ function ensureHostHook(cwd, host, packageRoot) {
   const command = checkUpdateCommand(host);
   if (host.hooksShape === "cursor-flat") {
     ensureCursorHook(data, host.hooksEvent, command);
+    ensureGateHooks(data, host);
   } else if (host.hooksShape === "claude-nested") {
     ensureClaudeHook(data, host.hooksEvent, command, host.hooksMatcher);
+    ensureGateHooks(data, host);
   } else {
     console.error(
       `seh: references/hosts.json unknown hooksShape ${host.hooksShape}`
@@ -605,8 +705,10 @@ function removeHostHook(cwd, host, packageRoot) {
   }
   if (host.hooksShape === "cursor-flat") {
     removeCursorHook(data, host.hooksEvent);
+    removeGateHooks(data, host);
   } else if (host.hooksShape === "claude-nested") {
     removeClaudeHook(data, host.hooksEvent);
+    removeGateHooks(data, host);
   }
   pruneEmptyHookLists(data);
   if (hooksFileIsDisposable(data, host.hooksShape) && !data.hooks) {
@@ -704,6 +806,7 @@ function install(ctx, prefixArg) {
       );
     }
     ensureHostHook(cwd, host, packageRoot);
+    ensureGateFile(cwd, host, packageRoot);
   }
 
   ensureGitignore(cwd, agentIgnoreEntries(packageRoot, hosts));
@@ -742,6 +845,7 @@ function uninstall(ctx) {
       pruneEmptyAncestors(path.dirname(commandFile), cwd);
     }
     removeHostHook(cwd, host, packageRoot);
+    removeGateFile(cwd, host, packageRoot);
   }
 }
 

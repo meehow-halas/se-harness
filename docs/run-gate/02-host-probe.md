@@ -30,11 +30,11 @@ Known at planning time: `claude`, `cursor-agent`, `opencode` and `omp` are insta
 Classify each host: `full` (arms and blocks), `partial` (say what is missing), `none`. A host that could not be run is `unverified` with the attempt, and gets no adapter in stage 04 until it is probed.
 
 ## Acceptance criteria
-- [ ] `host-probe.md` answers all ten questions for each host with a trimmed raw capture, or states `unverified` with the attempted command and its output.
-- [ ] Each host has a version, a date and a class.
-- [ ] Captures contain no tokens, e-mail addresses or private paths.
-- [ ] `git status` shows only files under `docs/run-gate/`.
-- [ ] User consent was given before any install, sign-in or trust approval.
+- [x] `host-probe.md` answers all ten questions for each host with a trimmed raw capture, or states `unverified` with the attempted command and its output.
+- [x] Each host has a version, a date and a class.
+- [x] Captures contain no tokens, e-mail addresses or private paths.
+- [x] `git status` shows only files under `docs/run-gate/`.
+- [x] User consent was given before any install, sign-in or trust approval.
 
 ## Verification
 Rerun the probe for one `full` host and compare it with the recorded capture.

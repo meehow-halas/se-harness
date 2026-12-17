@@ -97,7 +97,11 @@ Change any role models for <host label>? Reply skip or no to keep the table as s
 
 ## Setup permission questions
 
-First run and later run use the same two questions.
+First run and later run use the same questions.
+
+### Test command question
+
+`agents.testCommand`: the command `.seh/scripts/set-status` runs before a task becomes `implemented` or `done`; a red result refuses the change. Propose one detected from this project's files (for example the `test` script of `package.json` → `npm test`, `dotnet test`, `pytest`, `cargo test`, `mvn test`, `./gradlew test`, `go test ./...`, a `Makefile` `test` target) and name the file it comes from; detect nothing → say so and propose nothing. One question: accept it, type another command, or say the project has no tests. Say that the string is run by the shell and is committed with the config, shared by everyone. No tests → `false`. Never write a proposal without an answer, and never write an empty string: until a command or `false` is set, `set-status` answers `BLOCKED: no test command`. A documentation-only project may use its docs build or link check. Do not ask project or local: it has no local override.
 
 ### Changelog question
 
@@ -178,11 +182,13 @@ Do not write `harness.config.json` or generate live files until these are confir
 
 **Changelog.** Ask the **Changelog question** once.
 
+**Test command.** Ask the **Test command question** once.
+
 **Project rule (optional).** One question, after models, content language, base branch, git operations, and changelog. Say what it is: a standing instruction for the agents on this project, beyond the generated framework packs — for example “never edit the legacy billing module”, “PRs always target `develop`”, “tests only through pytest”. Store it on the roles (`rules`; reviewer `checklist` when it is a review constraint). **Skip is the default:** empty is fine. Do not ask for a list or a second rule. If the user already stated such a rule earlier in this conversation, record it and do not ask again.
 
 **Packs.** After detection (below), state which packs you will generate. Honour `packsIgnored` if the user names packs to skip.
 
-Start the live config from `.seh/references/harness.config.json`. Fill answers, including `agents.reportChange` and, when asked, `agents.git`. When `agents.baseBranch` is empty, remove `agents.git` from the live config: it was not asked, and a later connect asks it. Remove the `agents.lessons` block from the live config and do not ask about lessons: a missing key means enabled, and only a later run changes it, when the user asks. Leave `agents.statuses` at the skeleton defaults unless the user confirmed other strings. Leave `jiraOffer` `null` until the tracker offer. Omit `agents.tracker`. Set `seh.generatedFrom` to the trimmed contents of `.seh/VERSION`. Do not put credentials in config.
+Start the live config from `.seh/references/harness.config.json`. Fill answers, including `agents.testCommand`, `agents.reportChange` and, when asked, `agents.git`. When `agents.baseBranch` is empty, remove `agents.git` from the live config: it was not asked, and a later connect asks it. Remove the `agents.lessons` block from the live config and do not ask about lessons: a missing key means enabled, and only a later run changes it, when the user asks. Leave `agents.statuses` at the skeleton defaults unless the user confirmed other strings. Leave `jiraOffer` `null` until the tracker offer. Omit `agents.tracker`. Set `seh.generatedFrom` to the trimmed contents of `.seh/VERSION`. Do not put credentials in config.
 
 ### 4. Generate from `.seh/`
 
@@ -266,6 +272,7 @@ If any of these is missing, regenerate live agents, work skills, and host comman
 
 **Missing keys (once each, on a later run).**
 
+- `agents.testCommand` missing (or empty) → ask the **Test command question** and write the answer. Until answered `set-status` refuses `implemented` and `done`.
 - `agents.reportChange` missing → ask the **Changelog question** and write the answer. Until answered it counts as `true`.
 - `agents.baseBranch` set, git connected (see **`agents.baseBranch`** under **First run**), and `agents.git` missing → ask the **Git operations question** and write the answer. Until answered all four count as `true`.
 - `agents.lessons.enabled` missing → do not ask and do not write it. It means `true`.
@@ -277,6 +284,7 @@ Then **one change at a time**. Show current and new value, wait for confirmation
 | Role `model` cell `(role, host)` | Ask project or local (**Local overrides**). Rewrite that live agent’s **frontmatter** `model:` only, with the effective value, in **that** host’s `agentsDir`. If the user names a role without a host, ask which host. Do not regenerate the body. Do not rewrite other hosts. |
 | `packsIgnored` or detected frameworks | Regenerate rule packs. |
 | `agents.baseBranch` | `harness.config.json` only. **Connect** (empty → branch): only when git is detected (repo + `origin`); otherwise refuse and say what is missing. **Disconnect** (branch → empty): always allowed, including when git is no longer detected; confirm that worktrees, commits and PRs stop and runs become sequential. If the value is set but git is no longer detected, say so and offer to disconnect. After a connect, if `agents.git` is missing, ask the **Git operations question** next. Disconnect keeps `agents.git`; it is ignored while git is disabled. When the value is empty and git is detected, offer to connect only if the user names git or the base branch; do not nag on other runs. Existing task branches and worktrees are left alone either way. |
+| `agents.testCommand` | **Test command question**, showing the current value. `harness.config.json` only (no local override). |
 | `agents.reportChange` | **Changelog question**, showing the current value. Config only. |
 | `agents.git` | Only when git is connected and `agents.baseBranch` is set: **Git operations question**, showing the current effective set. Ask project or local. Config only. |
 | Tracker write actions (`agents.tracker.write`) | See **Tracker** → **Change**. Config only. |
@@ -547,7 +555,7 @@ The script can also rewrite the seh-managed section of `AGENTS.md`. Setup writes
 
 ### Codex notice
 
-When the table has a row with `agentFormat` `codex-toml` or a `hooksMatcher`, say once, after generation: Codex loads project hooks only in a trusted project, and the user must review the seh `SessionStart` hook in `/hooks`; until then the update check does not run. Skills are invoked as `$<prefix><name>` (or `/skills`).
+When the table has a row with `agentFormat` `codex-toml` or a `hooksMatcher`, say once, after generation: Codex loads project hooks only in a trusted project, and the user must review the seh hooks (`SessionStart`, and for the run gate `UserPromptSubmit` and `Stop`) in `/hooks`; until then neither the update check nor the run gate runs. Skills are invoked as `$<prefix><name>` (or `/skills`).
 
 ### OMP notice
 
@@ -618,7 +626,7 @@ First run `node .seh/scripts/workspace.cjs projects .`. On failure: say what it 
 
 **Local overrides** in a workspace: the only local file is `harness.config.local.json` in the **root** (`.gitignore` line in the root); never create one in a project. “Local” writes there and applies to every project. For `agents.roles.<role>.model` and `agents.brainstorm.model` “project” means written into every project’s config. Whether projects agree on a shared model is judged on the merged values (`.seh/scripts/config --project <name>`), so a model set in the root file is no disagreement for that host. Generation reads models with `.seh/scripts/config --project <name>` from any project.
 
-Then **one change at a time**, as in **Later run**. A parameter change first asks which project (skip the question when the user named it). Shared values are not per project: role models and `agents.brainstorm.model` are written to every config. A tracker change runs `meta` with `--project <name>`. A change of `packsIgnored` or of a project's frameworks reruns **Root generation** for rules.
+Then **one change at a time**, as in **Later run**. `agents.testCommand` is per project: ask it for each project (detected from that project) and write it to that project's config. A parameter change first asks which project (skip the question when the user named it). Shared values are not per project: role models and `agents.brainstorm.model` are written to every config. A tracker change runs `meta` with `--project <name>`. A change of `packsIgnored` or of a project's frameworks reruns **Root generation** for rules.
 
 - **Add a project**: when the user asks. If the root holds git repositories that the registry does not list, name them in one line; do not nag. Check the entry (**Detection** step 4), write the registry, then step 1 above, and update the project table in the root `AGENTS.md`.
 - **Remove a project**: confirm, drop it from `seh.workspace.json`, run **Root generation** (its rules, pointer rules and lessons go away) and update the project table. Leave every file in its repository. The last project cannot be removed; to end the workspace use `seh uninstall`.
