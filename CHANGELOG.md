@@ -428,7 +428,7 @@ All notable changes to `se-harness` (`seh`). Format: [Keep a Changelog](https://
 
 ### Added
 
-- Run gate for Claude Code: a typed `/<prefix>runit`, `/<prefix>doit` or `/<prefix>checkit` cannot end its turn before the expected status. New `scripts/run-gate`, `UserPromptSubmit` and `Stop` hooks installed by `seh install`, run ids passed to `set-status --run`, and registered stops (`--blocked`, `--question`, `--handed-off`). Other hosts get no guard.
+- Run gate for Claude Code: a typed `/<prefix>runit`, `/<prefix>doit` or `/<prefix>checkit` cannot end its turn before the expected status. New `scripts/run-gate`, `UserPromptSubmit` and `Stop` hooks installed by `seh install`, run ids passed to `set-status --run`, and registered stops (`--blocked`, `--question`, `--handed-off`). Cursor, Codex, OpenCode and OMP get the same guard through thin adapters: hooks in `.codex/hooks.json` and `.cursor/hooks.json`, plugin `.opencode/plugins/seh-run-gate.js` and extension `.omp/extensions/seh-run-gate.js` (marked `seh-managed: run-gate`; a file without the marker is left alone). Cursor and OMP are `partial` (see the PRD host table). The Claude Code hook ignores the input of Cursor, which also runs `.claude/settings.json`.
 
 ## [3.4.0] - 2026-12-16
 

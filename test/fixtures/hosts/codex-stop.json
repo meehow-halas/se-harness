@@ -1,0 +1,10 @@
+{
+  "session_id": "01a2837d-bc93-7850-b43f-ba2b4e31acb1",
+  "turn_id": "01a2837d-d457-7343-a7a0-cdf700e63085",
+  "cwd": "<proj>",
+  "hook_event_name": "Stop",
+  "model": "gpt-6-luna",
+  "permission_mode": "default",
+  "stop_hook_active": false,
+  "last_assistant_message": "SKILL-RAN ZEBRA-7"
+}

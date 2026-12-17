@@ -32,19 +32,41 @@ const SKILLS = {
   },
 };
 
-// What a host sends to its hooks and what it reads back.
+// What a host sends to its hooks and what it reads back. Hosts without a hook
+// protocol of their own (OpenCode, OMP) run an adapter file that speaks the
+// Claude shape; it passes `busy` itself.
+const claudeLike = (root) => ({
+  read: (input) => ({
+    session: input.session_id,
+    prompt: input.prompt,
+    cwd: input.cwd,
+    root: root ? process.env.CLAUDE_PROJECT_DIR : undefined,
+    busy:
+      input.busy === true ||
+      (input.background_tasks || []).length > 0 ||
+      (input.session_crons || []).length > 0,
+  }),
+  context: (text) => ({ hookSpecificOutput: { hookEventName: "UserPromptSubmit", additionalContext: text } }),
+  block: (reason) => ({ decision: "block", reason }),
+  warn: (text) => ({ systemMessage: text }),
+});
+
 const HOSTS = {
-  "claude-code": {
+  "claude-code": claudeLike(true),
+  codex: claudeLike(false),
+  opencode: claudeLike(false),
+  omp: claudeLike(false),
+  cursor: {
     read: (input) => ({
       session: input.session_id,
       prompt: input.prompt,
-      cwd: input.cwd,
-      root: process.env.CLAUDE_PROJECT_DIR,
-      busy: (input.background_tasks || []).length > 0 || (input.session_crons || []).length > 0,
+      cwd: (input.workspace_roots || [])[0] || input.cwd,
+      // A stop with status aborted or error is an interrupt or a failure.
+      busy: input.status !== undefined && input.status !== "completed",
     }),
-    context: (text) => ({ hookSpecificOutput: { hookEventName: "UserPromptSubmit", additionalContext: text } }),
-    block: (reason) => ({ decision: "block", reason }),
-    warn: (text) => ({ systemMessage: text }),
+    context: (text) => ({ continue: true, additional_context: text }),
+    block: (reason) => ({ followup_message: reason }),
+    warn: (text) => ({ user_message: text }),
   },
 };
 
@@ -211,17 +233,20 @@ function prompt(host, input) {
 
   const spec = SKILLS[skill];
   const agentsDir = info.agentsDir || ".claude/agents";
+  const ext = agentExt(info);
   const script = `${gate(root)}`;
   return HOSTS[host].context(
     [
       `seh run gate: run ${run.run} (${invoke}${prefix}${skill}). This turn may not end before every task of the run is at: ${spec.expected}.`,
-      `Read before work: .seh/references/orchestration.md (R12), ${spec.agents.map((a) => `${agentsDir}/${a}.md`).join(", ")}.`,
+      `Read before work: .seh/references/orchestration.md (R12), ${spec.agents.map((a) => `${agentsDir}/${a}${ext}`).join(", ")}.`,
       `As soon as the task keys are known: \`${script} tasks ${run.run} <key>... --mode <interactive|critical|autonomous>\`.`,
       `Pass \`--run ${run.run}\` to every set-status call and \`Run: ${run.run}\` to every agent launch.`,
       `To end earlier, register why first: ${howToStop(root, run)}.`,
     ].join("\n")
   );
 }
+
+const agentExt = (info) => (info.agentFormat === "codex-toml" ? ".toml" : ".md");
 
 function receiptsFor(root, run) {
   const base = path.join(root, ".seh", "local", "receipts");
@@ -280,6 +305,7 @@ function stepOf(root, value) {
 function reason(root, run, receipts, info) {
   const spec = SKILLS[run.skill];
   const agentsDir = info.agentsDir || ".claude/agents";
+  const ext = agentExt(info);
   const stageOf = (step) => {
     if (run.skill === "checkit" || step === "implemented" || step === "in review") return "reviewer";
     if (!step) return run.skill === "runit" ? "architect" : "implementer";
@@ -292,14 +318,14 @@ function reason(root, run, receipts, info) {
     const value = specStatus(root, key.includes("/") ? key.slice(key.indexOf("/") + 1) : key);
     const step = (hit && hit.latest && hit.latest.step) || stepOf(root, value);
     const stage = stageOf(step);
-    let line = `${key}: status ${value || step || "unknown"}; next stage: ${stage} (${agentsDir}/${stage}.md)`;
+    let line = `${key}: status ${value || step || "unknown"}; next stage: ${stage} (${agentsDir}/${stage}${ext})`;
     if (hit && hit.latest && !hit.own) line += "; its receipt is not from this run, call set-status with --run";
     return line;
   }).filter(Boolean);
   return [
     `seh run gate: run ${run.run} is not finished. Expected: ${spec.expected}.`,
     ...(receipts.length ? [] : [`No task named yet: \`${gate(root)} tasks ${run.run} <key>...\`.`]),
-    ...(lines.length ? lines : [`next stage: ${stageOf("")} (${agentsDir}/${stageOf("")}.md)`]),
+    ...(lines.length ? lines : [`next stage: ${stageOf("")} (${agentsDir}/${stageOf("")}${ext})`]),
     `Do the next stage now; every status change is \`.seh/scripts/set-status <task> <step> --run ${run.run}\`.`,
     `If the run cannot go on, register why: ${howToStop(root, run)}.`,
   ].join("\n");
@@ -440,10 +466,14 @@ function hook(command, args) {
     if (!host) throw new Error(`unknown host ${name}`);
     const raw = JSON.parse(fs.readFileSync(0, "utf8"));
     if (!raw || typeof raw !== "object" || !raw.session_id) throw new Error("unknown hook input");
+    // Cursor also runs the hooks of .claude/settings.json, with its own input; its own hooks handle it.
+    if (name !== "cursor" && raw.cursor_version) return;
     const out = (command === "prompt" ? prompt : check)(name, host.read(raw));
     if (out) process.stdout.write(`${JSON.stringify(out)}\n`);
   } catch (err) {
-    process.stdout.write(`${JSON.stringify({ systemMessage: `seh run gate is off for this turn: ${err.message}` })}\n`);
+    const text = `seh run gate is off for this turn: ${err.message}`;
+    process.stdout.write(`${JSON.stringify((HOSTS[name] || HOSTS["claude-code"]).warn(text))}\n`);
+    process.stderr.write(`${text}\n`);
   }
 }
 

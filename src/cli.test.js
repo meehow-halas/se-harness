@@ -675,9 +675,9 @@ describe("seh install", () => {
         '"$CLAUDE_PROJECT_DIR"/.seh/scripts/run-gate check --host claude-code',
       ]);
       assert.equal(after.hooks.SessionStart.length, 1);
-      for (const host of [".cursor/hooks.json", ".codex/hooks.json"]) {
-        assert.equal(read(path.join(project, host)).includes("run-gate"), false);
-      }
+      // Codex and Cursor get their own run-gate hooks, without Claude's project variable.
+      assert.equal(read(path.join(project, ".codex/hooks.json")).includes("\"$CLAUDE_PROJECT_DIR\""), false);
+      assert.equal(read(path.join(project, ".cursor/hooks.json")).includes("run-gate check --host cursor"), true);
 
       assert.equal(runCli(["uninstall"], { cwd: project }).status, 0);
       assert.deepEqual(JSON.parse(read(file)), {
@@ -705,7 +705,7 @@ describe("seh install", () => {
         true
       );
       const pluginDir = path.join(project, ".opencode", "plugins");
-      assert.deepEqual(fs.readdirSync(pluginDir), ["seh-check-update.js"]);
+      assert.deepEqual(fs.readdirSync(pluginDir), ["seh-check-update.js", "seh-run-gate.js"]);
     });
   });
 
@@ -968,6 +968,8 @@ describe("seh uninstall", () => {
                 hooks: [{ type: "command", command: ".seh/scripts/check-update --host codex" }],
               },
             ],
+            UserPromptSubmit: [{ hooks: [{ type: "command", command: ".seh/scripts/run-gate prompt --host codex" }] }],
+            Stop: [{ hooks: [{ type: "command", command: ".seh/scripts/run-gate check --host codex" }] }],
           },
         });
         const claude = JSON.parse(read(path.join(project, ".claude", "settings.json")));
@@ -1268,6 +1270,7 @@ describe("omp host", () => {
       );
       assert.deepEqual(fs.readdirSync(path.join(project, ".omp", "extensions")), [
         "seh-check-update.js",
+        "seh-run-gate.js",
       ]);
     });
   });

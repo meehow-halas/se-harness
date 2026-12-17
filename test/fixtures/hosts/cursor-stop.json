@@ -1,0 +1,13 @@
+{
+  "conversation_id": "5352fe9e-d7c8-462d-b593-73643c860dd8",
+  "generation_id": "e20bc760-ad43-454e-b46a-a968f78326a1",
+  "model": "composer-2.5",
+  "status": "completed",
+  "loop_count": 0,
+  "session_id": "5352fe9e-d7c8-462d-b593-73643c860dd8",
+  "hook_event_name": "stop",
+  "cursor_version": "2026.12.15-99da7c2",
+  "workspace_roots": [
+    "<proj>"
+  ]
+}

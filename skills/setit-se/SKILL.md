@@ -555,7 +555,7 @@ The script can also rewrite the seh-managed section of `AGENTS.md`. Setup writes
 
 ### Codex notice
 
-When the table has a row with `agentFormat` `codex-toml` or a `hooksMatcher`, say once, after generation: Codex loads project hooks only in a trusted project, and the user must review the seh `SessionStart` hook in `/hooks`; until then the update check does not run. Skills are invoked as `$<prefix><name>` (or `/skills`).
+When the table has a row with `agentFormat` `codex-toml` or a `hooksMatcher`, say once, after generation: Codex loads project hooks only in a trusted project, and the user must review the seh hooks (`SessionStart`, and for the run gate `UserPromptSubmit` and `Stop`) in `/hooks`; until then neither the update check nor the run gate runs. Skills are invoked as `$<prefix><name>` (or `/skills`).
 
 ### OMP notice
 

@@ -130,6 +130,14 @@ describe("run-gate arming", () => {
       assert.equal(arm(cwd, "notes\n\nTask:\n/_runit A-1"), null);
     }));
 
+  test("the Claude Code hook ignores the input of Cursor, which runs .claude/settings.json too", () =>
+    withTempDir((cwd) => {
+      seh(cwd);
+      const cursor = JSON.parse(fs.readFileSync(path.join(__dirname, "..", "test", "fixtures", "hosts", "cursor-prompt.json"), "utf8"));
+      assert.equal(hook(cwd, "prompt", { ...cursor, prompt: "/_runit 1", cwd }), null);
+      assert.equal(fs.existsSync(path.join(cwd, ".seh/local/runs")), false);
+    }));
+
   test("run files older than 14 days are removed when arming", () =>
     withTempDir((cwd) => {
       seh(cwd);
