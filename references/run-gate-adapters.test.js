@@ -2,7 +2,7 @@
 
 // The adapters of the run gate for Codex, Cursor, OpenCode and OMP, against the
 // real install and the real scripts/run-gate. Inputs of Codex and Cursor are the
-// captures of docs/run-gate/host-probe.md (test/fixtures/hosts).
+// captures of docs/archive/run-gate/host-probe.md (test/fixtures/hosts).
 
 const { describe, test } = require("node:test");
 const assert = require("node:assert/strict");

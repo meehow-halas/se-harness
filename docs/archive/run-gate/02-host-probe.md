@@ -4,7 +4,7 @@
 Know from real runs, not from documentation, whether each host can arm the guard from a prompt and stop the end of a turn. The result decides what stages 03 and 04 build.
 
 ## Scope in
-Claude Code, Cursor, OpenCode, OMP, Codex. Throwaway probe hooks in a scratch project outside this repo. One result file, `docs/run-gate/host-probe.md`.
+Claude Code, Cursor, OpenCode, OMP, Codex. Throwaway probe hooks in a scratch project outside this repo. One result file, `docs/archive/run-gate/host-probe.md`.
 
 ## Scope out
 Product code, changes to user-wide host settings, and any change in an existing project.
@@ -33,14 +33,14 @@ Classify each host: `full` (arms and blocks), `partial` (say what is missing), `
 - [x] `host-probe.md` answers all ten questions for each host with a trimmed raw capture, or states `unverified` with the attempted command and its output.
 - [x] Each host has a version, a date and a class.
 - [x] Captures contain no tokens, e-mail addresses or private paths.
-- [x] `git status` shows only files under `docs/run-gate/`.
+- [x] `git status` shows only files under `docs/archive/run-gate/`.
 - [x] User consent was given before any install, sign-in or trust approval.
 
 ## Verification
 Rerun the probe for one `full` host and compare it with the recorded capture.
 
 ## Files
-`docs/run-gate/host-probe.md`. Reference: `references/hosts.json`, `references/opencode-check-update.js`, `references/omp-check-update.js`.
+`docs/archive/run-gate/host-probe.md`. Reference: `references/hosts.json`, `references/opencode-check-update.js`, `references/omp-check-update.js`.
 
 Version: none, documentation only.
 
