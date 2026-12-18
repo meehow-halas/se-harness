@@ -511,7 +511,7 @@ Evidence is read from the store where the log lives. Every other transition, and
 
 A `/<prefix>runit`, `/<prefix>doit` or `/<prefix>checkit` run cannot end its turn before the expected status unless a script registered an allowed reason. The host and `.seh/scripts/run-gate` enforce this, not the agent's reading of the rules. `run-gate` never writes a status.
 
-**Hosts.** Probed 2026-12-16 and 2026-12-17 (`docs/run-gate/host-probe.md`); a guard is installed only where a probe showed that it arms and blocks. The adapter is a thin translation to `run-gate prompt` / `run-gate check` and holds no rules.
+**Hosts.** Probed 2026-12-16 and 2026-12-17 (`docs/archive/run-gate/host-probe.md`); a guard is installed only where a probe showed that it arms and blocks. The adapter is a thin translation to `run-gate prompt` / `run-gate check` and holds no rules.
 
 | Host | Probed version | Class | Where the guard works | Limits |
 |------|----------------|-------|------------------------|--------|
@@ -1269,7 +1269,7 @@ Examples: `seh install` missing, `/<prefix>setit-se` not run yet, `.seh/VERSION`
 35. **User settings stay out of the repo.** A git-ignored `harness.config.local.json` overrides a closed list of keys, merged in one script. Live agent files carry models, so they are ignored rather than committed. Team model defaults stay in `harness.config.json`: no migration.
 36. **`.seh/` is committed, pinned per repo.** Install writes it; the repo carries it, so a fresh clone runs `/<prefix>setit-se` without `seh install`. Only per-user and per-clone files are ignored: `harness.config.local.json`, `harness.credentials.local.json`, the live agent files, and `.seh/local/` (this clone's state: update-check cache, `agents-version`). An update is a team change: `seh install`, `/<prefix>setit-se`, and one PR with the `.seh/` diff and the generated files, so every developer gets the same version. `.seh/PREFIX` is the team prefix; a different `--prefix` is a team change too. Live agents that do not match `.seh/VERSION` after a pull are caught by the guard (`.seh/local/agents-version`).
 37. **Status changes and the close are scripted.** A run skipped the written rules, so the evidence for a step is checked by `set-status` and the file work after acceptance is one script (`close-task`). See **Task status and close**. The log is still written by the agents; the script cannot prove who wrote a row.
-38. **A run cannot end silently.** The guard is armed by the host from the user's prompt, so it works when the agent skips its rule files; it trusts receipts, not status text; an early end needs a reason registered by a script. It never traps the user: a limit of 3 blocks without progress, and a failing hook lets the turn end. Plan: `docs/run-gate/`.
+38. **A run cannot end silently.** The guard is armed by the host from the user's prompt, so it works when the agent skips its rule files; it trusts receipts, not status text; an early end needs a reason registered by a script. It never traps the user: a limit of 3 blocks without progress, and a failing hook lets the turn end. Plan: `docs/archive/run-gate/`.
 
 ## Deferred
 
