@@ -15,7 +15,7 @@ Two scripts. `close-task` does the file work after acceptance in one call. `set-
 - Hooks, run ids and receipts' consumers (stage 03). This stage writes the receipt only.
 - A log-writing helper.
 - The Architect's first `todo` and tracker `create`.
-- The reset in `docs/backlog/planit-reset-status-after-implemented.md`.
+- The reset in `docs/archive/backlog/planit-reset-status-after-implemented.md`.
 
 ## Decisions
 Q2, Q4, Q7, Q8, Q9, A2.
