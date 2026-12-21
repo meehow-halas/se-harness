@@ -63,7 +63,7 @@ You can always stop yourself: close the host. Runs older than 14 days are cleane
 | OMP | partial | Interactive only; `omp -p` cannot continue. An interrupt ends the run |
 | Cursor | partial | Interactive `cursor-agent` only, no hook in print mode; the host stops after 5 blocks |
 
-`partial` means the gate works in the listed mode and nothing else. Probes and exact versions: `docs/run-gate/host-probe.md`. Install puts the hooks in `.claude/settings.json`, `.codex/hooks.json` and `.cursor/hooks.json`, and the files `.opencode/plugins/seh-run-gate.js` and `.omp/extensions/seh-run-gate.js`. Uninstall removes them and keeps your own hooks.
+`partial` means the gate works in the listed mode and nothing else. Probes and exact versions: `docs/archive/run-gate/host-probe.md`. Install puts the hooks in `.claude/settings.json`, `.codex/hooks.json` and `.cursor/hooks.json`, and the files `.opencode/plugins/seh-run-gate.js` and `.omp/extensions/seh-run-gate.js`. Uninstall removes them and keeps your own hooks.
 
 ## What the gate does not prove
 

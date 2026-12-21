@@ -127,6 +127,7 @@
       "invokePrefix": "/",
       "skillsDir": ".omp/skills",
       "commandsDir": ".omp/commands",
+      "agentCommands": true,
       "agentsDir": ".omp/agents",
       "rulesDir": ".omp/rules",
       "rulesExt": ".mdc",

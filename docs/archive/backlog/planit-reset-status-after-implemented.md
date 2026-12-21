@@ -34,3 +34,4 @@ Po `implemented` użytkownik sprawdza kod lub apkę i zgłasza błędy. Planit a
 
 ## History
 - 2026-12-11: created
+- 2026-12-21: moved to plan change-round (runda zmian z logu zamiast resetu do `todo`)

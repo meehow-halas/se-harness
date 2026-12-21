@@ -14,7 +14,7 @@ Q5.
 
 ## Detailed plan
 - Guide: what the guard does, what a block looks like, how to end a run on purpose, the test command, supported hosts, and what the guard does not prove.
-- `docs/run-gate/manual-test.md` with the scenarios: full run to `done`; premature end; red tests; a real blocked run; a question in `critical`; a question in `autonomous`; two parallel sessions; update from 3.4.0 with no test command.
+- `docs/archive/run-gate/manual-test.md` with the scenarios: full run to `done`; premature end; red tests; a real blocked run; a question in `critical`; a question in `autonomous`; two parallel sessions; update from 3.4.0 with no test command.
 - Run the scenarios in a scratch project on Claude Code. Run the premature end on the model used in the 063 run (Haiku), because that is where the failure happened.
 - Backlog 004: keep the log helper, remove the status part.
 - Version: list what changed for an existing project, propose a level, and ask the user. Then bump `package.json` and turn the `Unreleased` lines into the version entry. Fetch tags first; add to an untagged entry instead of creating a second one.
@@ -32,7 +32,7 @@ Q5.
 3. The user confirms the version and the result.
 
 ## Files
-`docs/guide/`, `docs/README.md`, `docs/backlog/004-file-tracker-status-log-scripts.md`, `docs/run-gate/manual-test.md`, `package.json`, `CHANGELOG.md`.
+`docs/guide/`, `docs/README.md`, `docs/backlog/004-file-tracker-status-log-scripts.md`, `docs/archive/run-gate/manual-test.md`, `package.json`, `CHANGELOG.md`.
 
 ## Depends on
 04 (`done`).
