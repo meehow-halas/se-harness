@@ -28,11 +28,24 @@ OMP differences:
 - Skills live in `.omp/skills`. OMP also reads `.claude/skills`, `.opencode/skills` and `.agents/skills`, so a skill can show up more than once. `/_setit-se` adds `claude/_<name>` and `agents/_<name>` entries for every SE Harness skill to `skills.ignoredSkills` in `.omp/settings.json`, which hides those aliases. Your other keys and entries stay as they are; uninstall leaves these entries in place.
 - A skill is invoked as `/_<name>`, and also as `/skill:_<name>`. Work skills are not started by the model on their own (`disable-model-invocation`); `/_learnthelesson` still triggers on intent. Each skill also gets a host command `.omp/commands/_<name>.md` that loads it.
 - Live agents are `.omp/agents/<name>.md` with `name`, `description`, `model` and `tools` in OMP tool names. OMP has no read-only setting: Consultant and Critic get no `edit` or `write` tool and an instruction to stay read-only. That is an instruction, not enforced.
+- An agent is called with `/<role> <task>`, for example `/architect compare two queue designs`: `/_setit-se` writes `.omp/commands/<role>.md` for all six agents, which launches that agent as a subagent with your text. OMP splits command arguments before substituting them: quotes around a word or a quoted phrase are dropped and repeated spaces become one. `@architect` means a file there. A file of that name that you wrote is left alone. Checked with omp 19.8.6.
 - The SE Harness `reviewer` agent overrides OMP's bundled `reviewer` in this repo. This is accepted.
 - Rules go to `.omp/rules/*.mdc`. Rules with `alwaysApply: true` are always loaded. `globs` is advisory: the rule is listed with its description and its body is read when needed.
 - The session-start update check is an extension, `.omp/extensions/seh-check-update.js`. It runs on session start and shows the notice; OMP loads project extensions without a trust prompt.
 - Brainstorm files live in `.omp/brainstorm/`.
 - Checked with omp 19.4.0 on 2026-12-01.
+
+## Calling an agent directly
+
+A direct call skips the skill pipeline and its gates; `/_planit`, `/_doit` and `/_checkit` give the full path.
+
+| Host | Call (here: the architect) |
+|------|----------------------------|
+| Claude Code | `@` and pick from the list, or `@agent-architect` |
+| Cursor | `/architect` |
+| OpenCode | `@architect` |
+| OMP | `/architect <task>` |
+| Codex | in words, for example "use the architect agent" |
 
 One session per key (multi-key `/_planit`, `/_doit`, `/_checkit`, `/_runit`, and every `/_shipit`) starts automatically in the Claude Code desktop app and in seh-desktop (see below), with git enabled. Cursor, OpenCode, OMP, and Codex print one ready-to-paste request per key, keeping your wording about not asking questions (for example "don't ask me"). With git disabled, several keys run one after another in the current session on every host.
 

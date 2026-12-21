@@ -4,6 +4,7 @@ const { describe, test } = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("fs");
 const path = require("path");
+const { spawnSync } = require("child_process");
 
 const {
   PAYLOAD_DIRS,
@@ -1251,6 +1252,31 @@ describe("omp host", () => {
         read(path.join(project, ".opencode", "commands", "x_setit-se.md")),
         /^Host: `opencode` /m
       );
+    });
+  });
+
+  test("the installed agent-command helper names the setup skill with the install prefix", () => {
+    withTempDir((root) => {
+      const { pkg, project } = setup(root);
+      fs.copyFileSync(
+        path.join(REPO_ROOT, "references", "omp-adapters.cjs"),
+        path.join(pkg, "references", "omp-adapters.cjs")
+      );
+      const result = runCli(["install", "--prefix", "x_"], { cwd: project, packageRoot: pkg });
+      assert.equal(result.status, 0, result.stderr);
+
+      const run = spawnSync(
+        process.execPath,
+        [
+          path.join(project, ".seh", "references", "omp-adapters.cjs"),
+          "agent-command",
+          path.join(REPO_ROOT, "agents", "architect.md"),
+        ],
+        { encoding: "utf8" }
+      );
+      assert.equal(run.status, 0, run.stderr);
+      assert.match(run.stdout, /^Host: `omp` \(agent command written by \/x_setit-se\)\.$/m);
+      assert.equal(run.stdout.includes("{{prefix}}"), false);
     });
   });
 

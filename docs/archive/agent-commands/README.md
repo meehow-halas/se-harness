@@ -24,7 +24,7 @@ OMP ma własny precedens: `/review` każe sesji głównej wywołać `task` z `ag
 
 | NN | Stage | Executor | Status | Verification |
 |----|-------|----------|--------|--------------|
-| 01 | [Komendy agentów na OMP](01-omp-agent-commands.md) | agent | planned | `node --test references/omp-adapters.test.js`; `npm test`; probe na `omp` |
+| 01 | [Komendy agentów na OMP](01-omp-agent-commands.md) | agent | done | `node --test references/omp-adapters.test.js`; `npm test`; probe na `omp` |
 
 ## Decisions
 
@@ -42,3 +42,7 @@ OMP ma własny precedens: `/review` każe sesji głównej wywołać `task` z `ag
 - Komenda bez tekstu pyta o zadanie i nie uruchamia agenta.
 - Wywołanie wprost omija pipeline skilli (bramki, kolejność etapów), tak samo jak `@architect` na innych hostach. Pełną ścieżkę dają nadal skille `/_planit`, `/_doit`, `/_checkit`.
 - `seh uninstall` zostawia te pliki, jak inne pliki wygenerowane przez setup.
+
+## Result
+
+2026-12-21, 3.6.0: all criteria PASS in an independent check. Accepted by the user: OMP splits command arguments, so quotes around a word or phrase are dropped and repeated spaces become one (seen in the probe for quotes, from the OMP source for spaces).

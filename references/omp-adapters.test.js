@@ -251,3 +251,83 @@ describe("omp-adapters settings", () => {
       assert.match(result.stderr, /^BLOCKED: .*ignoredSkills/);
     }));
 });
+
+describe("omp-adapters agent-command", () => {
+  const MARK = "Host: `omp` (agent command written by ";
+
+  for (const role of ROLES) {
+    test(`${role}: command names the agent, carries its description and the user's arguments`, () => {
+      const file = path.join(AGENTS_DIR, `${role}.md`);
+      const result = run(["agent-command", file]);
+      assert.equal(result.status, 0, result.stderr);
+      const { fields, body } = parseAgent(result.stdout);
+      assert.deepEqual(Object.keys(fields), ["description"]);
+      assert.equal(JSON.parse(fields.description), templateField(fs.readFileSync(file, "utf8"), "description"));
+      assert.ok(body.includes(`Launch the agent \`${role}\` with the task tool`), body);
+      assert.match(body, /\$ARGUMENTS/);
+      assert.ok(body.split("\n").some((line) => line.startsWith(MARK)), body);
+    });
+  }
+
+  test("name and a description with colon and quotes come from the template", () =>
+    tmp((dir) => {
+      const file = path.join(dir, "other.md");
+      fs.writeFileSync(file, '---\nname: scout\ndescription: Finds: "things" and more.\n---\nBody.\n');
+      const result = run(["agent-command", file]);
+      assert.equal(result.status, 0, result.stderr);
+      const { fields, body } = parseAgent(result.stdout);
+      assert.equal(JSON.parse(fields.description), 'Finds: "things" and more.');
+      assert.ok(body.includes("Launch the agent `scout`"), body);
+    }));
+
+  for (const [missing, frontmatter] of [
+    ["name", "description: x"],
+    ["description", "name: scout"],
+  ]) {
+    test(`a template without ${missing} is BLOCKED`, () =>
+      tmp((dir) => {
+        const file = path.join(dir, "t.md");
+        fs.writeFileSync(file, `---\n${frontmatter}\n---\nBody.\n`);
+        const result = run(["agent-command", file]);
+        assert.equal(result.status, 1);
+        assert.match(result.stderr, new RegExp(`^BLOCKED: .*${missing}`));
+        assert.equal(result.stdout, "");
+      }));
+  }
+
+  test("--target on a user's file is BLOCKED and leaves it unchanged", () =>
+    tmp((dir) => {
+      const target = path.join(dir, "architect.md");
+      const mine = `---\ndescription: mine\n---\nNot seh. Mentions ${MARK}in the middle. $ARGUMENTS\n`;
+      fs.writeFileSync(target, mine);
+      const result = run(["agent-command", path.join(AGENTS_DIR, "architect.md"), "--target", target]);
+      assert.equal(result.status, 1);
+      assert.equal(result.stderr, `BLOCKED: ${target} is not a seh agent command\n`);
+      assert.equal(result.stdout, "");
+      assert.equal(fs.readFileSync(target, "utf8"), mine);
+    }));
+
+  test("--target on a seh command (any prefix) or a missing path prints the command", () =>
+    tmp((dir) => {
+      const source = path.join(AGENTS_DIR, "critic.md");
+      const plain = run(["agent-command", source]).stdout;
+      const absent = run(["agent-command", source, "--target", path.join(dir, "absent.md")]);
+      assert.equal(absent.status, 0, absent.stderr);
+      assert.equal(absent.stdout, plain);
+      const target = path.join(dir, "critic.md");
+      fs.writeFileSync(target, `old body\r\n\r\n${MARK}/zz_setit-se).\r\n`);
+      const existing = run(["agent-command", source, "--target", target]);
+      assert.equal(existing.status, 0, existing.stderr);
+      assert.equal(existing.stdout, plain);
+    }));
+});
+
+describe("hosts.json agentCommands", () => {
+  test("only the omp row asks for agent commands", () => {
+    const { hosts } = JSON.parse(fs.readFileSync(path.join(__dirname, "hosts.json"), "utf8"));
+    assert.deepEqual(
+      hosts.filter((h) => h.agentCommands === true).map((h) => h.id),
+      ["omp"]
+    );
+  });
+});

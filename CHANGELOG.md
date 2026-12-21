@@ -2,6 +2,13 @@
 
 All notable changes to `se-harness` (`seh`). Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions: [Semantic Versioning](https://semver.org/).
 
+## [3.6.0] - 2026-12-21
+
+### Added
+
+- On OMP, `/<role> <task>` (`/architect`, `/designer`, `/critic`, `/implementer`, `/consultant`, `/reviewer`) launches that agent as a subagent with your text. `/<prefix>setit-se` writes `.omp/commands/<role>.md` and leaves a file of that name it did not write. OMP splits command arguments before substituting them: quotes around a word or a quoted phrase are dropped and repeated spaces become one.
+- `agentCommands` field in `.seh/references/hosts.json` and the `agent-command` command of `.seh/references/omp-adapters.cjs`.
+
 ## [3.5.0] - 2026-12-17
 
 ### Added

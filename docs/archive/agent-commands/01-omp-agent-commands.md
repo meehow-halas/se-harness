@@ -50,17 +50,17 @@ Q1–Q7 z `README.md`: sześć ról; tylko OMP; nazwa bez prefiksu; pole w `host
 
 ## Acceptance criteria
 
-- [ ] `agent-command` dla każdego z sześciu szablonów `agents/*.md` kończy się kodem 0; wynik nazywa tego agenta, niesie jego opis i zawiera `$ARGUMENTS`.
-- [ ] Opis z dwukropkiem i cudzysłowami daje poprawny YAML; szablon bez `name` albo `description` daje `BLOCKED:` i kod 1.
-- [ ] `--target` na cudzym pliku daje `BLOCKED:`, kod 1 i pusty stdout, a plik się nie zmienia; na pliku seh i na brakującej ścieżce daje kod 0.
-- [ ] Po `seh install --prefix x_` helper z `.seh/references/` nie wypisuje `{{prefix}}`, tylko `/x_setit-se`.
-- [ ] Tylko wiersz `omp` w `hosts.json` ma `agentCommands: true`.
-- [ ] `setit-se/SKILL.md` opisuje generowanie, naprawę, regenerację i zachowanie pliku użytkownika; warunkiem jest pole, a nie `id` hosta.
-- [ ] PRD, `references/AGENTS.md` i `docs/guide/hosts.md` opisują to samo zachowanie; `README.md` w katalogu głównym bez zmian.
-- [ ] Żadna z sześciu nazw nie jest wbudowaną komendą OMP (sprawdzone na zainstalowanej wersji).
-- [ ] Probe: w repo tymczasowym z plikami z helpera `omp -p --mode json "/architect <tekst>" </dev/null` uruchamia `task` z agentem `architect`, a tekst dociera do agenta.
-- [ ] podbicie do 3.6.0 (zgoda: Q7); wersja i wpis w `CHANGELOG.md` zgodne.
-- [ ] `npm test` przechodzi.
+- [x] `agent-command` dla każdego z sześciu szablonów `agents/*.md` kończy się kodem 0; wynik nazywa tego agenta, niesie jego opis i zawiera `$ARGUMENTS`.
+- [x] Opis z dwukropkiem i cudzysłowami daje poprawny YAML; szablon bez `name` albo `description` daje `BLOCKED:` i kod 1.
+- [x] `--target` na cudzym pliku daje `BLOCKED:`, kod 1 i pusty stdout, a plik się nie zmienia; na pliku seh i na brakującej ścieżce daje kod 0.
+- [x] Po `seh install --prefix x_` helper z `.seh/references/` nie wypisuje `{{prefix}}`, tylko `/x_setit-se`.
+- [x] Tylko wiersz `omp` w `hosts.json` ma `agentCommands: true`.
+- [x] `setit-se/SKILL.md` opisuje generowanie, naprawę, regenerację i zachowanie pliku użytkownika; warunkiem jest pole, a nie `id` hosta.
+- [x] PRD, `references/AGENTS.md` i `docs/guide/hosts.md` opisują to samo zachowanie; `README.md` w katalogu głównym bez zmian.
+- [x] Żadna z sześciu nazw nie jest wbudowaną komendą OMP (sprawdzone na zainstalowanej wersji).
+- [x] Probe: w repo tymczasowym z plikami z helpera `omp -p --mode json "/architect <tekst>" </dev/null` uruchamia `task` z agentem `architect`, a tekst dociera do agenta.
+- [x] podbicie do 3.6.0 (zgoda: Q7); wersja i wpis w `CHANGELOG.md` zgodne.
+- [x] `npm test` przechodzi.
 
 ## Verification
 
