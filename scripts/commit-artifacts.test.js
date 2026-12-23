@@ -194,6 +194,30 @@ describe("commit-artifacts: commit", () => {
       assert.deepEqual(checkout(ctx.root), before);
     });
   });
+
+  for (const [what, from, to] of [
+    ["a file replaced by a directory", "docs/a", "docs/a/b.md"],
+    ["a directory replaced by a file", "docs/a/b.md", "docs/a"],
+  ]) {
+    test(`${what} is committed, and a failed commit leaves the index as it was`, () => {
+      withArtifacts((ctx) => {
+        const { root } = ctx;
+        writeFile(root, `${API}/${from}`, "old\n");
+        commitAll(root);
+        fs.rmSync(path.join(root, API, "docs"), { recursive: true });
+        writeFile(root, `${API}/${to}`, "new\n");
+        const args = ["--project", "api", "--", `${API}/docs/a`];
+        hook(root, "pre-commit", "echo refused by hook; exit 1");
+        const before = checkout(root);
+        assertBlocked(save(ctx, args), /refused by hook/);
+        assert.deepEqual(checkout(root), before);
+        fs.rmSync(path.join(root, ".git/hooks/pre-commit"));
+        assertOk(save(ctx, args));
+        assert.deepEqual(filesOf(root, "HEAD"), [`${API}/${from}`, `${API}/${to}`].sort());
+        assert.equal(out(root, ["status", "--porcelain"]), "");
+      });
+    });
+  }
 });
 
 describe("commit-artifacts: refusals", () => {
@@ -222,6 +246,27 @@ describe("commit-artifacts: refusals", () => {
       refuse(`${API}/.env`, /credentials/);
       // Named by nobody, found in a listed directory.
       refuse(API, /credentials.*harness\.credentials\.local\.json/);
+    });
+  });
+
+  test("files that by their name hold credentials are refused, look-alikes are not", () => {
+    withArtifacts((ctx) => {
+      const names = ["credentials.json", "service-account.json", ".npmrc", ".envrc", ".pgpass", ".netrc", "Credentials.JSON", "tls.pem", "id_ed25519"];
+      for (const name of names) {
+        const file = `${API}/docs/${name}`;
+        writeFile(ctx.root, file, "x\n");
+        const before = checkout(ctx.root);
+        // Named, and found in a listed directory.
+        for (const listed of [file, `${API}/docs`]) {
+          assertBlocked(save(ctx, ["--project", "api", "--", listed]), new RegExp(`credentials.*${name.replace(".", "\\.")}`));
+        }
+        assert.deepEqual(checkout(ctx.root), before, name);
+        fs.rmSync(path.join(ctx.root, file));
+      }
+      const fine = [`${API}/docs/.env.example`, `${API}/docs/features/003-credentials.json.feature.md`];
+      for (const f of fine) writeFile(ctx.root, f, "x\n");
+      assertOk(save(ctx, ["--project", "api", "--", ...fine]));
+      assert.deepEqual(filesOf(ctx.root, "HEAD"), fine.sort());
     });
   });
 
@@ -287,7 +332,7 @@ describe("commit-artifacts: switches", () => {
     withOrigin((ctx) => {
       writeFile(ctx.root, SPEC, "changed\n");
       const before = checkout(ctx.root);
-      assertUnchanged(save(ctx, API_SPEC), { git: "commit disabled" });
+      assertUnchanged(save(ctx, API_SPEC), { git: "commit disabled", branch: SEH_BASE });
       assert.deepEqual(checkout(ctx.root), before);
     }, { commit: false });
   });
@@ -408,6 +453,99 @@ describe("commit-artifacts: push", () => {
     });
   }
 
+  for (const [what, remove] of [
+    ["deleted", (root) => fs.rmSync(path.join(root, OTHER))],
+    ["moved to the archive", (root) => {
+      writeFile(root, OTHER.replace("docs/", "docs/archive/"), read(root, OTHER));
+      fs.rmSync(path.join(root, OTHER));
+    }],
+    ["deleted in the index", (root) => git(root, ["rm", "-q", OTHER])],
+  ]) {
+    test(`a file ${what} by another session and changed on the remote stays deleted`, () => {
+      withOrigin((ctx) => {
+        const { root, bare } = ctx;
+        ctx.elsewhere({ [OTHER]: "theirs\n" });
+        const remote = out(bare, ["rev-parse", SEH_BASE]);
+        remove(root);
+        writeFile(root, SPEC, "ours\n");
+        git(root, ["add", SPEC]);
+        const before = pick(checkout(root));
+        assertBlocked(save(ctx, API_SPEC), /collide.*001-pay\.feature\.md/);
+        assert.equal(exists(root, OTHER), false);
+        assert.deepEqual(pick(checkout(root)), before);
+        assert.deepEqual(filesOf(root, "HEAD"), [SPEC]);
+        assert.equal(out(bare, ["rev-parse", SEH_BASE]), remote);
+      });
+    });
+  }
+
+  test("a deletion the remote does not contradict stays and stops nothing", () => {
+    withOrigin((ctx) => {
+      const { root, bare } = ctx;
+      ctx.elsewhere({ "remote.md": "remote\n" });
+      fs.rmSync(path.join(root, OTHER));
+      writeFile(root, SPEC, "ours\n");
+      assertOk(save(ctx, API_SPEC), { push: `origin/${SEH_BASE}` });
+      assert.equal(out(root, ["status", "--porcelain"]), `D ${OTHER}`);
+      assert.equal(out(bare, ["rev-parse", SEH_BASE]), head(root));
+    });
+  });
+
+  // Replaces files on the other machine: from is removed, to is written.
+  const replaceElsewhere = (ctx, from, to) => {
+    git(ctx.clone, ["pull", "-q", "--ff-only"]);
+    git(ctx.clone, ["rm", "-rq", from]);
+    ctx.elsewhere({ [to]: "theirs\n" });
+  };
+  const DIR = `${WEB}/docs/features`;
+
+  for (const [what, from, to] of [
+    ["a directory became a file", DIR, DIR],
+    ["a file became a directory", OTHER, `${OTHER}/part.md`],
+    ["a name changed only in case", OTHER, OTHER.replace("pay", "Pay")],
+    ["a directory name changed only in case", DIR, OTHER.replace("features", "Features")],
+  ]) {
+    test(`a clean checkout is updated when on the remote ${what}`, () => {
+      withOrigin((ctx) => {
+        const { root, bare } = ctx;
+        replaceElsewhere(ctx, from, to);
+        writeFile(root, SPEC, "ours\n");
+        assertOk(save(ctx, API_SPEC), { push: `origin/${SEH_BASE}` });
+        assert.equal(out(bare, ["rev-parse", SEH_BASE]), head(root));
+        assert.equal(out(root, ["status", "--porcelain"]), "");
+        assert.equal(read(root, to), "theirs\n");
+        const listed = out(root, ["ls-files", WEB]).split("\n");
+        assert.ok(listed.includes(to) && !listed.includes(OTHER), listed.join());
+        assert.ok(fs.readdirSync(path.join(root, path.dirname(to))).includes(path.basename(to)));
+      });
+    });
+  }
+
+  for (const [what, from, to, mine] of [
+    ["an untracked file in a directory that became a file", DIR, DIR, `${DIR}/draft.md`],
+    ["an ignored file in a directory that became a file", DIR, DIR, `${DIR}/sub/draft.tmp`],
+    ["an edited file in a directory that became a file", DIR, DIR, OTHER],
+    ["an edited file that became a directory", OTHER, `${OTHER}/part.md`, OTHER],
+    ["an edited file whose name changed only in case", OTHER, OTHER.replace("pay", "Pay"), OTHER],
+  ]) {
+    test(`${what} is kept`, () => {
+      withOrigin((ctx) => {
+        const { root, bare } = ctx;
+        fs.appendFileSync(path.join(root, ".git/info/exclude"), "*.tmp\n");
+        replaceElsewhere(ctx, from, to);
+        const remote = out(bare, ["rev-parse", SEH_BASE]);
+        writeFile(root, mine, "mine, uncommitted\n");
+        writeFile(root, SPEC, "ours\n");
+        git(root, ["add", SPEC]);
+        const before = pick(checkout(root));
+        assertBlocked(save(ctx, API_SPEC), /collide/);
+        assert.equal(read(root, mine), "mine, uncommitted\n");
+        assert.deepEqual(pick(checkout(root)), before);
+        assert.equal(out(bare, ["rev-parse", SEH_BASE]), remote);
+      });
+    });
+  }
+
   test("after a failed push the same call pushes the waiting commit", () => {
     withOrigin((ctx) => {
       const { root, bare } = ctx;
@@ -453,6 +591,83 @@ cd "${clone}" && git pull -q --ff-only && echo $n > race-$n.md && git add race-$
       assert.equal(subjects(root)[0], "mine");
       assert.equal(exists(root, "race-0.md"), false);
     });
+  });
+
+  // The fetch writes the script's own ref: a push from there falls between the
+  // fetch and the push, where only a push without force is refused.
+  test("commits that reach the remote after the fetch are never overwritten", () => {
+    withOrigin((ctx) => {
+      const { root, bare } = ctx;
+      writeFile(root, SPEC, "two\n");
+      hook(root, "reference-transaction", `[ "$1" = committed ] || exit 0
+grep -v ' 0000000000000000000000000000000000000000 ' | grep -q refs/seh/ || exit 0
+${racer(ctx.clone, 1)}`);
+      assertOk(save(ctx, ["--project", "api", "--message", "mine", "--", SPEC]), { push: `origin/${SEH_BASE}` });
+      assert.deepEqual(subjects(bare).slice(0, 2), ["mine", "race-0"]);
+      assert.equal(out(bare, ["rev-parse", SEH_BASE]), head(root));
+    });
+  });
+
+  test("a commit made by hand during the push is kept, and the next call pushes it", () => {
+    withOrigin((ctx) => {
+      const { root, bare } = ctx;
+      ctx.elsewhere({ "remote.md": "remote\n" });
+      writeFile(root, SPEC, "ours\n");
+      hook(root, "pre-push", `unset GIT_DIR GIT_LITERAL_PATHSPECS
+cd "${root}" && echo by hand > "${OTHER}" && git commit -q -m "by hand" -- "${OTHER}"`);
+      assertBlocked(save(ctx, ["--project", "api", "--message", "mine", "--", SPEC]), /moved during the push/);
+      fs.rmSync(path.join(root, ".git/hooks/pre-push"));
+      assert.deepEqual(subjects(root).slice(0, 2), ["by hand", "mine"]);
+      assert.equal(out(root, ["status", "--porcelain"]), "");
+      assertOk(save(ctx, API_SPEC), { commit: "none" });
+      assert.deepEqual(subjects(bare).slice(0, 3), ["by hand", "mine", "elsewhere"]);
+      assert.equal(read(root, OTHER), "by hand\n");
+      assert.equal(out(root, ["status", "--porcelain"]), "");
+    });
+  });
+
+  test("a branch switched during the push is left alone", () => {
+    withOrigin((ctx) => {
+      const { root } = ctx;
+      ctx.elsewhere({ "remote.md": "remote\n" });
+      writeFile(root, SPEC, "ours\n");
+      hook(root, "pre-push", `unset GIT_DIR\ncd "${root}" && git checkout -q -b other`);
+      assertBlocked(save(ctx, API_SPEC), /moved during the push/);
+      assert.equal(out(root, ["rev-parse", "--abbrev-ref", "HEAD"]), "other");
+      assert.equal(out(root, ["rev-parse", SEH_BASE]), head(root));
+      assert.equal(out(root, ["status", "--porcelain"]), "");
+      assert.equal(exists(root, "remote.md"), false);
+    });
+  });
+
+  test("a file deleted, or an ignored one written, during the push survives", () => {
+    const during = (rel, command, check) =>
+      withOrigin((ctx) => {
+        const { root } = ctx;
+        fs.appendFileSync(path.join(root, ".git/info/exclude"), "*.tmp\n");
+        ctx.elsewhere({ [rel]: "theirs\n" });
+        writeFile(root, SPEC, "ours\n");
+        hook(root, "pre-push", `${command} "${path.join(root, rel)}"`);
+        assertBlocked(save(ctx, API_SPEC), new RegExp(`checkout was not updated.*${path.basename(rel)}`));
+        assert.deepEqual(filesOf(root, "HEAD"), [SPEC]);
+        check(root);
+      });
+    during(OTHER, "rm", (root) => assert.equal(exists(root, OTHER), false));
+    during(`${WEB}/new.tmp`, "echo mine >", (root) => assert.equal(read(root, `${WEB}/new.tmp`), "mine\n"));
+  });
+
+  test("a temporary worktree left locked by a killed call is removed", () => {
+    for (const gone of [false, true]) {
+      withOrigin((ctx) => {
+        const { root } = ctx;
+        const dir = path.join(root, ".git/seh-commit-artifacts");
+        git(root, ["worktree", "add", "-q", "--detach", "--lock", path.join(dir, "worktree")]);
+        if (gone) fs.rmSync(dir, { recursive: true });
+        ctx.elsewhere({ "remote.md": "remote\n" });
+        writeFile(root, SPEC, "ours\n");
+        assertOk(save(ctx, API_SPEC), { push: `origin/${SEH_BASE}` });
+      });
+    }
   });
 
   test("a file edited during the push survives; the next call brings the checkout up to date", () => {

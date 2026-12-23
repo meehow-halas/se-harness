@@ -72,7 +72,8 @@ fi
 
 switches=$(node "$SEH_SCRIPTS/workspace.cjs" artifacts "$ws")
 if [ "${switches%%"$SEH_TAB"*}" = "false" ]; then
-  unchanged "git: commit disabled" "commit: none" "push: none"
+  branch=$(git -C "$ws" symbolic-ref --quiet --short HEAD) || branch=none
+  unchanged "git: commit disabled" "branch: $branch" "commit: none" "push: none"
 fi
 
 CDPATH= cd -- "$ws"
@@ -97,16 +98,22 @@ while ! mkdir "$lock" 2>/dev/null; do
 done
 
 intent=no
+# A killed "worktree add" leaves its entry locked, with or without the directory:
+# only a double --force removes that.
+drop_tree() {
+  if [ -e "$tree" ] || [ -d "$common/worktrees" ]; then
+    git worktree remove --force --force "$tree" >/dev/null 2>&1 || :
+  fi
+}
 # Everything here belongs to the holder of the lock, also when a killed call
 # left it behind.
 clean_work() {
   if [ "$intent" = "yes" ]; then
     git rm -q --cached -f --ignore-unmatch --pathspec-from-file="$work/new" --pathspec-file-nul >/dev/null 2>&1 || :
+    git update-index -z --index-info < "$work/displaced" >/dev/null 2>&1 || :
     intent=no
   fi
-  if [ -e "$tree" ]; then
-    git worktree remove --force "$tree" >/dev/null 2>&1 || :
-  fi
+  drop_tree
   rm -rf "$work"
   git update-ref -d "$fetched" >/dev/null 2>&1 || :
 }
@@ -177,12 +184,16 @@ if [ -s "$work/changed" ]; then
   git ls-files -z > "$work/tracked"
   node "$helper" untracked "$work/changed" "$work/tracked" "$work/new"
   if [ -s "$work/new" ]; then
+    # A file where a directory was, or the reverse, pushes entries out of the index.
+    git ls-files -s -z > "$work/stages"
+    node "$helper" displaced "$work/new" "$work/stages" "$work/displaced"
     intent=yes
     if ! out=$(git add -N --pathspec-from-file="$work/new" --pathspec-file-nul 2>&1); then
       blocked "git add failed ($(one_line "$out"))" "fix the git error, then retry commit-artifacts"
     fi
   fi
-  if ! out=$(git commit -q --only -m "${message:-$project${task:+/$task}}" --pathspec-from-file="$work/changed" --pathspec-file-nul 2>&1); then
+  node "$helper" committable "$work/changed" "$work/listed"
+  if ! out=$(git commit -q --only -m "${message:-$project${task:+/$task}}" --pathspec-from-file="$work/listed" --pathspec-file-nul 2>&1); then
     blocked "git commit failed ($(one_line "$out"))" "fix the git error, then retry commit-artifacts"
   fi
   intent=no
@@ -246,9 +257,7 @@ read_tip() {
 # Rebases the local commits onto the fetched tip, away from the checkout, and
 # sets new. Leaves the checkout alone.
 rebase_apart() {
-  if [ -e "$tree" ]; then
-    git worktree remove --force "$tree" >/dev/null 2>&1 || :
-  fi
+  drop_tree
   if ! out=$(git worktree add --quiet --detach "$tree" "$old" 2>&1); then
     blocked_push "could not make a temporary worktree ($(one_line "$out"))" "fix the git error, then retry commit-artifacts"
   fi
@@ -264,18 +273,24 @@ rebase_apart() {
   new=$(git -C "$tree" rev-parse HEAD)
 }
 
-# The checkout can move from old to new without touching an uncommitted file.
-# read-tree would overwrite an untracked file that is ignored: look first.
-require_no_collision() {
-  git diff --name-only --no-renames --diff-filter=A -z "$old" "$new" > "$work/added"
-  files=$(node "$helper" collisions "$work/added")
-  if [ -z "$files" ]; then
-    git update-index -q --refresh >/dev/null 2>&1 || :
-    if files=$(git read-tree -n -m -u "$old" "$new" 2>&1); then
-      return 0
-    fi
+# Exit 0 when the checkout can move from old to new without touching anything
+# uncommitted; else sets files to what is in the way. git read-tree would restore
+# a file deleted without a commit and overwrite an ignored one: look first.
+checkout_can_move() {
+  git diff --name-status --no-renames -z "$old" "$new" > "$work/moves"
+  git update-index -q --refresh >/dev/null 2>&1 || :
+  git diff-files --name-only --diff-filter=D -z > "$work/deleted"
+  files=$(node "$helper" collisions "$work/moves" "$work/deleted")
+  if [ -n "$files" ]; then
+    return 1
   fi
-  blocked_push "changes from $where collide with uncommitted files ($(one_line "$files"))" "the commit is kept locally; commit or move those files, then retry commit-artifacts"
+  files=$(git read-tree -n -m -u "$old" "$new" 2>&1)
+}
+
+require_no_collision() {
+  if ! checkout_can_move; then
+    blocked_push "changes from $where collide with uncommitted files ($(one_line "$files"))" "the commit is kept locally; commit or move those files, then retry commit-artifacts"
+  fi
 }
 
 move_checkout() {
@@ -283,8 +298,9 @@ move_checkout() {
   if [ "$(git symbolic-ref --quiet HEAD)" != "refs/heads/$branch" ] || [ "$(git rev-parse HEAD)" != "$old" ]; then
     blocked_push "$branch moved during the push" "$by_hand" "$where"
   fi
-  if ! out=$(git read-tree -m -u "$old" "$new" 2>&1); then
-    blocked_push "the checkout was not updated ($(one_line "$out"))" "$by_hand" "$where"
+  # Other sessions went on working while the push ran.
+  if ! checkout_can_move || ! files=$(git read-tree -m -u "$old" "$new" 2>&1); then
+    blocked_push "the checkout was not updated, uncommitted files are in the way ($(one_line "$files"))" "$by_hand" "$where"
   fi
   if ! out=$(git update-ref -m "commit-artifacts: rebase onto $where" "refs/heads/$branch" "$new" "$old" 2>&1); then
     git read-tree -m -u "$new" "$old" >/dev/null 2>&1 || :

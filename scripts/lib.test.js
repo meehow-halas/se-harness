@@ -68,6 +68,7 @@ describe("scripts source allowlist", () => {
     const forcePush = new RegExp(
       String.raw`\bgit${GIT_FLAGS}*\s+push\b(?:[^\n]|\\\s*\n)*(?:--force(?:-with-lease)?|\s-f\b)`
     );
+    const refspecForce = new RegExp(String.raw`\bgit${GIT_FLAGS}*\s+push\b[^\n]*\s["']?\+`);
     const prMerge = /\b(?:seh_)?gh(?:\s+-[^\s]+)*\s+pr\s+merge\b/;
     for (const name of fs.readdirSync(dir)) {
       if (name.endsWith(".test.js") || !fs.statSync(path.join(dir, name)).isFile()) {
@@ -84,6 +85,8 @@ describe("scripts source allowlist", () => {
       }
       assert.equal(gitSubcommand("reset").test(body), false, name);
       assert.equal(forcePush.test(body), false, name);
+      // "+src:dst" forces too, quoted or not.
+      assert.doesNotMatch(body.replace(/\\\n\s*/g, ""), refspecForce, name);
       if (name === "merge-pr") {
         // The only script allowed to merge: squash, nothing else.
         const merges = body.match(/\b(?:seh_)?gh\s+pr\s+merge\b[^\n]*/g) || [];

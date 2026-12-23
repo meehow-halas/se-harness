@@ -29,12 +29,12 @@ Q1–Q8 z `README.md`; wyniki `spike.md`.
 
 ## Acceptance criteria
 
-- [ ] Każdy artefakt z obecnego opisu workspace ma w nowym trybie dokładnie jedno wskazane miejsce.
-- [ ] Rejestr ma opisane klucze, wartości domyślne i komunikat dla każdego błędnego wpisu.
-- [ ] Tabela skryptów mówi dla każdego skryptu, na którym repo działa.
-- [ ] Kolejność po akceptacji jest opisana, także dla wyłączonych operacji git, trackera ze `status` ON i nieudanego PR.
-- [ ] Opis bez klucza `artifacts` nie zmienia znaczenia.
-- [ ] Zmieniony jest tylko `docs/prd.md` (oraz status w planie).
+- [x] Każdy artefakt z obecnego opisu workspace ma w nowym trybie dokładnie jedno wskazane miejsce.
+- [x] Rejestr ma opisane klucze, wartości domyślne i komunikat dla każdego błędnego wpisu.
+- [x] Tabela skryptów mówi dla każdego skryptu, na którym repo działa.
+- [x] Kolejność po akceptacji jest opisana, także dla wyłączonych operacji git, trackera ze `status` ON i nieudanego PR.
+- [x] Opis bez klucza `artifacts` nie zmienia znaczenia.
+- [x] Zmieniony jest tylko `docs/prd.md` (oraz status w planie).
 
 ## Verification
 

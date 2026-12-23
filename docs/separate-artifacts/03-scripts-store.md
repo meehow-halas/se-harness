@@ -30,16 +30,16 @@ Testy: atrapa z rootem jako repo git, dwoma projektami, `artifacts.dir` innym ni
 
 ## Acceptance criteria
 
-- [ ] Po ciągu `start-task` → zmiana kodu → `set-status` → `close-task` → `commit-task` → `return-to-base` w repo projektu (checkout, worktree, commity) nie ma żadnego pliku ani linku seh.
-- [ ] Spec, log, archiwum, changelog i designy zmieniają się tylko w katalogu artefaktów właściwego projektu; drugi projekt pozostaje bez zmian.
-- [ ] Istniejący `CHANGELOG.md` i `AGENTS.md` projektu pozostają bez zmian.
-- [ ] `config` zwraca te same wartości z roota (`--project`), z projektu i z jego worktree.
-- [ ] `commit-task` odmawia ścieżki z katalogu artefaktów i niczego nie dodaje do indeksu.
-- [ ] `dep-state`: `done` z otwartym PR daje `no`, `done` ze zmergowanym `yes`, a przy wyłączonym `pr` samo `done` daje `yes`.
-- [ ] Root z `.git` bez `artifacts` nie jest workspace, jak dziś.
-- [ ] Błędne wpisy `artifacts` dają `BLOCKED:` z nazwą pola.
-- [ ] Istniejące testy przechodzą bez zmian w asercjach.
-- [ ] Zgoda użytkownika na wersję minor; `package.json` i nowy wpis w `CHANGELOG.md` mają ten sam numer. Etapy 04–07 dopisują do tego wpisu.
+- [x] Po ciągu `start-task` → zmiana kodu → `set-status` → `close-task` → `commit-task` → `return-to-base` w repo projektu (checkout, worktree, commity) nie ma żadnego pliku ani linku seh.
+- [x] Spec, log, archiwum, changelog i designy zmieniają się tylko w katalogu artefaktów właściwego projektu; drugi projekt pozostaje bez zmian.
+- [x] Istniejący `CHANGELOG.md` i `AGENTS.md` projektu pozostają bez zmian.
+- [x] `config` zwraca te same wartości z roota (`--project`), z projektu i z jego worktree.
+- [x] `commit-task` odmawia ścieżki z katalogu artefaktów i niczego nie dodaje do indeksu.
+- [x] `dep-state`: `done` z otwartym PR daje `no`, `done` ze zmergowanym `yes`, a przy wyłączonym `pr` samo `done` daje `yes`.
+- [x] Root z `.git` bez `artifacts` nie jest workspace, jak dziś.
+- [x] Błędne wpisy `artifacts` dają `BLOCKED:` z nazwą pola.
+- [x] Istniejące testy przechodzą bez zmian w asercjach.
+- [x] Zgoda użytkownika na wersję minor; `package.json` i nowy wpis w `CHANGELOG.md` mają ten sam numer. Etapy 04–07 dopisują do tego wpisu. (zgoda na 3.7.0: użytkownik, 2026-12-23)
 
 ## Verification
 

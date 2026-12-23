@@ -8,7 +8,10 @@
 //   present <paths> <tracked> <out>    keep what exists or is tracked; print the rest
 //   secrets <files>                    refuse credentials
 //   untracked <files> <tracked> <out>  existing files the index does not know
-//   collisions <added>                 print files that would be overwritten
+//   displaced <new> <stages> <out>     index entries that adding <new> pushes out
+//   committable <files> <out>          drop files replaced by a directory of others
+//   collisions <moves> <deleted>       print what an update of the checkout would
+//                                      overwrite or restore
 
 const fs = require("fs");
 const path = require("path");
@@ -26,10 +29,13 @@ function lstat(file) {
   }
 }
 
+const SECRET_NAMES = new Set([".envrc", ".netrc", ".npmrc", ".pgpass", "credentials.json", "service-account.json"]);
+
 function isSecret(file) {
   const name = path.posix.basename(file).toLowerCase();
   if (/^\.env(\..+)?$/.test(name)) return !/\.(example|sample|template)$/.test(name);
-  return name.startsWith("harness.credentials") || /\.(pem|key|p12|pfx)$/.test(name) || /^(id_(rsa|dsa|ecdsa|ed25519)|\.netrc)$/.test(name);
+  if (SECRET_NAMES.has(name)) return true;
+  return name.startsWith("harness.credentials") || /\.(pem|key|p12|pfx)$/.test(name) || /^id_(rsa|dsa|ecdsa|ed25519)$/.test(name);
 }
 
 function refuseSecrets(files) {
@@ -90,21 +96,65 @@ function untracked(listFile, trackedFile, out) {
   writeList(out, readList(listFile).filter((p) => !known.has(p) && lstat(p)));
 }
 
-// A file to be added collides with anything at its path and with a file where
-// one of its directories should be.
-function collisions(addedFile) {
-  const found = new Set();
-  for (const file of readList(addedFile)) {
-    if (lstat(file)) found.add(file);
+// "<mode> <object> <stage>\t<path>" entries whose path is a parent directory of a
+// new file, or lies under one.
+function displaced(newFile, stagesFile, out) {
+  const added = readList(newFile);
+  const pathOf = (entry) => entry.slice(entry.indexOf("\t") + 1);
+  const hit = (p) => added.some((n) => n.startsWith(`${p}/`) || p.startsWith(`${n}/`));
+  writeList(out, readList(stagesFile).filter((entry) => hit(pathOf(entry))));
+}
+
+// git commit --only cannot take a path that is now a directory. The files in that
+// directory replace its entry by themselves.
+function committable(listFile, out) {
+  const all = readList(listFile);
+  const isDir = (p) => Boolean(lstat(p)) && lstat(p).isDirectory();
+  writeList(out, all.filter((p) => !(isDir(p) && all.some((q) => q.startsWith(`${p}/`)))));
+}
+
+const fold = (p) => p.normalize("NFC").toLowerCase();
+
+// <moves>: git diff --name-status -z of the update. <deleted>: files gone from the
+// checkout but not from the index.
+function collisions(movesFile, deletedFile) {
+  const added = [];
+  const kept = new Set();
+  const leaving = new Map(); // tracked files the update removes, by folded name
+  const moves = readList(movesFile);
+  for (let i = 0; i < moves.length; i += 2) {
+    const [status, file] = [moves[i], moves[i + 1]];
+    if (status === "D") leaving.set(fold(file), [...(leaving.get(fold(file)) || []), file]);
+    else kept.add(file);
+    if (status === "A") added.push(file);
+  }
+  // The update would bring these back.
+  const found = new Set(readList(deletedFile).filter((p) => kept.has(p)));
+
+  // The file at <p> is one the update removes, maybe under a name that differs
+  // only in case. Whether it was edited is for git read-tree to say.
+  const leaves = (p, at) =>
+    (leaving.get(fold(p)) || []).some((f) => {
+      const own = lstat(f);
+      return own && own.ino === at.ino && own.dev === at.dev;
+    });
+  const check = (p) => {
+    const at = lstat(p);
+    if (!at) return;
+    if (at.isDirectory()) fs.readdirSync(p).forEach((name) => check(`${p}/${name}`));
+    else if (!leaves(p, at)) found.add(p);
+  };
+  for (const file of added) {
+    check(file);
     for (let dir = path.posix.dirname(file); dir !== "."; dir = path.posix.dirname(dir)) {
       const at = lstat(dir);
-      if (at && !at.isDirectory()) found.add(dir);
+      if (at && !at.isDirectory()) check(dir);
     }
   }
   process.stdout.write([...found].join(", "));
 }
 
-const commands = { paths, present, secrets: (file) => refuseSecrets(readList(file)), untracked, collisions };
+const commands = { paths, present, secrets: (file) => refuseSecrets(readList(file)), untracked, displaced, committable, collisions };
 
 const [command, ...args] = process.argv.slice(2);
 try {

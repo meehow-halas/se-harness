@@ -35,15 +35,31 @@ Wynik: `OK` / `UNCHANGED` / `BLOCKED:` oraz `commit:`, `push:`, `branch:`.
 
 ## Acceptance criteria
 
-- [ ] Commit zawiera tylko podane ścieżki; zmiana i wpis w indeksie innej sesji zostają nietknięte.
-- [ ] Dwa równoległe wywołania dla dwóch tasków kończą się dwoma commitami bez utraty plików.
-- [ ] Gdy zdalne repo jest do przodu, oba zestawy commitów są na `origin`, a niezacommitowane pliki innych sesji się nie zmieniają.
-- [ ] Konflikt i kolizja z niezacommitowanym plikiem dają `BLOCKED:`; `origin`, checkout i pliki są jak przed wywołaniem, poza lokalnym commitem.
-- [ ] Bez `origin` jest commit i `OK`; `commit: false` i `push: false` działają osobno.
-- [ ] Ponowienie po nieudanym pushu wypycha zaległy commit.
-- [ ] Ścieżka spoza katalogu artefaktów projektu i plik z danymi logowania są odrzucane.
-- [ ] Repo projektu (refy, status, worktree) się nie zmienia.
-- [ ] Po każdym wyniku nie zostaje blokada ani tymczasowy worktree.
+- [x] Commit zawiera tylko podane ścieżki; zmiana i wpis w indeksie innej sesji zostają nietknięte.
+- [x] Dwa równoległe wywołania dla dwóch tasków kończą się dwoma commitami bez utraty plików.
+- [x] Gdy zdalne repo jest do przodu, oba zestawy commitów są na `origin`, a niezacommitowane pliki innych sesji się nie zmieniają.
+- [x] Konflikt i kolizja z niezacommitowanym plikiem dają `BLOCKED:`; `origin`, checkout i pliki są jak przed wywołaniem, poza lokalnym commitem.
+- [x] Bez `origin` jest commit i `OK`; `commit: false` i `push: false` działają osobno.
+- [x] Ponowienie po nieudanym pushu wypycha zaległy commit.
+- [x] Ścieżka spoza katalogu artefaktów projektu i plik z danymi logowania są odrzucane.
+- [x] Repo projektu (refy, status, worktree) się nie zmienia.
+- [x] Po każdym wyniku nie zostaje blokada ani tymczasowy worktree.
+
+## Review findings
+
+Niezależne sprawdzenie 2026-12-23 (commit `2534cad`) dało status `gaps`. Poprawki z tego samego dnia pisała i sprawdzała ta sama sesja, która znalazła braki; drugiego niezależnego sprawdzenia poprawek nie było.
+
+| Ustalenie | Poprawka |
+|---|---|
+| Plik usunięty bez commita przez inną sesję, a zmieniony na zdalnym, wracał do checkoutu | `BLOCKED:` przed pushem; ta sama kontrola powtarza się po pushu, tuż przed zmianą checkoutu |
+| Fałszywa kolizja, gdy zdalne repo zamienia katalog na plik albo zmienia wielkość liter w nazwie | Pliki, które aktualizacja i tak usuwa, nie są kolizją; nieśledzone, ignorowane i edytowane są nadal chronione |
+| Testy nie wykrywały force przez `+refspec` ani utraty commita zrobionego w trakcie pusha | Testy zachowania i reguła w `scripts/lib.test.js` |
+| Przechodziły `credentials.json`, `service-account.json`, `.npmrc`, `.envrc`, `.pgpass` | Odrzucane po nazwie |
+| Plik zamieniony na katalog (i odwrotnie): błąd commita i zmieniony indeks | Commit działa, a nieudany przywraca indeks |
+| Zablokowany wpis worktree po `kill -9` | Usuwany przy następnym wywołaniu |
+| `commit: false` bez `branch:` | Linia dodana |
+
+Znane ograniczenie: plik zmieniony w ułamku sekundy między ostatnią kontrolą a `git read-tree -m -u` nie jest chroniony.
 
 ## Verification
 
