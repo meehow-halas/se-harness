@@ -97,6 +97,7 @@ module.exports = {
   ARTIFACTS,
   BASES,
   DIRS,
+  SEH_BASE,
   initProject,
   register,
   repoState,

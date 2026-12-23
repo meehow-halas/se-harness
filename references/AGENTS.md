@@ -114,6 +114,7 @@ Allowlisted git/`gh` and Jira / Azure DevOps operations run through `.seh/script
 | `update-from-base` | Reviewer, only on a merge conflict with `Auto-merge: yes` |
 | `return-to-base` | Reviewer, after the last enabled git operation (removes the seh worktree when clean) |
 | `next-task` | Architect, for a new files basename. Reads refs, writes only a counter in `.git/`; prints `number:` |
+| `commit-artifacts` | Only with `artifacts` in `seh.workspace.json`: main session, Implementer, Reviewer. Commits and pushes the listed seh files in the seh repo; never touches the project repo |
 | `jira` | `/{{prefix}}setit-se` (`meta`); Architect (`create`, `set`, `comment`, `get`, `transition todo`, `link`); Implementer (`get`, `comment` / `set log`; status through `set-status`); Reviewer (`get`, `comment` / `set log`; status through `set-status`) |
 | `ado` | Same who-calls-what as `jira`, when `agents.tracker.kind` is `ado`: `/{{prefix}}setit-se` (`meta`); Architect (`create`, `set`, `comment`, `get`, `transition todo`, `link`); Implementer (`get`, `comment` / `set log`; status through `set-status`); Reviewer (`get`, `comment` / `set log`; status through `set-status`) |
 

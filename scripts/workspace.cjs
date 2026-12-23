@@ -5,6 +5,7 @@
 //   projects <root>        validated registry:
 //                          name<TAB>dir<TAB>git common dir<TAB>artifacts dir
 //                          (the project dir without the artifacts key)
+//   artifacts <root>       commit<TAB>push switches of the seh repo; needs the key
 //   dependency <dir> <key> where the status of task <key> of project <dir> lives
 //   basename <dir> <key>   branch name of that task
 // dependency takes an optional git ref to read the spec from instead of the
@@ -65,16 +66,17 @@ function artifactsSetting(root, data) {
     if (!["dir", "commit", "push"].includes(key)) throw bad(`artifacts.${key}`, "unknown key");
   }
   const { dir = "projects", commit = true } = value;
+  const push = value.push === undefined ? commit : value.push;
   if (typeof dir !== "string" || dir === "" || path.isAbsolute(dir) || dir.split(/[\\/]/).includes("..")) {
     throw bad("artifacts.dir", "must be relative to the root, without ..");
   }
-  for (const [key, flag] of Object.entries({ commit, push: value.push === undefined ? commit : value.push })) {
+  for (const [key, flag] of Object.entries({ commit, push })) {
     if (typeof flag !== "boolean") throw bad(`artifacts.${key}`, "must be true or false");
   }
   if (value.push === true && !commit) throw bad("artifacts.push", "needs commit");
   const real = fs.realpathSync(root);
   if (gitPath(real, "--show-toplevel") !== real) throw bad("artifacts", "the root is not a git repo");
-  return { dir };
+  return { dir, commit, push };
 }
 
 // Physical path of a directory that may not exist yet.
@@ -185,6 +187,11 @@ function dependency(dir, key, ref) {
 function main([command, dir, key, ...refs]) {
   if (command === "projects") {
     return projects(dir).map((p) => `${p.name}\t${p.dir}\t${p.common}\t${p.artifacts}`);
+  }
+  if (command === "artifacts") {
+    const data = JSON.parse(fs.readFileSync(path.join(dir, REGISTRY), "utf8"));
+    const { commit, push } = artifactsSetting(dir, data);
+    return [`${commit}\t${push}`];
   }
   if (command === "dependency") {
     return Object.entries(dependency(dir, key, refs[0])).map(([k, v]) => `${k}=${v}`);
