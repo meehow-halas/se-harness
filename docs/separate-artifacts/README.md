@@ -51,7 +51,7 @@ Bez klucza `artifacts` workspace i pojedynczy projekt działają dokładnie jak 
 |----|-------|----------|--------|--------------|
 | 01 | [Test hostów](01-host-spike.md) | agent | done | `spike.md`: host × sprawdzenie z dowodem |
 | 02 | [PRD](02-prd.md) | agent | in progress | przegląd diffu `docs/prd.md` |
-| 03 | [Skrypty: dwa katalogi](03-scripts-store.md) | agent | planned | testy zmienionych skryptów; `npm test` |
+| 03 | [Skrypty: dwa katalogi](03-scripts-store.md) | agent | in progress | testy zmienionych skryptów; `npm test` |
 | 04 | [Commit i push repo seh](04-commit-artifacts.md) | agent | planned | `node --test scripts/commit-artifacts.test.js`; `npm test` |
 | 05 | [Setup](05-setup.md) | agent | planned | `npm test`; przegląd `setit-se` |
 | 06 | [Skille i agenci](06-skills-agents.md) | agent | planned | `npm test`; przegląd ze świeżym kontekstem |

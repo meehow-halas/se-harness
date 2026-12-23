@@ -2,7 +2,9 @@
 
 // Helper of the workspace support in .seh/scripts/. CommonJS on purpose: it
 // runs inside a project whose package.json may say "type": "module".
-//   projects <root>        validated registry: name<TAB>dir<TAB>git common dir
+//   projects <root>        validated registry:
+//                          name<TAB>dir<TAB>git common dir<TAB>artifacts dir
+//                          (the project dir without the artifacts key)
 //   dependency <dir> <key> where the status of task <key> of project <dir> lives
 //   basename <dir> <key>   branch name of that task
 // dependency takes an optional git ref to read the spec from instead of the
@@ -33,8 +35,9 @@ function projects(root) {
   if (!map || typeof map !== "object" || Array.isArray(map) || Object.keys(map).length === 0) {
     throw new Invalid(`${REGISTRY} lists no projects`);
   }
+  const artifacts = artifactsSetting(root, data);
   const seen = new Set();
-  return Object.entries(map).map(([name, value]) => {
+  const list = Object.entries(map).map(([name, value]) => {
     const bad = (why) => new Invalid(`${REGISTRY} entry ${name}: ${why}`);
     if (!NAME.test(name)) throw bad("bad project name");
     if (typeof value !== "string" || value === "" || path.isAbsolute(value) || value.split(/[\\/]/).includes("..")) {
@@ -49,6 +52,51 @@ function projects(root) {
     seen.add(dir);
     return { name, dir, common: gitPath(dir, "--git-common-dir"), rel: path.relative(fs.realpathSync(root), dir) };
   });
+  return placeArtifacts(root, artifacts, list);
+}
+
+// The checked "artifacts" value of the registry, or null without the key.
+function artifactsSetting(root, data) {
+  if (!Object.prototype.hasOwnProperty.call(data, "artifacts")) return null;
+  const value = data.artifacts;
+  const bad = (field, why) => new Invalid(`${REGISTRY} ${field}: ${why}`);
+  if (!value || typeof value !== "object" || Array.isArray(value)) throw bad("artifacts", "must be an object");
+  for (const key of Object.keys(value)) {
+    if (!["dir", "commit", "push"].includes(key)) throw bad(`artifacts.${key}`, "unknown key");
+  }
+  const { dir = "projects", commit = true } = value;
+  if (typeof dir !== "string" || dir === "" || path.isAbsolute(dir) || dir.split(/[\\/]/).includes("..")) {
+    throw bad("artifacts.dir", "must be relative to the root, without ..");
+  }
+  for (const [key, flag] of Object.entries({ commit, push: value.push === undefined ? commit : value.push })) {
+    if (typeof flag !== "boolean") throw bad(`artifacts.${key}`, "must be true or false");
+  }
+  if (value.push === true && !commit) throw bad("artifacts.push", "needs commit");
+  const real = fs.realpathSync(root);
+  if (gitPath(real, "--show-toplevel") !== real) throw bad("artifacts", "the root is not a git repo");
+  return { dir };
+}
+
+// Physical path of a directory that may not exist yet.
+function physical(dir) {
+  if (fs.existsSync(dir)) return fs.realpathSync(dir);
+  return path.join(physical(path.dirname(dir)), path.basename(dir));
+}
+
+const within = (dir, parent) => dir === parent || dir.startsWith(parent + path.sep);
+const overlap = (a, b) => within(a, b) || within(b, a);
+
+// Adds each project's artifacts dir: the project dir without the key.
+function placeArtifacts(root, setting, list) {
+  if (!setting) return list.map((p) => ({ ...p, artifacts: p.dir }));
+  const parent = physical(path.join(fs.realpathSync(root), setting.dir));
+  const placed = list.map((p) => ({ ...p, artifacts: physical(path.join(parent, p.name)) }));
+  for (const { name, dir } of list) {
+    if (overlap(parent, dir) || placed.some((p) => overlap(p.artifacts, dir))) {
+      throw new Invalid(`${REGISTRY} artifacts.dir: overlaps project ${name}`);
+    }
+  }
+  return placed;
 }
 
 function frontmatter(content) {
@@ -107,7 +155,8 @@ function dependency(dir, key, ref) {
   const tracker = agents.tracker;
   const kind = tracker ? tracker.kind || (tracker.url && tracker.user ? "jira" : "") : "";
   const ticketShape = kind === "jira" ? /^[A-Z][A-Z0-9_]*-\d+$/ : kind === "ado" ? /^\d+$/ : null;
-  const spec = findSpec(dir, key, ref);
+  const home = require("./config.cjs").home(dir);
+  const spec = findSpec(home, key, ref);
   const basename = spec ? spec.basename : key;
   let ticket = "";
   if (kind) {
@@ -128,19 +177,22 @@ function dependency(dir, key, ref) {
   } else {
     throw new Invalid(`the spec of ${key} has no status: line`);
   }
+  // With artifacts a done spec still waits for the merge; dep-state needs to know.
+  if (home !== dir) out.spec = spec ? "yes" : "no";
   return out;
 }
 
 function main([command, dir, key, ...refs]) {
   if (command === "projects") {
-    return projects(dir).map((p) => `${p.name}\t${p.dir}\t${p.common}`);
+    return projects(dir).map((p) => `${p.name}\t${p.dir}\t${p.common}\t${p.artifacts}`);
   }
   if (command === "dependency") {
     return Object.entries(dependency(dir, key, refs[0])).map(([k, v]) => `${k}=${v}`);
   }
   if (command === "basename") {
-    let spec = findSpec(dir, key);
-    for (const ref of refs) spec = spec || findSpec(dir, key, ref);
+    const home = require("./config.cjs").home(dir);
+    let spec = findSpec(home, key);
+    for (const ref of refs) spec = spec || findSpec(home, key, ref);
     return [spec ? spec.basename : key];
   }
   throw new Invalid(`unknown command ${command}`);

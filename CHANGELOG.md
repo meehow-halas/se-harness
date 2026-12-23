@@ -6,6 +6,7 @@ All notable changes to `se-harness` (`seh`). Format: [Keep a Changelog](https://
 
 ### Added
 
+- Separate artifacts repo (scripts): with `artifacts` in `seh.workspace.json` the workspace root may be a git repo, and `config`, task files, status, changelog, designs, lessons, tracker credentials and `next-task` numbers are read and written in `<artifacts.dir>/<project>/`. Project repos get no seh file or link: `start-task` copies nothing, `commit-task` refuses a path outside the project repo and adds no `CHANGELOG.md`, and `dep-state` passes a `done` task only once its PR into the base is merged (unless git or the `pr` operation is off). A wrong `artifacts` entry is `BLOCKED:` with its field name. `workspace.cjs projects` prints the artifacts dir as a fourth column.
 - Change round: a correction to a task in `implemented` or `in review` goes through `/<prefix>planit` (spec plus a `spec change:` log row) or `/<prefix>designit` (`ux change:`), and `/<prefix>doit` / `/<prefix>runit` then build only that change.
 
 ### Changed
