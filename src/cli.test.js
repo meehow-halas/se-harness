@@ -16,6 +16,7 @@ const {
   withTempDir,
   writeFile,
 } = require("../test/helpers");
+const { ARTIFACTS, DIRS, repoState, withArtifacts } = require("../test/workspace");
 
 const USAGE_FIRST_LINE = "Usage: seh <install|uninstall> [--prefix P]";
 const USAGE = USAGE_FIRST_LINE;
@@ -1709,6 +1710,83 @@ describe("seh install --prefix", () => {
           e.isDirectory() ? walkNames(path.join(d, e.name)) : [e.name]
         );
       assert.deepEqual(walkNames(path.join(project, ".seh", "skills", "shipit")).filter((n) => /\.test\.js$/.test(n)), []);
+    });
+  });
+});
+
+describe("separate seh repo", () => {
+  // Path and content of every file under <dir>, .git left out.
+  const snapshot = (dir) =>
+    fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) => {
+      const full = path.join(dir, e.name);
+      if (e.name === ".git") return [];
+      return e.isDirectory() ? snapshot(full) : [[full, read(full)]];
+    });
+
+  test("install, reinstall with another prefix and uninstall in the root touch no artifacts dir and no project repo", () => {
+    withArtifacts(({ root, api, web, art }) => {
+      // Files at the paths seh owns in the root: a CLI that walks into
+      // subdirectories would rewrite or delete them.
+      const hook = { hooks: { SessionStart: [{ hooks: [{ type: "command", command: ".seh/scripts/check-update --host claude-code" }] }] } };
+      for (const dir of [api, web, art.api, art.web]) {
+        writeFile(dir, ".claude/skills/_setit-se/SKILL.md", "theirs\n");
+        writeFile(dir, ".claude/settings.json", JSON.stringify(hook));
+        writeFile(dir, ".gitignore", ".seh/\n");
+      }
+      writeFile(art.api, "docs/features/001-login.feature.md", "spec\n");
+      const ignore = Object.values(DIRS).map((d) => `!/${d}/\n`).join("");
+      writeFile(root, ".ignore", ignore);
+      const registry = read(path.join(root, "seh.workspace.json"));
+      const state = () => ({
+        files: [api, web, path.join(root, ARTIFACTS)].map(snapshot),
+        repos: [api, web].map(repoState),
+      });
+      const before = state();
+
+      for (const args of [["install"], ["install", "--prefix", "q_"], ["uninstall"]]) {
+        const result = runCli(args, { cwd: root });
+        assert.equal(result.status, 0, result.stderr);
+        assert.equal(exists(path.join(root, ".seh")), args[0] === "install");
+        assert.deepEqual(state(), before, args.join(" "));
+        const lines = read(path.join(root, ".gitignore")).split("\n");
+        for (const dir of Object.values(DIRS)) assert.ok(lines.includes(`/${dir}/`), `/${dir}/ after ${args.join(" ")}`);
+        assert.equal(read(path.join(root, ".ignore")), ignore);
+        assert.equal(read(path.join(root, "seh.workspace.json")), registry);
+      }
+    });
+  });
+
+  test("install in the root keeps the credentials of an artifacts dir out of git", () => {
+    withArtifacts(({ root, art }) => {
+      assert.equal(runCli(["install"], { cwd: root }).status, 0);
+      writeFile(art.web, "harness.credentials.local.json", "{}\n");
+      writeFile(art.web, "docs/prd.md", "prd\n");
+      const status = git(root, ["status", "--porcelain", "--untracked-files=all"]).stdout;
+      assert.match(status, new RegExp(`${ARTIFACTS}/web/docs/prd\\.md`));
+      assert.doesNotMatch(status, /credentials/);
+    });
+  });
+
+  test("the registry template passes workspace.cjs, with the artifacts value setup writes and without it", () => {
+    withArtifacts(({ root, api, web }) => {
+      assert.equal(runCli(["install"], { cwd: root }).status, 0);
+      const template = JSON.parse(read(path.join(root, ".seh", "references", "seh.workspace.json")));
+      const skill = read(path.join(root, ".claude", "skills", "_setit-se", "SKILL.md"));
+      const example = /```json\s*(\{ "artifacts": .*\})\s*```/.exec(skill);
+      assert.ok(example, "the setup skill shows a registry with artifacts");
+      const { artifacts, projects } = JSON.parse(example[1]);
+      const list = (registry) => {
+        writeFile(root, "seh.workspace.json", JSON.stringify(registry));
+        const r = spawnSync(process.execPath, [".seh/scripts/workspace.cjs", "projects", "."], { cwd: root, encoding: "utf8" });
+        assert.equal(r.status, 0, r.stdout + r.stderr);
+        return r.stdout.trim().split("\n").map((line) => line.split("\t"));
+      };
+      const row = (name, dir, files) => [name, dir, path.join(dir, ".git"), files];
+      assert.deepEqual(list({ ...template, artifacts, projects }), [
+        row("api", api, path.join(root, "projects", "api")),
+        row("web", web, path.join(root, "projects", "web")),
+      ]);
+      assert.deepEqual(list({ ...template, projects }), [row("api", api, api), row("web", web, web)]);
     });
   });
 });

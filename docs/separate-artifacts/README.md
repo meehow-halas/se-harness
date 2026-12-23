@@ -53,7 +53,7 @@ Bez klucza `artifacts` workspace i pojedynczy projekt działają dokładnie jak 
 | 02 | [PRD](02-prd.md) | agent | done | przegląd diffu `docs/prd.md` |
 | 03 | [Skrypty: dwa katalogi](03-scripts-store.md) | agent | done | testy zmienionych skryptów; `npm test` |
 | 04 | [Commit i push repo seh](04-commit-artifacts.md) | agent | done | `node --test scripts/commit-artifacts.test.js`; `npm test` |
-| 05 | [Setup](05-setup.md) | agent | planned | `npm test`; przegląd `setit-se` |
+| 05 | [Setup](05-setup.md) | agent | in progress | `npm test`; przegląd `setit-se` |
 | 06 | [Skille i agenci](06-skills-agents.md) | agent | planned | `npm test`; przegląd ze świeżym kontekstem |
 | 07 | [Dokumentacja i wydanie](07-release.md) | agent | planned | `npm test`; przegląd przewodnika względem PRD |
 
