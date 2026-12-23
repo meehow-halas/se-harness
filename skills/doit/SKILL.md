@@ -77,10 +77,12 @@ If spec or prompt is missing:
 BLOCKED: spec and prompt are missing — run /{{prefix}}planit or /{{prefix}}runit
 ```
 
-Read status where it lives. Compare to `agents.tracker.statuses` (bound task with `status` ON) or `agents.statuses` (otherwise). If status is already the configured `implemented`, `in review`, or `done` string:
+Read status where it lives. Compare to `agents.tracker.statuses` (bound task with `status` ON) or `agents.statuses` (otherwise). **Change round.** The status is the configured `implemented` or `in review` string and the log has an **open change**: its newest `spec change:` row (Architect) or `ux change:` row (Designer) is later than the newest `implementer` / `implemented` entry and than the newest Reviewer report. This is not a re-implementation: continue, and the Implementer builds only that change (**Change round** in the Implementer file).
+
+Status is `done`, or `implemented` / `in review` with no open change:
 
 ```text
-BLOCKED: task is already implemented, in review, or done — use /{{prefix}}checkit for review or update; do not re-implement
+BLOCKED: task is already implemented, in review, or done — use /{{prefix}}checkit for review or update, /{{prefix}}planit <task> to report a correction; do not re-implement
 ```
 
 A basename/key in `depends` that does not pass the **`depends` gate** in the Implementer file is a stop **for that task** (Implementer also enforces this). Do not work around it. Continue the other named tasks.

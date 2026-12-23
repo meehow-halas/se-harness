@@ -264,9 +264,19 @@ When must-fix is still open after pass 2, or after the task launch cap:
 
 When Reviewer returns ❌ items: implement only those items. Launch Consultant again only on phases those fixes belong to, still under the same caps. Run the **Close-out** again before you set `implemented`. ⚠️ does not start a round. For missing reproduction evidence you may undo the fix by editing files to observe the failure, restore it, and log both as `repro:` entries; no git operations. A new `repro:` entry counts as a change. Max three Reviewer rounds is Reviewer’s rule; the same ❌ with no code change ends the loop — do not silently restyle.
 
+## Change round
+
+The task is `implemented` or `in review` (or already back in `in progress`) and the log has an open change: a `spec change:` or `ux change:` row later than your newest `implemented` entry and than the newest Reviewer report.
+
+1. Run `set-status "in progress"`.
+2. Build only what the open change rows name, from the spec as it reads now. With open ❌ items too, fix them in the same round.
+3. Work that fits no existing phase gets a new phase: a new `phases:` entry with the full list. Launch Consultant only for the phases the change touches.
+4. `type: bug`: a change that describes a new defect is reproduced first (*Reproduction before the fix*).
+5. Run the **Close-out**, append the `implemented` entry, set `implemented`.
+
 ## Close-out
 
-Mandatory before you set `implemented`: in every mode, after the last phase, and after every Reviewer fix round. The Reviewer checks it and turns a gap into ❌.
+Mandatory before you set `implemented`: in every mode, after the last phase, and after every Reviewer fix round and change round. The Reviewer checks it and turns a gap into ❌.
 
 1. **Requirements and AC.** Walk every requirement and acceptance criterion of the spec. Each is `met` with evidence produced after the last change (a test name, a command with its output, or a measurement), or it is an open item (point 3).
 2. **Consultant.** Every phase of the newest `phases:` entry has a `C<phase>: <verdict> (pass <p>) — <fates>` item, and every reported id has a fate in it (no gap in the numbering). A phase without a verdict gets its Consultant pass now (same caps). Every `should-fix` is applied, or skipped with a reason from the closed list and its evidence (*Anti-thrash*).

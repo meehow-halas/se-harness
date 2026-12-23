@@ -20,7 +20,7 @@ Stan kodu 2026-12-21. Backlog jest z 2026-12-11, sprzed 3.5.0.
 
 | NN | Stage | Executor | Status | Verification |
 |----|-------|----------|--------|--------------|
-| 01 | [Runda zmian](01-change-round.md) | agent | planned | `node --test scripts/set-status.test.js scripts/run-gate.test.js`; `npm test` |
+| 01 | [Runda zmian](01-change-round.md) | agent | in progress | `node --test scripts/set-status.test.js scripts/run-gate.test.js`; `npm test` |
 
 ## Decisions
 
