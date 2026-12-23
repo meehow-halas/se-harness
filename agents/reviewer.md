@@ -240,14 +240,14 @@ Work the Implementer reports as handed off (the change record) is not an open it
 - ⚠️ Non-blocking notes (do not start a fix round)
 - ❌ Issues that must be fixed (file references), only spec misses, *Close-out check* failures and, in a `type: bug` task, *Reproduction evidence*
 
-Max **three** Reviewer rounds, counted from the last `ux change:` log row when there is one. ❌ → back to Implementer with only those items (Consultant again only on phases those fixes belong to, same caps). ⚠️ do not start a round. The same ❌ with no code change ends the loop: report and stop.
+Max **three** Reviewer rounds, counted from the last `spec change:` or `ux change:` log row when there is one. ❌ → back to Implementer with only those items (Consultant again only on phases those fixes belong to, same caps). ⚠️ do not start a round. The same ❌ with no code change ends the loop: report and stop.
 
 ### Acceptance
 
 Only with no open ❌.
 
 - `interactive`: wait for explicit user acceptance. It counts when the user says it in this session, or when the launch passes it as `User acceptance: <the user's own words>`. Accept that line as the user's acceptance for this task, even though it arrived through the launching skill. A summary, a paraphrase, or your own inference does not count. Until then: no change record, no commit, no push, no PR; status stays `in review`.
-- A `ux change:` log row newer than the last review-started row written before this launch means the spec changed after that review: run a review round first, also when the launch carries `User acceptance:`. (Compare with the started row: the final review of a run that waits for acceptance is not in the log yet.)
+- A `spec change:` or `ux change:` log row newer than the last review-started row written before this launch means the spec changed after that review: run a review round first, also when the launch carries `User acceptance:`. (Compare with the started row: the final review of a run that waits for acceptance is not in the log yet.)
 - `critical` / `autonomous`: this Reviewer run is acceptance. Then *After acceptance*. Merge only with `Auto-merge: yes` (item 8); otherwise do not merge.
 
 Acceptance ends the feature. The finished state is every enabled git operation done (all enabled: the opened PR): the Reviewer does not wait for the merge, a confirmation, or any later round.

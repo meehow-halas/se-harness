@@ -2,6 +2,19 @@
 
 All notable changes to `se-harness` (`seh`). Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions: [Semantic Versioning](https://semver.org/).
 
+## [3.7.0] - 2026-12-23
+
+### Added
+
+- Change round: a correction to a task in `implemented` or `in review` goes through `/<prefix>planit` (spec plus a `spec change:` log row) or `/<prefix>designit` (`ux change:`), and `/<prefix>doit` / `/<prefix>runit` then build only that change.
+
+### Changed
+
+- `set-status "in progress"` also accepts `implemented` and `in review` when the log has an open change. `implemented` and `done` need evidence later than the newest change row.
+- `/<prefix>planit` takes a correction to an existing task and passes its worktree to the Architect; a finished task is offered as a new one.
+- The three Reviewer rounds are counted from the last `spec change:` or `ux change:` row.
+- The run gate names the Implementer, not the Reviewer, as the next stage for a task with an open change in its log file (a log kept on a tracker is not read).
+
 ## [3.6.0] - 2026-12-21
 
 ### Added

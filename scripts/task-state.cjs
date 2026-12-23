@@ -20,7 +20,7 @@ const TRACKER_STEP = {
 };
 // Target step: the steps it may be reached from.
 const FROM = {
-  "in progress": ["todo", "in review", "in progress"],
+  "in progress": ["todo", "implemented", "in review", "in progress"],
   implemented: ["in progress"],
   "in review": ["implemented", "in review"],
   done: ["in review"],
@@ -245,7 +245,7 @@ const lastIndex = (list, test) => list.reduce((found, e, i) => (test(e) ? i : fo
 
 // Phase numbers of the newest phases: item.
 function plannedPhases(entries) {
-  const next = /^(C\d|open:|design:|target:|repro:|Q\d|D\d|review:|phases:|❌)/;
+  const next = /^(C\d|spec change:|ux change:|open:|design:|target:|repro:|Q\d|D\d|review:|phases:|❌)/;
   let phases = [];
   for (const { items } of entries) {
     items.forEach((text, i) => {
@@ -264,10 +264,22 @@ function plannedPhases(entries) {
 const isReport = (e) => e.agent === "reviewer" && e.items.some((i) => /^review:\s*(accepted|rejected)\b/i.test(i));
 const isCloseOut = (e) => e.agent === "implementer" && e.action === "implemented";
 
-// The newest Reviewer report, only when it is later than the newest close-out.
+// A change of the spec the user asked for: the Architect's or the Designer's row.
+const CHANGE = { architect: /^spec change:/i, designer: /^ux change:/i };
+const isChange = (e) => Object.prototype.hasOwnProperty.call(CHANGE, e.agent) && e.items.some((i) => CHANGE[e.agent].test(i));
+
+// Open: no close-out and no Reviewer report came after the newest change.
+function changeOpen(entries) {
+  const change = lastIndex(entries, isChange);
+  return change > lastIndex(entries, isCloseOut) && change > lastIndex(entries, isReport);
+}
+
+// The newest Reviewer report, only when it is later than the newest close-out
+// and the newest change.
 function currentReport(entries) {
   const report = lastIndex(entries, isReport);
-  if (report === -1 || report < lastIndex(entries, isCloseOut)) return null;
+  const newest = Math.max(lastIndex(entries, isCloseOut), lastIndex(entries, isChange));
+  if (report === -1 || report < newest) return null;
   const { items } = entries[report];
   const open =
     items.some((i) => /^review:\s*rejected\b/i.test(i)) || items.some((i) => i.startsWith("❌"));
@@ -451,7 +463,7 @@ function setStatus(args) {
 
   const ctx = context(task);
   const status = currentStatus(ctx, target);
-  const from = status.steps.find((s) => FROM[target].includes(s));
+  let from = status.steps.find((s) => FROM[target].includes(s));
   if (!from) {
     const at = status.steps[0] || `the unknown status ${status.value}`;
     throw new Blocked(`${task} cannot go to ${target} from ${at}`, `allowed from: ${FROM[target].join(", ")}`);
@@ -472,12 +484,20 @@ function setStatus(args) {
         throw new Blocked(`${task} has no ${action}`, `run /{{prefix}}planit ${task}`);
       }
     }
-    const found = currentReport(entries());
-    if (from === "in review" && !(found && found.open)) {
-      throw new Blocked(
-        `${task} is in review without an open ❌`,
-        "the Reviewer logs its report row (review: rejected) first"
-      );
+    // Back from finished work: a change round, or a fix round after ❌.
+    if ((from === "implemented" || from === "in review") && !changeOpen(entries())) {
+      // A tracker may use one status name for both steps.
+      const reviewed = status.steps.includes("in review");
+      const found = reviewed ? currentReport(entries()) : null;
+      if (!(found && found.open)) {
+        throw new Blocked(
+          reviewed ? `${task} is in review without an open ❌` : `${task} is implemented without an open change`,
+          reviewed
+            ? `the Reviewer logs its report row (review: rejected) first; a change the user asks for goes through /{{prefix}}planit ${task}`
+            : `record the change with /{{prefix}}planit ${task} first`
+        );
+      }
+      from = "in review";
     }
   }
   if (target === "implemented") {
@@ -494,7 +514,7 @@ function setStatus(args) {
         "run the Consultant and log C<phase>: <verdict> first"
       );
     }
-    if (lastIndex(list, isCloseOut) <= lastIndex(list, isReport)) {
+    if (lastIndex(list, isCloseOut) <= Math.max(lastIndex(list, isReport), lastIndex(list, isChange))) {
       throw new Blocked(
         "the log has no close-out row for this round",
         "append the implementer row with action implemented first"
@@ -679,7 +699,7 @@ function main([command, ...args]) {
   process.stdout.write(`${run(args).join("\n")}\n`);
 }
 
-module.exports = { basename, frontmatter };
+module.exports = { basename, changeOpen, frontmatter, parseLog };
 
 if (require.main === module) {
   try {

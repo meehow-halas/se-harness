@@ -44,9 +44,9 @@ During a seh task only the Reviewer changes the project version, after acceptanc
 | Skill | Does |
 |-------|------|
 | `/{{prefix}}setit-se` | First-time setup when config is missing; later, one parameter at a time (including tracker). |
-| `/{{prefix}}planit` | Architect once, then the Designer when the spec has `ui: true`. Offer the next step; do not start it. Optional input: a design file from `/{{prefix}}designit` (then no Designer stage). |
+| `/{{prefix}}planit` | Architect once, then the Designer when the spec has `ui: true`. Also takes a correction to an unfinished task: its spec changes, the status stays. Offer the next step; do not start it. Optional input: a design file from `/{{prefix}}designit` (then no Designer stage). |
 | `/{{prefix}}designit` | Designer once, UX/UI only. A UI change to an unfinished task goes into that task's spec, whatever its stage; then offers `/{{prefix}}doit` or `/{{prefix}}runit`. Anything else, before the spec: writes `docs/designs/<slug>.design.md` (no tracker, no spec, no git) and offers `/{{prefix}}planit` with the file. Intent "learn conventions": writes `docs/designs/ux-conventions.md` (the project's UX rules, read by the Designer on later runs) and offers nothing after it. |
-| `/{{prefix}}doit` | Implementer, including the Consultant loop. One task or a list (parallel when the runtime allows). |
+| `/{{prefix}}doit` | Implementer, including the Consultant loop. One task or a list (parallel when the runtime allows). On an `implemented` or `in review` task it builds only a change recorded by `planit` or `designit`. |
 | `/{{prefix}}checkit` | One Reviewer round per named task: review against the spec. An accepted review ends with the enabled git operations and `done`. |
 | `/{{prefix}}runit` | Architect → (Designer) → Implementer (Consultant inside) → Reviewer → fix rounds. One task per session; several keys fan out (`.seh/references/session-fanout.md`), with no dependency ordering; git or `worktree` disabled: run in this session in dependency order. |
 | `/{{prefix}}shipit` | Many specced tasks: one `/{{prefix}}runit` session per task in parallel, auto-merge, dependents start after their dependency is merged. Writes a run report. Never specs. Needs all four git operations. |
@@ -104,7 +104,7 @@ Allowlisted git/`gh` and Jira / Azure DevOps operations run through `.seh/script
 | Script | Who |
 |--------|-----|
 | `start-task` | Implementer at start; Reviewer if the worktree is missing, with `--existing` (`BLOCKED:` instead of a new branch). Creates or reuses the worktree; does not switch the caller. Copies this task’s file-tracker files into the worktree, then removes uncommitted copies of those paths from the launch tree |
-| `set-status` | Implementer (`"in progress"`, `implemented`); Reviewer (`"in review"`, `"in progress"` after ❌, `done`). The only way to change these statuses; refuses without the evidence and on red tests; writes a receipt in `.seh/local/receipts/` |
+| `set-status` | Implementer (`"in progress"`, also back from `implemented` / `in review` for a recorded change; `implemented`); Reviewer (`"in review"`, `"in progress"` after ❌, `done`). The only way to change these statuses; refuses without the evidence and on red tests; writes a receipt in `.seh/local/receipts/` |
 | `close-task` | Reviewer, after acceptance: change record, spec, prompt, log and design files to `docs/archive/`. Safe to run again |
 | `record-change` | Called by `close-task` |
 | `archive-design` | Called by `close-task`: moves the task's design file to `docs/archive/designs/` when no other unfinished task uses it |

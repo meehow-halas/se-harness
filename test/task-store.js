@@ -44,6 +44,8 @@ const closeOut = (verdicts = [1, 2]) => ({
 });
 const accepted = { agent: "reviewer", action: "review", items: ["review: accepted"] };
 const rejected = { agent: "reviewer", action: "review", items: ["review: rejected", "❌ src/a.js:1 misses AC 2"] };
+const specChange = { agent: "architect", action: "spec change", items: ["spec change: export is csv, AC 2"] };
+const uxChange = { agent: "designer", action: "ux change", items: ["ux change: export button moves", "D2: toolbar"] };
 const started = { agent: "reviewer", action: "start", items: ["review started"] };
 
 const fileRow = (e) => `| 2026-01-02 | ${e.agent} | ${e.action} | ${e.items.join("<br>")} |`;
@@ -199,5 +201,7 @@ module.exports = {
   fileLog,
   rejected,
   setup,
+  specChange,
   started,
+  uxChange,
 };
