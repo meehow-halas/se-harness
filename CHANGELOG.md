@@ -16,6 +16,7 @@ All notable changes to `se-harness` (`seh`). Format: [Keep a Changelog](https://
 - `/<prefix>planit` takes a correction to an existing task and passes its worktree to the Architect; a finished task is offered as a new one.
 - The three Reviewer rounds are counted from the last `spec change:` or `ux change:` row.
 - The run gate names the Implementer, not the Reviewer, as the next stage for a task with an open change in its log file (a log kept on a tracker is not read).
+- `jira`, `ado` and `set-status` start about two thirds fewer processes per call, and other scripts start fewer too: the search for the workspace root no longer runs `dirname` for every parent directory.
 
 ## [3.6.0] - 2026-12-21
 

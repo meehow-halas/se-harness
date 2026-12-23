@@ -78,7 +78,9 @@ seh_find_workspace() {
     if [ "$_d" = "/" ] || [ -z "$_d" ]; then
       return 1
     fi
-    _d=$(dirname "$_d")
+    # No process per level: the scripts take this walk many times in one run.
+    _d=${_d%/*}
+    _d=${_d:-/}
   done
 }
 
