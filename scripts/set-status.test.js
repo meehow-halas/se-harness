@@ -25,13 +25,15 @@ const {
   fileLog,
   rejected,
   setup,
+  specChange,
   started,
+  uxChange,
 } = require("../test/task-store");
 
 const STORES = ["file", "jira", "ado"];
 const STEPS = ["todo", "in progress", "implemented", "in review", "done"];
 const FROM = {
-  "in progress": ["todo", "in review", "in progress"],
+  "in progress": ["todo", "implemented", "in review", "in progress"],
   implemented: ["in progress"],
   "in review": ["implemented", "in review"],
   done: ["in review"],
@@ -101,6 +103,63 @@ for (const kind of STORES) {
       refuses(s, ["in progress"], /without an open/);
       s.log(PHASES, closeOut(), accepted);
       refuses(s, ["in progress"], /without an open/);
+    }));
+
+    for (const [what, change] of [["spec change", specChange], ["ux change", uxChange]]) {
+      test(`a ${what} opens a change round from implemented, through to done`, inTask((s) => {
+        toImplemented(s);
+        s.log(PHASES, closeOut(), change);
+        moves(s, "in progress");
+        refuses(s, ["implemented"], /no close-out row for this round/);
+        s.log(PHASES, closeOut(), change, closeOut());
+        moves(s, "implemented");
+        moves(s, "in review");
+        s.log(PHASES, closeOut(), change, closeOut(), accepted);
+        assertOk(s.close());
+        moves(s, "done");
+      }));
+
+      test(`a ${what} opens a change round from in review`, inTask((s) => {
+        toImplemented(s);
+        moves(s, "in review");
+        s.log(PHASES, closeOut(), started, change);
+        moves(s, "in progress");
+      }));
+    }
+
+    test("only an open change leads back from implemented and in review", () => {
+      const stale = [
+        [PHASES, closeOut()],
+        [PHASES, specChange, closeOut()],
+        [PHASES, closeOut(), uxChange, accepted],
+        // Another agent quoting the words records no change.
+        [PHASES, closeOut(), { agent: "consultant", action: "note", items: ["spec change: not one"] }],
+      ];
+      for (const step of ["implemented", "in review"]) {
+        for (const entries of stale) {
+          withTempDir((cwd) => {
+            const s = setup(cwd, kind, { step });
+            s.log(...entries);
+            const result = refuses(s, ["in progress"], /without an open/);
+            assert.ok(result.stdout.includes(`planit ${s.task}`), result.stdout);
+          });
+        }
+      }
+    });
+
+    test("done is final: a change does not reopen it", inTask((s) => {
+      s.log(PHASES, closeOut(), specChange);
+      refuses(s, ["in progress"], /cannot go to in progress from done/);
+    }, { step: "done" }));
+
+    test("done needs a report later than the newest change", inTask((s) => {
+      toImplemented(s);
+      moves(s, "in review");
+      assertOk(s.close());
+      s.log(PHASES, closeOut(), accepted, specChange);
+      refuses(s, ["done"], /no Reviewer report/);
+      s.log(PHASES, closeOut(), accepted, specChange, accepted);
+      moves(s, "done");
     }));
 
     test("implemented needs a phase plan, every verdict and a close-out row", inTask((s) => {
@@ -397,6 +456,19 @@ describe("set-status, project versions", () => {
       s.log(PHASES, closeOut(), rejected, closeOut());
       const result = refuses(s, ["implemented"], /VERSION \(3\.0 -> 3\.1\)/);
       assert.doesNotMatch(result.stdout, /node_modules/);
+    });
+  });
+
+  test("a change round keeps the versions of the start", () => {
+    withTempDir((cwd) => {
+      const s = versionTask(cwd, { "VERSION": "3.0\n" });
+      start(s);
+      moves(s, "implemented");
+      writeFile(cwd, "VERSION", "3.1\n");
+      s.log(PHASES, closeOut(), specChange);
+      moves(s, "in progress");
+      s.log(PHASES, closeOut(), specChange, closeOut());
+      refuses(s, ["implemented"], /VERSION \(3\.0 -> 3\.1\)/);
     });
   });
 

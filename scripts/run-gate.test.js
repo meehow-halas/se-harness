@@ -7,7 +7,7 @@ const path = require("path");
 const { spawnSync } = require("child_process");
 
 const { assertOk, git, startWorktree, withTempDir, writeFile } = require("../test/helpers");
-const { PHASES, STATUSES, accepted, closeOut, fileLog, rejected, setup, started } = require("../test/task-store");
+const { PHASES, STATUSES, accepted, closeOut, fileLog, rejected, setup, specChange, started, uxChange } = require("../test/task-store");
 
 const SCRIPT = path.join(__dirname, "run-gate");
 const HOSTS = path.join(__dirname, "..", "references", "hosts.json");
@@ -179,6 +179,18 @@ describe("run-gate end of turn", () => {
         assert.equal(out, null);
         assert.equal(runState(cwd, run).state, "closed");
       } else assertBlocks(out);
+    }));
+  }
+
+  for (const [skill, step, change] of [["runit", "implemented", specChange], ["runit", "in review", uxChange], ["doit", "implemented", specChange]]) {
+    test(`${skill} on a task ${step}: an open change points to the implementer`, inTask((cwd, s) => {
+      walk(s, null, step);
+      const run = arm(cwd, `/_${skill} ${TASK}`);
+      ok(cwd, "tasks", run, TASK);
+      // Without a change the next stage of finished work is the review.
+      assertBlocks(end(cwd), /next stage: reviewer/);
+      s.log(PHASES, closeOut(), change);
+      assertBlocks(end(cwd), /next stage: implementer \(\.claude\/agents\/implementer\.md\)/);
     }));
   }
 

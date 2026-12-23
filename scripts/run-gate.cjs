@@ -5,7 +5,7 @@ const fs = require("fs");
 const path = require("path");
 const crypto = require("crypto");
 const { spawnSync } = require("child_process");
-const { basename, frontmatter } = require("./task-state.cjs");
+const { basename, changeOpen, frontmatter, parseLog } = require("./task-state.cjs");
 
 const MODES = ["interactive", "critical", "autonomous"];
 const KINDS = ["requirement", "design", "technical", "consent", "version"];
@@ -288,6 +288,17 @@ function specStatus(root, task) {
   return "";
 }
 
+// A change recorded in the task's log file after its newest work. A log kept on a
+// tracker is not read: the hook makes no network call.
+function hasOpenChange(root, project, task) {
+  const name = basename(taskDirs(root, project, task), task);
+  const file = taskDirs(root, project, name)
+    .reverse() // the task worktree first
+    .map((dir) => path.join(dir, "docs", "feature-log", `${name}.log.md`))
+    .find(exists);
+  return Boolean(file) && changeOpen(parseLog(fs.readFileSync(file, "utf8")));
+}
+
 function statusStrings(root) {
   try {
     return require("./config.cjs").load(root).config.agents.statuses || {};
@@ -306,8 +317,14 @@ function reason(root, run, receipts, info) {
   const spec = SKILLS[run.skill];
   const agentsDir = info.agentsDir || ".claude/agents";
   const ext = agentExt(info);
-  const stageOf = (step) => {
-    if (run.skill === "checkit" || step === "implemented" || step === "in review") return "reviewer";
+  const stageOf = (step, key) => {
+    const finished = step === "implemented" || step === "in review";
+    if (finished && run.skill !== "checkit") {
+      const slash = key.indexOf("/");
+      const project = slash > 0 ? key.slice(0, slash) : "";
+      if (hasOpenChange(root, project, key.slice(slash + 1))) return "implementer";
+    }
+    if (run.skill === "checkit" || finished) return "reviewer";
     if (!step) return run.skill === "runit" ? "architect" : "implementer";
     return "implementer";
   };
@@ -317,7 +334,7 @@ function reason(root, run, receipts, info) {
     if (hit && hit.own && spec.complete(hit.own)) return null;
     const value = specStatus(root, key.includes("/") ? key.slice(key.indexOf("/") + 1) : key);
     const step = (hit && hit.latest && hit.latest.step) || stepOf(root, value);
-    const stage = stageOf(step);
+    const stage = stageOf(step, key);
     let line = `${key}: status ${value || step || "unknown"}; next stage: ${stage} (${agentsDir}/${stage}${ext})`;
     if (hit && hit.latest && !hit.own) line += "; its receipt is not from this run, call set-status with --run";
     return line;

@@ -63,7 +63,7 @@ The design goes into the task's spec. No design file is written.
 3. Read the spec from its store (R6): the section and the new criteria are there and the status is unchanged.
 4. Report the task, what changed on the screens, the number of `D<n>` and `UX:` items, the critic's verdict and any open `must` item, and that no separate design file was made. Offer, by status, and do **not** start it:
    - `todo` or in progress: `/{{prefix}}doit <task>` — builds the task with the changed design
-   - implemented or in review: `/{{prefix}}runit <task>` — checks the result against the changed design and fixes what does not match it yet
+   - implemented or in review: `/{{prefix}}doit <task>` — builds only the change; `/{{prefix}}runit <task>` — builds it and reviews
 
 A request that needs more than UX (new data, new behaviour, another scope) comes back from the Designer as a question or an open item: pass it on and offer `/{{prefix}}planit <task>`.
 

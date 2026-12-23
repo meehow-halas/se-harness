@@ -165,6 +165,8 @@ The Reviewer is also the **challenger** of the close-out. It runs the project's 
 
 The Reviewer starts from `implemented` (or from `in review` on a later round without a fix in between) and sets `in review`. ❌ sets `in progress` and sends those items back to the Implementer, who sets `implemented` again. After acceptance: changelog (when on), `done`, then commit, push, PR from the worktree (those [enabled](setup.md#git-operations); with `status` on, the tracker moves to `done` after them); `return-to-base` removes that worktree. You merge on GitHub, except in `/_shipit`, where the Reviewer merges; on a conflict it merges the base in, resolves it, runs the project's checks, and retries (at most 3 attempts). Max three Reviewer rounds.
 
+**Change round.** A correction after the implementation goes through `/_planit` (or `/_designit` for the UI): the spec changes, the log gets a `spec change:` or `ux change:` row and the status stays. `/_doit` then builds only that change (`implemented` again); `/_runit` also reviews it. The three-round limit starts over. Without such a row `/_doit` refuses to re-implement. A `done` task takes no change: plan a new task.
+
 ## Modes
 
 Two axes. Do not mix them.
