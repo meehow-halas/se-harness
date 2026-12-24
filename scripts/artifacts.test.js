@@ -233,6 +233,44 @@ describe("artifacts: dep-state", () => {
   });
 });
 
+describe("artifacts: pr-state", () => {
+  test("delivered only when the newest task branch is in the merged head and its worktree is clean", () => {
+    withArtifacts(({ root, api }) => {
+      const run = (name, args, env) => runScript(name, args, { cwd: root, env });
+      const wt = assertOk(run("start-task", ["--project", "api", TASK])).fields.worktree;
+      const head = () => git(wt, ["rev-parse", "HEAD"]).stdout.trim();
+      const change = (name) => {
+        writeFile(wt, name, "code\n");
+        git(wt, ["add", name]);
+        git(wt, ["commit", "-q", "-m", name]);
+      };
+      const bin = path.join(root, "bin");
+      const state = (headRefOid, headRefName = TASK) => {
+        writeGhPrStub(bin, {
+          prs: [{ number: 1, state: "MERGED", url: "u", headRefName, headRefOid, baseRefName: BASES.api }],
+        });
+        const env = { PATH: `${bin}${path.delimiter}${process.env.PATH}` };
+        return assertOk(run("pr-state", ["--project", "api", TASK], env), { state: "merged" }).fields;
+      };
+
+      change("a.js");
+      const merged = head();
+      assert.equal(state(merged).delivered, "yes");
+      writeFile(wt, "fix.js", "not committed\n");
+      assert.equal(state(merged).delivered, "no");
+      change("fix.js");
+      assert.equal(state(merged).delivered, "no");
+      assert.equal(state(head()).delivered, "yes");
+      assert.equal(state(head()).head_commit, undefined);
+      // New work of a reopened key; the merged PR is the old one.
+      git(api, ["branch", `${TASK}-2`, BASES.api]);
+      git(wt, ["checkout", "-q", `${TASK}-2`]);
+      change("again.js");
+      assert.equal(state(git(api, ["rev-parse", TASK]).stdout.trim()).delivered, "no");
+    });
+  });
+});
+
 describe("artifacts: other scripts", () => {
   test("next-task counts the artifacts dir and project branches; the counter stays in the project", () => {
     withArtifacts(({ root, api, art }) => {

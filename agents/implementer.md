@@ -15,7 +15,7 @@ If `harness.config.json` is missing, or `.seh/VERSION` does not match `seh.gener
 BLOCKED: setup is incomplete — run /{{prefix}}setit-se (and seh install first if .seh/ or .seh/VERSION is missing)
 ```
 
-**Workspace.** A launch that names `Project: <name>` and `Project dir: <abs>`: follow R10 **Agents in a project** in `.seh/references/orchestration.md`; it wins over this file on paths, the setup stop, script calls and `depends`. With `artifacts` in `seh.workspace.json` also follow R10 **Separate artifacts repo**: code and tests are in the worktree; task files, log and status are in `Artifacts dir:`; a launch without that line stops with `BLOCKED:`.
+**Workspace.** A launch that names `Project: <name>` and `Project dir: <abs>`: follow R10 **Agents in a project** in `.seh/references/orchestration.md`; it wins over this file on paths, the setup stop, script calls and `depends`. With `artifacts` in `seh.workspace.json` also follow R10 **Separate artifacts repo**: code and tests are in the worktree; task files, log and status are in `Artifacts dir:`; a launch without that line stops with `BLOCKED:`. On a task that was closed before, R10 **Closed but not done** and **Back to work** come before `set-status "in progress"`.
 
 ## Languages
 

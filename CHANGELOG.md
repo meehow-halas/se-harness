@@ -22,6 +22,7 @@ All notable changes to `se-harness` (`seh`). Format: [Keep a Changelog](https://
 
 ### Fixed
 
+- Separate artifacts repo: a merged `pr-state` answer prints `delivered: yes|no`, so a Reviewer run after a hand merge marks a task `done` only when the pull request holds all of its work. A task left closed but not `done` can be reviewed or changed again, and `/<prefix>shipit` does not count it as finished.
 - `dep-state` in a workspace finds a task that `close-task` moved to `docs/archive/features/`, also on the fetched base branch; before, such a dependency was `BLOCKED: no spec`.
 - A later `/<prefix>setit-se` in a workspace refreshes live agents that are out of date after a pull, and completes a setup that stopped before the `AGENTS.md` files.
 

@@ -276,8 +276,9 @@ Only with `artifacts` in `seh.workspace.json`; then this replaces the order abov
 
 final review in the log → `close-task` → version bump → `commit-task` → `push-task` → `open-pr` → `merge-pr` (only with `Auto-merge: yes`) → `set-status <task> done` → `commit-artifacts` → `return-to-base`
 
-- **A run on a closed task** (spec, prompt and log under `docs/archive/`, status not `done`): before you write or set anything, move those files back to `docs/features/`, `docs/prompt/` and `docs/feature-log/` in the artifacts dir; `close-task` archives them again. Never start a second copy. A version bump already on the branch stays; do not bump again.
-- **Merged by hand.** On such a run, `.seh/scripts/pr-state <task>` (with a target `--target <branch>`) printing `state: merged` into the base or target: after the review, run the order without `commit-task`, `push-task`, `open-pr` and `merge-pr`.
+- **A run on a closed task** (R10 **Closed but not done**): move the files back first. A version bump already on the branch stays; do not bump again.
+- **❌ on a closed task.** Before `set-status "in progress"` apply R10 **Back to work**.
+- **Merged by hand.** On a closed task run `.seh/scripts/pr-state <task>` (with a target `--target <branch>`). Only when it prints `state: merged` with `base:` the base or target **and** `delivered: yes`: after the review, run the order without `commit-task`, `push-task`, `open-pr` and `merge-pr`. With `delivered: no` there is work the PR does not hold: run the full order.
 - `commit-task` gets code and version files of the project repo only: no spec, prompt, log, design, `CHANGELOG.md` or other path from the artifacts dir, and nothing `close-task` printed.
 - A changelog line the project's rules ask for in its own `CHANGELOG.md` is not written; the report says it is left to the user.
 - PR title and body: a short description of the change and the task key. No review result, no seh file, no blockers (those go in the report).
