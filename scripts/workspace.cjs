@@ -111,33 +111,39 @@ function frontmatter(content) {
   return { status: field("status"), tracker: field("tracker") };
 }
 
-const FEATURES = "docs/features";
+// close-task moves a finished task's spec to the archive.
+const FEATURES = ["docs/features", "docs/archive/features"];
 
-// File names in docs/features and their reader, from the checkout or from a ref.
-function specSource(dir, ref) {
+// File names in a spec folder and their reader, from the checkout or from a ref.
+function specSource(dir, folder, ref) {
   if (ref) {
     const run = (args) => spawnSync("git", ["-C", dir, ...args], { encoding: "utf8", maxBuffer: 16 * 1024 * 1024 });
-    const list = run(["ls-tree", "-z", "--name-only", ref, `${FEATURES}/`]);
+    const list = run(["ls-tree", "-z", "--name-only", ref, `${folder}/`]);
     return {
       names: list.status === 0 ? list.stdout.split("\0").filter(Boolean).map((f) => path.posix.basename(f)) : [],
-      read: (name) => run(["show", `${ref}:${FEATURES}/${name}`]).stdout,
+      read: (name) => run(["show", `${ref}:${folder}/${name}`]).stdout,
     };
   }
-  const base = path.join(dir, FEATURES);
+  const base = path.join(dir, folder);
   return {
     names: fs.existsSync(base) ? fs.readdirSync(base) : [],
     read: (name) => fs.readFileSync(path.join(base, name), "utf8"),
   };
 }
 
+// An active spec wins over an archived one, by file name first, then by tracker key.
 function findSpec(dir, key, ref) {
-  const { names, read } = specSource(dir, ref);
+  const sources = FEATURES.map((folder) => specSource(dir, folder, ref));
   const own = `${key}.feature.md`;
-  if (names.includes(own)) return { basename: key, ...frontmatter(read(own)) };
-  for (const name of names.sort()) {
-    if (!name.endsWith(".feature.md")) continue;
-    const spec = frontmatter(read(name));
-    if (spec.tracker === key) return { basename: name.slice(0, -".feature.md".length), ...spec };
+  for (const { names, read } of sources) {
+    if (names.includes(own)) return { basename: key, ...frontmatter(read(own)) };
+  }
+  for (const { names, read } of sources) {
+    for (const name of names.sort()) {
+      if (!name.endsWith(".feature.md")) continue;
+      const spec = frontmatter(read(name));
+      if (spec.tracker === key) return { basename: name.slice(0, -".feature.md".length), ...spec };
+    }
   }
   return null;
 }

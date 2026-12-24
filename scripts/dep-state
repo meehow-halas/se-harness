@@ -96,7 +96,7 @@ if [ -n "$has_target" ]; then
   ask basename
   # The checkout names no other branch: a spec merged on origin may.
   if [ -z "$apart" ] && [ "$rc" -eq 0 ] && [ "$facts" = "$key" ] && [ -n "$base" ] &&
-    [ ! -f "docs/features/$key.feature.md" ]; then
+    [ ! -f "docs/features/$key.feature.md" ] && [ ! -f "docs/archive/features/$key.feature.md" ]; then
     refs=
     if resolve_target_ref "$target" dep-state; then
       refs=$SEH_REF
