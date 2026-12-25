@@ -51,19 +51,19 @@ Q1–Q7 z `README.md`: runda z wiersza logu; `ux change:` działa tak samo; `don
 
 ## Acceptance criteria
 
-- [ ] `set-status "in progress"` z `implemented` i z `in review` przechodzi po nowym `spec change:` oraz po nowym `ux change:`; test dla pliku, Jira i ADO.
-- [ ] Bez wiersza zmiany, z wierszem starszym niż ostatni wpis `implemented` albo starszym niż ostatni raport jest `BLOCKED:`, a status się nie zmienia (wyjątek: `in review` z otwartym ❌, jak dziś).
-- [ ] `done` → `in progress` jest `BLOCKED:` także z nowym wierszem zmiany.
-- [ ] Po rundzie zmian `implemented` wymaga nowego wpisu `implemented`, a `done` raportu Reviewera późniejszego niż zmiana.
-- [ ] Pełna ścieżka w teście: `implemented` → zmiana → `in progress` → `implemented` → `in review` → `done`.
-- [ ] Runda zmian zachowuje wersje ze startu: podbita wersja projektu nadal blokuje `implemented`.
-- [ ] `run-gate` dla otwartej zmiany w plikowym logu wskazuje `implementer`; bez niej `reviewer`.
-- [ ] planit przekazuje `Worktree:`, odsyła task zakończony do nowego taska i nie zmienia statusu; Architekt dopisuje `spec change:` dopiero po sprawdzonym zapisie specyfikacji.
-- [ ] doit i runit opisują rundę zmian tak samo; odmowa doit bez zmiany zostaje.
-- [ ] Limit rund i reguła nowego review w `agents/reviewer.md`, `skills/runit/SKILL.md` i PRD obejmują oba wiersze.
-- [ ] PRD, `references/` i przewodnik nie mówią już, że do `in progress` wraca się tylko po ❌.
-- [ ] `CHANGELOG.md` i wersja zgodne z Q7.
-- [ ] `npm test` przechodzi.
+- [x] `set-status "in progress"` z `implemented` i z `in review` przechodzi po nowym `spec change:` oraz po nowym `ux change:`; test dla pliku, Jira i ADO.
+- [x] Bez wiersza zmiany, z wierszem starszym niż ostatni wpis `implemented` albo starszym niż ostatni raport jest `BLOCKED:`, a status się nie zmienia (wyjątek: `in review` z otwartym ❌, jak dziś).
+- [x] `done` → `in progress` jest `BLOCKED:` także z nowym wierszem zmiany.
+- [x] Po rundzie zmian `implemented` wymaga nowego wpisu `implemented`, a `done` raportu Reviewera późniejszego niż zmiana.
+- [x] Pełna ścieżka w teście: `implemented` → zmiana → `in progress` → `implemented` → `in review` → `done`.
+- [x] Runda zmian zachowuje wersje ze startu: podbita wersja projektu nadal blokuje `implemented`.
+- [x] `run-gate` dla otwartej zmiany w plikowym logu wskazuje `implementer`; bez niej `reviewer`.
+- [x] planit przekazuje `Worktree:`, odsyła task zakończony do nowego taska i nie zmienia statusu; Architekt dopisuje `spec change:` dopiero po sprawdzonym zapisie specyfikacji.
+- [x] doit i runit opisują rundę zmian tak samo; odmowa doit bez zmiany zostaje.
+- [x] Limit rund i reguła nowego review w `agents/reviewer.md`, `skills/runit/SKILL.md` i PRD obejmują oba wiersze.
+- [x] PRD, `references/` i przewodnik nie mówią już, że do `in progress` wraca się tylko po ❌.
+- [x] `CHANGELOG.md` i wersja zgodne z Q7.
+- [x] `npm test` przechodzi.
 
 ## Verification
 

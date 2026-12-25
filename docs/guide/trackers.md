@@ -179,8 +179,8 @@ todo → in progress → implemented → in review → done
 |--------|---------|-------------|
 | `todo` | Spec and prompt exist or are being written. Architect does not advance past this. | Architect; then Implementer |
 | `in progress` | Implementation + Consultant loop. | Implementer (+ Consultant, launched by them) |
-| `implemented` | Implementation finished; the Reviewer may start. | Implementer (end of its run) |
-| `in review` | A review round is running or waiting for your acceptance. ❌ moves it back to `in progress`. | Reviewer |
+| `implemented` | Implementation finished; the Reviewer may start. An open [change round](workflow.md#reviewer) moves it back to `in progress`. | Implementer (end of its run) |
+| `in review` | A review round is running or waiting for your acceptance. ❌ or an open change round moves it back to `in progress`. | Reviewer |
 | `done` | Clean review accepted and every enabled [git operation](setup.md#git-operations) finished (by default commit, push, PR). The feature is finished. | Reviewer, at acceptance |
 
 You merge the PR on GitHub (`/_shipit` merges it for you). The merge does not change the status; `done` is already set. In a [separate seh repo](setup.md#separate-seh-repo) `done` comes after the last project git operation, also with a tracker, and `depends` also waits for the merge (not with git or the `pr` operation off). Without git, or with operations off, the statuses are the same; only those git actions are skipped.
