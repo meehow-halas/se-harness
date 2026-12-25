@@ -22,7 +22,7 @@ Q2, Q7, Q10–Q13, Q18, Q20.
    - **Saving seh files**: `harness.config.json` z roota może iść z wywołaniem, które go zmieniło, z `--message`;
    - X4: cztery możliwe miejsca zapisu.
 2. `agents/*.md`: mapowanie trackera zapisane na prośbę idzie do pliku projektu. Zmieniać tylko zdania, których reguła z punktu 1 nie obejmuje.
-3. `skills/grillit`: `model` do wspólnego (raz), `consult` według Q12, `members` do projektu; lista plików dla `commit-artifacts`.
+3. `skills/grillit`: `model` do wspólnego (raz) albo lokalnie, `consult` według Q12, `members` do projektu; lista plików dla `commit-artifacts`.
 4. `skills/learnthelesson`, reguły ról (`rules`, `checklist`) w trybie `artifacts`:
    - nowa reguła: domyślnie do pliku projektu, do wspólnego tylko gdy lekcja dotyczy wszystkich projektów. Bez dodatkowego pytania: plik widać w kolumnie **Target file** tabeli akceptacji;
    - zmiana, usunięcie i rozstrzygnięcie sprzeczności: `config` pokazuje jedną listę bez źródła, więc skill szuka reguły w obu plikach i zmienia ten, w którym ona jest (oba, gdy jest w obu). To jedyny wyjątek od odczytu przez `config`;

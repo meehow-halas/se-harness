@@ -72,7 +72,7 @@ Pliki lokalne mają zamknięte listy; każdy inny klucz to `BLOCKED`:
 
 | NN | Stage | Executor | Status | Verification |
 |----|-------|----------|--------|--------------|
-| 01 | [PRD](01-prd.md) | agent | planned | przegląd diffu `docs/prd.md` |
+| 01 | [PRD](01-prd.md) | agent | done | przegląd diffu `docs/prd.md` |
 | 02 | [Skrypty](02-scripts.md) | agent | planned | testy zmienionych skryptów |
 | 03 | [Setup](03-setup.md) | agent | planned | próbny setup; przegląd `setit-se` ze świeżym kontekstem |
 | 04 | [Skille, agenci, przewodnik](04-skills-docs.md) | agent | planned | `npm test`; przegląd odwołań do `harness.config.json` |
@@ -99,6 +99,11 @@ Pliki lokalne mają zamknięte listy; każdy inny klucz to `BLOCKED`:
 - Q18: seh nie wystawia API dla sehd. Kontraktem są pliki i ich format; odczyt, łączenie i zapis w sehd to jego własny kod. seh daje opis w PRD, `test/config-cases.json` i wpis w `CHANGELOG.md` przy zmianie formatu. Powód: seh działa bez sehd, a sehd nie uruchamia skryptów z repo bez zgody użytkownika (użytkownik, 2026-12-25). Odrzucone: API lub osobna komenda dla sehd.
 - Q19: skrypt składa config raz na uruchomienie i trzyma JSON w nieeksportowanej zmiennej shella; pomocnicy node dostają go tylko w swoim wywołaniu. Złożenie trwa ok. 116 ms, odczyt gotowego JSON ok. 24 ms (atrapa z 2 projektami) (użytkownik, 2026-12-25). Odrzucone: plik tymczasowy (ok. 20 nadpisywanych `trap` w `jira` i `ado`, a `exec` pomija sprzątanie); stały plik w `.seh/local/` (nieaktualna kopia, równoległe sesje).
 - Q20: plik config w złym miejscu daje `BLOCKED` z właściwą ścieżką, nie jest ignorowany; tylko w trybie `artifacts` (użytkownik, 2026-12-25).
+- Q21: usunięcie trackera: dla jednego projektu `"tracker": null`; dla wszystkich znika blok wspólny i wpisy trackera w projektach (użytkownik, 2026-12-25).
+- Q22: mapowanie trackera dopisane w trakcie pracy idzie do pliku projektu bez pytania; wyjątek od Q12 (użytkownik, 2026-12-25).
+- Q23: po wspólnym trackerze pytany jest każdy inny projekt z rejestru. „Ten sam” zapisuje `"tracker": {}` albo różnice, więc brak wpisu = jeszcze nie pytany (użytkownik, 2026-12-25). Odrzucone: poznawanie po tokenie; brak obsługi przerwanego setupu.
+- Q24: przenoszenie starego configu jest automatyczne. Klucz, o który setup nie pyta, idzie do pliku projektu (tylko „tylko wspólny” do wspólnego); stary config bez trackera daje `null` (użytkownik, 2026-12-25). Odrzucone: przenoszenie do wspólnego tego, czego tam brak; instrukcja ręczna.
+- Q25: wspólny plik dostaje domyślne ze szkieletu (`statuses`, `brainstorm.consult`), a przy migracji projekt nie zapisuje wartości równych wspólnym (użytkownik, 2026-12-25). Odrzucone: kopiowanie wszystkich starych wartości do każdego projektu.
 
 ## Assumptions
 
