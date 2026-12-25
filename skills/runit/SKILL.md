@@ -108,7 +108,7 @@ With a target: `after <DEP> is merged into <branch>`.
 
 Git or `worktree` disabled: `after <DEP> is done`.
 
-The spec stays `todo` in the launch checkout; the rerun starts at the first missing stage (stage 1b when it applies, else stage 2) with a worktree cut from the current base. Otherwise continue without pausing.
+With `artifacts` run **Save** (below stage 1b) before this stop. The spec stays `todo` in the launch checkout; the rerun starts at the first missing stage (stage 1b when it applies, else stage 2) with a worktree cut from the current base. Otherwise continue without pausing.
 
 ### 1b. Spec with `ui: true`, Designer enabled, no UX section → Designer
 
@@ -117,6 +117,8 @@ Applies only when both hold: the spec frontmatter has `ui: true`; the spec has n
 Follow R4 for the live Designer file (`<agentsDir>/designer.md`). Launch it as a subagent in the launch checkout: no git, no worktree, no `Worktree:` line. Pass the R3 payload with `Mode:` the same as the Architect's. `User approval:` goes in only under X2.
 
 R5 applies to the Designer: stop the pipeline and report. Interactive: the UX section is shown before write, so questions and the confirmation are normal stops. On success, status stays `todo`; continue to stage 2 without pausing.
+
+**Save (with `artifacts`, R10 **Saving seh files**).** When stage 1 or 1b ran, run `.seh/scripts/commit-artifacts --project <name> <task> -- <paths>` once, after the last of them and before stage 2; also when the *Dependency gate* stops the run. Stages 2–4 are saved by the Implementer and the Reviewer.
 
 ### 2. Spec + prompt, no implementation → Implementer
 

@@ -268,20 +268,31 @@ function receiptsFor(root, run) {
   });
 }
 
-// Where the specs of a task may be: the checkout and the task worktree.
+function registered(root, project) {
+  if (!project || !exists(path.join(root, "seh.workspace.json"))) return undefined;
+  const { projects } = require("./workspace.cjs");
+  return projects(root).find((p) => p.name === project);
+}
+
+// The artifacts dir of a project that keeps its seh files apart, else "".
+function artifactsOf(root, project) {
+  const hit = registered(root, project);
+  return hit && hit.artifacts !== hit.dir ? hit.artifacts : "";
+}
+
+// Where the specs of a task may be: the checkout and the task worktree, or only
+// the artifacts dir.
 function taskDirs(root, project, task) {
-  let dir = root;
-  if (project && exists(path.join(root, "seh.workspace.json"))) {
-    const { projects } = require("./workspace.cjs");
-    const hit = projects(root).find((p) => p.name === project);
-    if (hit) dir = path.resolve(root, hit.dir);
-  }
+  const apart = artifactsOf(root, project);
+  if (apart) return [apart].filter(exists);
+  const hit = registered(root, project);
+  const dir = hit ? path.resolve(root, hit.dir) : root;
   return [dir, path.join(dir, ".git", "seh-worktrees", task)].filter(exists);
 }
 
-function specStatus(root, task) {
-  const name = basename(taskDirs(root, "", task), task);
-  for (const dir of taskDirs(root, "", name)) {
+function specStatus(root, project, task) {
+  const name = basename(taskDirs(root, project, task), task);
+  for (const dir of taskDirs(root, project, name)) {
     const file = path.join(dir, "docs", "features", `${name}.feature.md`);
     if (exists(file)) return frontmatter(fs.readFileSync(file, "utf8"), "status");
   }
@@ -332,8 +343,11 @@ function reason(root, run, receipts, info) {
   const lines = keys.map((key) => {
     const hit = receipts.find((r) => r.key === key);
     if (hit && hit.own && spec.complete(hit.own)) return null;
-    const value = specStatus(root, key.includes("/") ? key.slice(key.indexOf("/") + 1) : key);
-    const step = (hit && hit.latest && hit.latest.step) || stepOf(root, value);
+    const slash = key.indexOf("/");
+    const project = slash > 0 ? key.slice(0, slash) : "";
+    const apart = artifactsOf(root, project);
+    const value = specStatus(root, apart ? project : "", key.slice(slash + 1));
+    const step = (hit && hit.latest && hit.latest.step) || stepOf(apart || root, value);
     const stage = stageOf(step, key);
     let line = `${key}: status ${value || step || "unknown"}; next stage: ${stage} (${agentsDir}/${stage}${ext})`;
     if (hit && hit.latest && !hit.own) line += "; its receipt is not from this run, call set-status with --run";

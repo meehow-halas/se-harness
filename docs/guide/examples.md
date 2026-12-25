@@ -52,7 +52,7 @@ design the UX of a login screen with "remember me"
 
 1. The Designer is enabled (`agents.designer.enabled` in `/_setit-se`). Otherwise: `BLOCKED: the Designer is disabled — enable it in /_setit-se`.
 2. The Designer reads the project's UI code and design system and asks you one question at a time: flows, screens, states (loading, empty, error), copy, accessibility, components to reuse.
-3. It shows the whole file and writes `docs/designs/login-screen.design.md` (`status: draft`). The Critic then reviews it without the Designer's context and you see its report with the draft. After you accept it, the Designer applies or rejects the critique and sets `ready` (an open `must` keeps it `draft`). The tracker, the spec and git are not touched.
+3. It shows the whole file and writes `docs/designs/login-screen.design.md` (`status: draft`). The Critic then reviews it without the Designer's context and you see its report with the draft. After you accept it, the Designer applies or rejects the critique and sets `ready` (an open `must` keeps it `draft`). The tracker, the spec and code git are not touched.
 4. It suggests the next step without starting it:
 
 ```text
@@ -101,7 +101,7 @@ implement MT-01
 4. The Implementer sets `in progress`, splits the work into 2–6 phases and builds them one by one, without stopping between phases. Only a question or a `BLOCKED:` line ends the run early (a project check failing on code the task did not touch is such a stop).
 5. After each phase the **Consultant** checks code quality on that phase only. Serious findings (`must-fix`) are fixed before the next phase. Smaller ones (`should-fix`) are applied too; one is skipped only when it contradicts the spec, concerns a file the task does not change, or reopens an Architect decision, with that reason and its evidence (a spec line or the file path) in the log. The Implementer first writes its phase plan to the log (`phases:`), and each Consultant verdict there names the fate of every finding.
 6. Before it finishes, the Implementer runs a [close-out](workflow.md#close-out): every requirement and acceptance criterion is met with evidence, or stays an open item with a category and the evidence that category needs: `decision Q<n>` (the question and the recorded answer), `environment` (the attempt with its real output), `deferred` (the spec line or PRD **Deferred** entry), `pre-existing` (the same check run on the base; the run then stops and tells you). "Can't run the app" without a try is not an open item; it is work still to do.
-7. At the end the status is `implemented`. No review, no commit, no PR yet. The report lists the open items with their category and evidence, and what was handed off to the Reviewer (the change record). `/_doit` suggests the review as the next step.
+7. At the end the status is `implemented`. No review, no code commit, no PR yet. The report lists the open items with their category and evidence, and what was handed off to the Reviewer (the change record). `/_doit` suggests the review as the next step.
 
 Why: implementation and review are different jobs. The Consultant judges *how* the code is written; the Reviewer later judges *whether it matches the spec* and challenges what the Implementer left open.
 
@@ -131,7 +131,7 @@ review MT-01
 2. The Reviewer sets `in review`, runs the project's tests and typecheck, and compares the code with the spec: each requirement and acceptance criterion, met or not. It also checks the Implementer's close-out: an open item without an allowed category or evidence, a phase of the logged plan without a Consultant verdict, a finding without a fate, or a `should-fix` skipped without an allowed reason or with false evidence. It probes a claim like "cannot run" itself before it accepts it.
 3. It reports ✅ (matches), ⚠️ (note, nothing to fix) and ❌ (misses the spec or fails the close-out check). Each close-out ❌ comes with its evidence, for example "says the app cannot run: `npm run dev` starts it".
 4. With ❌, the status goes back to `in progress`; ask for `MT-01` to be implemented again to fix those items only.
-5. With no ❌, interactive mode waits for your "accept". Then the Reviewer writes the final review to the log, sets `done`, adds a `CHANGELOG.md` line, commits, pushes and opens the PR, and removes the worktree.
+5. With no ❌, interactive mode waits for your "accept". Then the Reviewer writes the final review to the log, sets `done`, adds a `CHANGELOG.md` line, commits, pushes and opens the PR, and removes the worktree. (In a [separate seh repo](setup.md#separate-seh-repo), `done` comes after the PR.)
 6. You merge the PR on GitHub. The task is already `done` and needs nothing more from SE Harness.
 
 Why: the PR is opened only after you accept, so nothing reaches GitHub that you did not approve.
@@ -164,7 +164,7 @@ prepare tests for MT-01
 4. For a failed scenario it prints a ready request for a new bug (`/_runit`) and does not start it.
 5. When the spec changes, ask to update the tests: new scenarios are added, changed ones marked to test again, and no result is deleted.
 
-No git, no tracker write, no status change. The file stays in your project folder; committing it is up to you.
+No git, no tracker write, no status change. The file stays in your project folder; committing it is up to you. In a [separate seh repo](setup.md#separate-seh-repo), SE Harness [commits it itself](workflow.md#separate-seh-repo).
 
 ## 2. One task from start to PR
 

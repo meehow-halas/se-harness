@@ -25,13 +25,13 @@ Q1, Q3, Q4, Q7, Q8 z `README.md`; PRD.
 
 ## Acceptance criteria
 
-- [ ] Każde miejsce, które nazywa `docs/…`, config albo changelog, ma w nowym trybie jednoznaczny katalog.
-- [ ] Żaden tekst nie każe podać `commit-task` pliku seh w tym trybie.
-- [ ] Każdy zapis artefaktów ma dokładnie jedno wskazane miejsce wywołania `commit-artifacts`.
-- [ ] `done` pojawia się po ostatniej włączonej operacji git projektu; nieudany PR zostawia task w `in review`.
-- [ ] Agent uruchomiony bez `Artifacts dir:` w tym trybie zatrzymuje się z `BLOCKED:`.
-- [ ] Świeży recenzent potwierdza, że pojedynczy projekt i dzisiejszy workspace mają niezmienione zachowanie.
-- [ ] `npm test` przechodzi.
+- [x] Każde miejsce, które nazywa `docs/…`, config albo changelog, ma w nowym trybie jednoznaczny katalog.
+- [x] Żaden tekst nie każe podać `commit-task` pliku seh w tym trybie.
+- [x] Każdy zapis artefaktów ma dokładnie jedno wskazane miejsce wywołania `commit-artifacts`.
+- [x] `done` pojawia się po ostatniej włączonej operacji git projektu; nieudany PR zostawia task w `in review`.
+- [x] Agent uruchomiony bez `Artifacts dir:` w tym trybie zatrzymuje się z `BLOCKED:`.
+- [x] Świeży recenzent potwierdza, że pojedynczy projekt i dzisiejszy workspace mają niezmienione zachowanie.
+- [x] `npm test` przechodzi.
 
 ## Verification
 

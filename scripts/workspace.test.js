@@ -227,6 +227,49 @@ describe("workspace: dep-state", () => {
     );
   });
 
+  // A spec where close-task leaves it.
+  function archive(dir, key) {
+    const to = path.join(dir, "docs/archive/features");
+    fs.mkdirSync(to, { recursive: true });
+    fs.renameSync(path.join(dir, "docs/features", `${key}.feature.md`), path.join(to, `${key}.feature.md`));
+  }
+
+  test("a closed task is read from the archive, by file name or tracker key; an active spec wins", () => {
+    withWorkspace(
+      ({ root, web }) => {
+        spec(web, "013-closed", ["status: shipped-w"]);
+        archive(web, "013-closed");
+        spec(web, "014-tracked", ["status: shipped-w", "tracker: ZZ-14"]);
+        archive(web, "014-tracked");
+        spec(web, "015-again", ["status: shipped-w"]);
+        archive(web, "015-again");
+        spec(web, "015-again", ["status: queued"]);
+        for (const key of ["013-closed", "ZZ-14"]) {
+          assertOk(runScript("dep-state", [`web/${key}`], { cwd: root }), { status: "shipped-w", satisfied: "yes" });
+        }
+        assertOk(runScript("dep-state", ["web/015-again"], { cwd: root }), { status: "queued", satisfied: "no" });
+      },
+      { web: { statuses: STATUSES } }
+    );
+  });
+
+  test("a task closed by a merge on origin passes while the primary checkout is stale", () => {
+    withWorkspace(
+      ({ root, web }) => {
+        addBareOrigin(web);
+        const start = revParse(web, "HEAD");
+        spec(web, "016-merged", ["status: shipped-w"]);
+        archive(web, "016-merged");
+        git(web, ["add", "docs/archive/features/016-merged.feature.md"]);
+        git(web, ["commit", "-m", "closed"]);
+        git(web, ["push", "-q", "origin", BASES.web]);
+        git(web, ["reset", "-q", "--hard", start]);
+        assertOk(runScript("dep-state", ["web/016-merged"], { cwd: root }), { status: "shipped-w", satisfied: "yes" });
+      },
+      { web: { statuses: STATUSES } }
+    );
+  });
+
   // Commits files to origin's base and leaves the primary checkout where it was.
   function mergeOnOrigin(dir, files) {
     const start = revParse(dir, "HEAD");

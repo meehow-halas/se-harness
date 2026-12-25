@@ -32,7 +32,7 @@ This sequence is the product contract. Templates, CLI, and skills must implement
 
 The user is in **their** project directory. The assistant is open on that project. Nothing is installed on the machine.
 
-**Second layout: workspace.** The same flow (steps 1–4) is also run in a **workspace**: a directory that is not a git repo and holds git repos, each a project. `seh install` and `/<prefix>setit-se` run in that root. Everything that differs is in **Workspace**; without a workspace this document reads as written.
+**Second layout: workspace.** The same flow (steps 1–4) is also run in a **workspace**: a directory that is not a git repo and holds git repos, each a project. `seh install` and `/<prefix>setit-se` run in that root. Everything that differs is in **Workspace**; without a workspace this document reads as written. A workspace can also keep every seh file in the root, which is then a git repo of its own (**Separate artifacts repo**, under **Workspace**).
 
 ### 1. Bootstrap
 
@@ -138,10 +138,50 @@ One seh install for several projects. Without `seh.workspace.json` nothing in th
 
 ### Layout
 
-- The **workspace root** is not a git repo. It holds `.seh/`, the host files (skills, agents, rules, hooks, commands), `seh.workspace.json`, a root `AGENTS.md` / `CLAUDE.md`, and the projects as subdirectories. The root is never a project: no `harness.config.json`, task files, PRD, `CHANGELOG.md` or lessons there.
-- Each **project** is a separate git repo with its own `origin`, base branch, worktrees and PRs. Its `harness.config.json`, `harness.credentials.local.json`, `docs/features/`, `docs/prompt/`, `docs/feature-log/`, `docs/designs/`, `docs/tests/`, `docs/brainstorm/`, `docs/run-reports/`, PRD, `CHANGELOG.md` and `docs/lessons/` stay in that repo, as in a single project.
+- The **workspace root** is not a git repo (except in **Separate artifacts repo**, below). It holds `.seh/`, the host files (skills, agents, rules, hooks, commands), `seh.workspace.json`, a root `AGENTS.md` / `CLAUDE.md`, and the projects as subdirectories. The root is never a project: no `harness.config.json`, task files, PRD, `CHANGELOG.md` or lessons there.
+- Each **project** is a separate git repo with its own `origin`, base branch, worktrees and PRs. Its `harness.config.json`, `harness.credentials.local.json`, `docs/features/`, `docs/prompt/`, `docs/feature-log/`, `docs/designs/`, `docs/tests/`, `docs/brainstorm/`, `docs/run-reports/`, PRD, `CHANGELOG.md` and `docs/lessons/` stay in that repo, as in a single project (except in **Separate artifacts repo**).
 - The assistant is opened on the workspace root. A project works with seh only through the workspace: a subdirectory with its own `.seh/` is not a workspace project.
 - `seh install` and `seh uninstall` are unchanged and run in the root; uninstall removes the root install-owned set and nothing inside projects.
+
+#### Separate artifacts repo
+
+A second variant of the workspace. It is on only when `seh.workspace.json` has the `artifacts` key; without the key the workspace and the single project work as described everywhere else. It applies to the whole workspace, not to single projects. Elsewhere in this document “in this mode” means with the key.
+
+The **workspace root** is its own git repo, the **seh repo**. It holds all seh files; each project repo holds only code.
+
+```text
+shop-seh/                     seh repo (workspace root)
+├── .seh/  .claude/  …        as in any workspace
+├── seh.workspace.json
+├── .gitignore                /app/
+├── .ignore                   !/app/
+├── AGENTS.md  CLAUDE.md
+├── projects/app/             artifacts dir of project app
+│   ├── harness.config.json
+│   ├── AGENTS.md  CHANGELOG.md
+│   └── docs/                 features, prompt, feature-log, designs, prd.md, lessons…
+└── app/                      project repo: code only, its own origin
+```
+
+- **Project directory**: the project’s own git repo, the directory the registry names. Code, tests, checks, version files, worktrees, task branches and PRs are there.
+- **Artifacts dir**: `<root>/<artifacts.dir>/<project name>`. It is a plain directory of the seh repo, not a repo, and it is never taken from a task worktree.
+
+**Where each file is.** Every path this document gives relative to a project (`docs/…`, `harness.config.json`, `harness.credentials.local.json`, `CHANGELOG.md`, the PRD) means a path in that project’s artifacts dir.
+
+| File | Place |
+|------|-------|
+| `harness.config.json`, `harness.credentials.local.json` (ignored) | artifacts dir |
+| `docs/features/`, `docs/prompt/`, `docs/feature-log/`, `docs/designs/` (with `ux-conventions.md`), `docs/archive/` | artifacts dir |
+| `docs/tests/`, `docs/brainstorm/`, `docs/run-reports/`, `docs/lessons/` | artifacts dir |
+| PRD (`docs/prd.md`), `CHANGELOG.md` written by seh, the project’s seh `AGENTS.md` | artifacts dir |
+| `.seh/` (with receipts, run files and test output in `.seh/local/`), host files (skills, agents, rules, hooks, commands), brainstorm member files and app context, lesson rules | root |
+| `seh.workspace.json`, root `AGENTS.md` / `CLAUDE.md`, `harness.config.local.json` (ignored), `.gitignore`, `.ignore` | root |
+| Per-clone `next-task` counter, task worktrees | the project’s git common dir, as in any workspace |
+| The project’s own `AGENTS.md`, `CLAUDE.md`, `CHANGELOG.md` | project directory, read only |
+
+**Paths.** An entry of `agents.docs` is resolved in the artifacts dir; when no file is there, in the project directory (the task worktree for a task), where seh only reads it. The PRD that seh writes is always in the artifacts dir.
+
+**No leak.** seh creates, changes and links none of its files in a project repo, in the checkout or in a worktree: no `.seh` or config symlink, no task file copy, no `.gitignore`, `.ignore`, `CLAUDE.md` or `CHANGELOG.md` line. Task branches keep the task’s name. Commit messages, PR titles and PR bodies describe the change and name the task key; they do not mention seh, its files or the review result, and unfinished blockers go to the report instead of the PR body.
 
 ### Registry (`seh.workspace.json`)
 
@@ -155,6 +195,31 @@ Written in the root by `/<prefix>setit-se` after the user accepts the list; chan
 - Value = **project directory**: relative to the root, without `..`; unique; an existing directory that is the top level of its own git repo, with no `.seh/` of its own. Setup lists first-level repos; a deeper one only when the user names it.
 - Unreadable JSON, an empty `projects` map or an entry that breaks a rule: `BLOCKED:` naming the file and the entry — run `/<prefix>setit-se`.
 
+**`artifacts`** (optional, turns on **Separate artifacts repo**):
+
+```json
+{ "artifacts": { "dir": "projects", "commit": true, "push": true }, "projects": { "app": "app" } }
+```
+
+| Key | Default | Meaning |
+|-----|---------|---------|
+| `dir` | `projects` | Parent of the artifacts dirs, relative to the root, without `..`. It overlaps no project directory: not equal to one, not inside one, not containing one; the same holds for each artifacts dir. |
+| `commit` | `true` | seh commits its files in the seh repo (`commit-artifacts`). |
+| `push` | the value of `commit` | seh pushes those commits. `true` needs `commit: true`. |
+
+Each wrong entry is `BLOCKED: <reason> — run /<prefix>setit-se in the workspace root`:
+
+| Wrong | `<reason>` |
+|-------|------------|
+| `artifacts` is not an object | `seh.workspace.json artifacts: must be an object` |
+| Any other key in it | `seh.workspace.json artifacts.<key>: unknown key` |
+| `dir` not a non-empty relative string without `..` | `seh.workspace.json artifacts.dir: must be relative to the root, without ..` |
+| `dir` or an artifacts dir overlaps a project directory | `seh.workspace.json artifacts.dir: overlaps project <name>` |
+| `commit` or `push` not a boolean | `seh.workspace.json artifacts.<key>: must be true or false` |
+| `push: true` with `commit: false` | `seh.workspace.json artifacts.push: needs commit` |
+| The key is there and the root is not the top level of a git repo | `seh.workspace.json artifacts: the root is not a git repo` |
+
+
 ### Setup
 
 - **Detection.** A root without `harness.config.json` that is not a git repo and has first-level subdirectories that are git repos: `/<prefix>setit-se` lists them and offers the workspace. A subdirectory with its own `.seh/` is left out of the list with a warning. Declined: the single-project flow runs unchanged.
@@ -165,6 +230,17 @@ Written in the root by `/<prefix>setit-se` after the user accepts the list; chan
 - **Agents files.** The root `AGENTS.md` (the seh template plus the list of projects) and each project’s `AGENTS.md` follow the first-run merge and accept-before-write rule; the root gets `CLAUDE.md` by the same rule as a single project. Every project also gets `CLAUDE.md` → `AGENTS.md` (symlink, else an independent file with the same body), whether or not it had `.claude/`, because the Claude Code host files are generated.
 - **Pointer rules.** For hosts that do not load a project’s `AGENTS.md` by themselves (Cursor, OMP, Codex; a `hosts.json` row field, not an `id` branch), setup writes one rule per project, `seh-project-<name><rulesExt>`, scoped `<project dir>/**`: read `<project dir>/AGENTS.md` before working there. On Codex it is an entry in the seh-managed section of the root `AGENTS.md`. The content stays in the project.
 - **Later run.** Adding a project runs its questions; removing one drops it from the registry and the generated rules and leaves its repo files. A parameter change first asks which project. When any project’s `seh.generatedFrom` ≠ the root `.seh/VERSION`, the root files are regenerated and every project’s `seh.generatedFrom` is updated. Setup commits nothing in any repo.
+
+**Separate artifacts repo.** What differs from the list above:
+
+- **When it is offered.** A root with no `harness.config.json`, no registry and git repos in subdirectories. The root is a git repo: setup offers the separate seh repo. It is not: setup asks once which variant, files in the projects or a separate seh repo; the second runs `git init` in the root only after a yes. Declined: the flow above, or the single-project flow, unchanged.
+- **Questions.** The project list, then once `commit` and `push` of the seh repo (both default on), then the per-project questions. A seh repo without `origin`: setup says that pushing starts once one is added.
+- **Root files.** `.gitignore` gets one line `/<project dir>/` per project and `.ignore` one line `!/<project dir>/`, so search from the root sees the code. No other line changes. A project directory the seh repo already tracks (as a gitlink too): stop and explain; no `git rm`.
+- **Project files** (config, ignored credentials, PRD, `AGENTS.md`) are written to the artifacts dir. The project’s own instruction files are read, not copied and not changed. No `CLAUDE.md` is made in the artifacts dir or the project.
+- **Pointer rules** are written for every project on every host, Claude Code included: before working in `<project dir>/**` read `<artifacts dir>/AGENTS.md`, and `<project dir>/AGENTS.md` or `CLAUDE.md` when one exists. The rule does not guarantee the read, so skills and agents read the artifacts `AGENTS.md` themselves.
+- **seh leftovers in a project** (`harness.config.json`, `docs/features/`, a PRD, lessons and the like): setup lists them with the place each belongs in the artifacts dir, and moves and deletes nothing. It does so before the PRD step, so the user can move a PRD first. A `.seh/` in a project excludes it, as above.
+- **Later run.** `commit` and `push` can be changed; adding or removing a project adds or removes its two ignore lines; a registered project directory that is missing (a fresh clone of the seh repo) is named with the request to clone it. seh clones nothing.
+- Rule packs and lesson rules are scoped to the project directory; lessons are read from the artifacts dir. Setup commits nothing, in this mode too.
 
 ### Work
 
@@ -177,6 +253,14 @@ Written in the root by `/<prefix>setit-se` after the user accepts the list; chan
 - **`/<prefix>shipit`** needs git with all four operations in every project that has a key in the run. Without keys it takes every `todo` task of all projects; a project that needs keys (tracker `status` ON) makes it `BLOCKED:` naming that project. `pr-state` and merges happen in each task’s repo. The run report is written to `docs/run-reports/` of each project with a key, covering its tasks and naming the cross-project edges.
 - **Brainstorm.** `/<prefix>grillit` works on one project’s members and records; generated member files are kept apart per project (`<brainstormDir>/members/<project>/<id>.md`).
 
+In **Separate artifacts repo** mode, in addition:
+
+- **Guard.** `harness.config.json` is read from the project’s artifacts dir.
+- **Launch.** Agents also get `Artifacts dir: <abs>` next to `Project:` and `Project dir:`. seh files are read and written there; code and tests are in the project directory or the task worktree. An agent launched without that line stops with `BLOCKED:`.
+- **Run report** of `/<prefix>shipit` goes to the artifacts dir of each project with a key. Search hits under an artifacts dir are not project code.
+- **Writes.** The sentences elsewhere that a skill does not commit or does not use git (`/<prefix>scopeit`, `/<prefix>learnthelesson`, `/<prefix>testit`, the run report) are about project code; seh files are saved by `commit-artifacts` (see **Git**, **Separate artifacts repo**). `/<prefix>learnthelesson` may also change the root lesson rules and the settings `lessons-render` keeps.
+- **Version.** The Reviewer bumps in the project repo when the project’s rules ask for it. A changelog line those rules ask for in the project’s own `CHANGELOG.md` is not written; the report names it as left to the user.
+
 ### Scripts
 
 - A project is still the git top level of the directory a script acts in. From the workspace root a project-scoped script takes `--project <name>`: `.seh/scripts/start-task --project api <task>`. It then behaves as if run in that project’s primary checkout. Where the single-project procedure runs a script from a task worktree, `--worktree <abs>` accompanies it and the script acts there; a path that is not a worktree of that project is `BLOCKED:`. Relative path arguments resolve against the directory acted in. The script path is the same as in a single project.
@@ -186,6 +270,31 @@ Written in the root by `/<prefix>setit-se` after the user accepts the list; chan
 - `config` is project-scoped like the git scripts.
 - Not project-scoped: `check-update` (root), `fanout-plan` (takes qualified keys across projects) and `lessons-render` (all projects).
 - `dep-state <project>/<key> [--target <branch>]` (workspace only, read-only): `OK` with `status:` and `satisfied: yes|no` by the **`depends` gate** (with `--target`, by **Target branch**), read in that project: in its primary checkout and, when that does not pass or holds no spec, on its base branch as fetched from `origin` (a merge does not move the checkout; refs are updated, the checkout is not). Unknown project or unreadable store: `BLOCKED:`.
+
+**Separate artifacts repo.** A directory under `artifacts.dir` is not a project: a script run there behaves as in the root. A root that is a git repo is a workspace only when its registry has `artifacts`. `--project`, `--worktree` and qualified keys work as above; from a project or its worktree a script finds the artifacts dir by itself. What each script acts on:
+
+| Script | seh files (artifacts dir unless said) | Project repo |
+|--------|----------------------------------------|--------------|
+| `config` | `harness.config.json`; root local file | finds the project |
+| `start-task` | config only; copies and links nothing | branch and worktree |
+| `start-target` | config | branch, push |
+| `next-task` | numbers in the task directories | numbers in branches; counter |
+| `set-status`, `close-task` | status, log, archive, `CHANGELOG.md`, designs; receipts in root `.seh/local/` | tests and version check in the worktree |
+| `record-change` | `CHANGELOG.md` | none |
+| `archive-design` | design files; moved in place, a task counts as finished by the archive there or `--done` | none |
+| `commit-task` | config; a path in the artifacts dir or outside the project repo is `BLOCKED:` and nothing is staged; no `CHANGELOG.md` is added | commit of the listed paths |
+| `push-task`, `open-pr`, `open-target-pr`, `merge-pr`, `update-from-base`, `pr-state` | config | git and `gh` |
+| `return-to-base` | config; no links to remove | removes the worktree |
+| `commit-artifacts` | commits and pushes the seh repo | none |
+| `dep-state` | spec, status, config | PR state |
+| `fanout-plan` | specs, status, config | task branches and PRs |
+| `lessons-render` | `docs/lessons/` of every project; writes rules and settings in the root | none |
+| `jira`, `ado` | config, credentials, local task files | none |
+| `run-gate` | run files and receipts in root `.seh/local/` | none |
+| `check-update` | root `.seh/` | none |
+| `session-spawn` | none | none |
+
+`dep-state` also answers for a dependency in the same project in this mode, and the gate uses it (see **`depends` gate**). It reads the seh repo’s checkout and fetches no seh branch.
 
 ### Hosts in a workspace root
 
@@ -200,6 +309,9 @@ Observed 2026-12-04 with Claude Code 2.1.335, Cursor Agent 2026.12.02-5c6ebdc, O
 | Edits in a task worktree under `.git/` | prompt, as in a single project | allowed | allowed | allowed | not stated for a project’s `.git` |
 | Session-start hook | runs | runs | not observed under `opencode run` (also not in a single project); TUI unchecked | runs | trusted project and `/hooks` review |
 | Search from the root | `.seh/` not matched | `.seh/` matched | `.seh/` matched | `.seh/` not matched | not stated |
+
+
+**Separate artifacts repo.** Observed 2026-12-23 with Claude Code 2.1.356, Cursor Agent 2026.12.15-99da7c2, OpenCode 2.3.0 and OMP 19.8.9, headless (details: `docs/archive/separate-artifacts/spike.md`): with `.ignore`, search from the root finds project files, and without it none of the four does; the project’s own ignored files stay hidden from content search. Only a one-level project directory was tried. Worktrees are not in root search results (except Claude Code’s file glob), so skills pass the worktree path. A pointer rule does not guarantee that the file is read. Codex: not run; search and writes under a project’s `.git/` are not promised.
 
 ---
 
@@ -285,6 +397,8 @@ A task is **bound** when `tracker:` in its local spec frontmatter holds a key, o
 - **Failure.** A failed write leaves the local content in place.
 
 **`depends` gate.** The status of a dependency is read from where status lives for that task: the tracker when `status` is ON and the task is bound (it must equal `agents.tracker.statuses.blocker`), else local frontmatter (it must be `agents.statuses.done`). A tracker key that no local spec holds (neither as basename nor in `tracker:`) is read with `get`, which takes its status from the tracker whatever the `status` flag says; it must equal `agents.tracker.statuses.blocker`. With a target branch (see **Target branch**) this status check is replaced: a dependency passes only when it is finished for that target.
+
+In **Separate artifacts repo** mode a `done` status is visible before the PR merge, so without a target a dependency passes only when it is `done` by the check above **and** its PR into `agents.baseBranch` is merged (`pr-state`). With git or the `pr` operation off in the dependency’s project, `done` alone passes. A tracker key that no local spec holds has no seh task and is judged by its tracker status alone, as above. The rule covers dependencies of the same project too.
 
 ### Jira tracker
 
@@ -785,7 +899,7 @@ The Reviewer runs the project’s test and typecheck scripts (`package.json` or 
 
 **Verdict line.** The final review is a log entry of agent `reviewer`, action `review`, whose first item is `review: accepted` or `review: rejected`; each open ❌ is its own item starting `❌`. `set-status` reads it. A rejected entry is logged before the status goes back to `in progress`.
 
-After acceptance, in order: final review in the log → `close-task` → version bump → `set-status <task> done` → the enabled git operations, so the commit carries all of it. With tracker `status` ON, `set-status done` comes after the last enabled git operation. Git disabled or `worktree` disabled: the order ends at `set-status done`. The git operations: `.seh/scripts/commit-task` (includes `docs/prompt/<task>.prompt.md` when it exists in the worktree; adds a changed `CHANGELOG.md` by itself when `agents.reportChange` is `true` or missing; listed paths, `CHANGELOG.md` included, are always committed) → `.seh/scripts/push-task` → `.seh/scripts/open-pr` (base is `agents.baseBranch` from config, or the target branch) → [only with launch line `Auto-merge: yes`: `.seh/scripts/merge-pr`; on a conflict `BLOCKED:` one attempt is `update-from-base`, resolve, project test/lint/typecheck, `commit-task`, `push-task`, `merge-pr`; at most 3 attempts; failing project checks after resolving, a conflict after the third attempt, or any other failure is `BLOCKED:` for the task] → `.seh/scripts/return-to-base` (removes the worktree only when clean; with `commit` disabled a dirty one stays and the script answers `UNCHANGED`). A disabled git operation (`agents.git`) is skipped: its script answers `UNCHANGED` + `git: <op> disabled`, the sequence continues, and the final report names what is left to the user (uncommitted worktree path and branch, local commit, or pushed branch without PR). Without `Auto-merge: yes`: do not merge. The Reviewer never composes `gh pr merge` itself. PR body notes unfinished blockers.
+After acceptance, in order: final review in the log → `close-task` → version bump → `set-status <task> done` → the enabled git operations, so the commit carries all of it (in **Separate artifacts repo** mode the order differs, see below). With tracker `status` ON, `set-status done` comes after the last enabled git operation. Git disabled or `worktree` disabled: the order ends at `set-status done`. The git operations: `.seh/scripts/commit-task` (includes `docs/prompt/<task>.prompt.md` when it exists in the worktree; adds a changed `CHANGELOG.md` by itself when `agents.reportChange` is `true` or missing; listed paths, `CHANGELOG.md` included, are always committed) → `.seh/scripts/push-task` → `.seh/scripts/open-pr` (base is `agents.baseBranch` from config, or the target branch) → [only with launch line `Auto-merge: yes`: `.seh/scripts/merge-pr`; on a conflict `BLOCKED:` one attempt is `update-from-base`, resolve, project test/lint/typecheck, `commit-task`, `push-task`, `merge-pr`; at most 3 attempts; failing project checks after resolving, a conflict after the third attempt, or any other failure is `BLOCKED:` for the task] → `.seh/scripts/return-to-base` (removes the worktree only when clean; with `commit` disabled a dirty one stays and the script answers `UNCHANGED`). A disabled git operation (`agents.git`) is skipped: its script answers `UNCHANGED` + `git: <op> disabled`, the sequence continues, and the final report names what is left to the user (uncommitted worktree path and branch, local commit, or pushed branch without PR). Without `Auto-merge: yes`: do not merge. The Reviewer never composes `gh pr merge` itself. PR body notes unfinished blockers.
 
 With a target branch the Reviewer passes `--target <branch>` to `start-task`, `open-pr`, `merge-pr`, `update-from-base` and `return-to-base`, and its final report names the target.
 
@@ -836,7 +950,7 @@ The base git branch is `agents.baseBranch` (set on first `/<prefix>setit-se`, ch
 - **Who.** `/<prefix>runit`, `/<prefix>doit` and `/<prefix>shipit` accept a target. `/<prefix>checkit` starts no new target: it works against the logged one (see **Log**). `/<prefix>planit` takes none; it only meets task PRs into any base through `pr-state`. Without a launch target, `/<prefix>runit`, `/<prefix>doit` and `/<prefix>checkit` use the target logged for the task.
 - **Create.** The parent runs `start-target <branch>` once, before the first `start-task` or the first child session; a fan-out child never runs it. With the `push` operation off the branch is created locally only and the script says so.
 - **Pass on.** A skill gives the target to an agent, and to a fan-out child, as the launch line `Target branch: <branch>`, only when a target is in effect. Agents pass it to the scripts as `--target <branch>`; they do not compose git or `gh` for it.
-- **Task files** (spec, prompt, log, status kept in repo files) stay with the code on the task branch and reach the target with the task PR, as they reach the base without a target.
+- **Task files** (spec, prompt, log, status kept in repo files) stay with the code on the task branch and reach the target with the task PR, as they reach the base without a target (in **Separate artifacts repo** mode they stay in the seh repo).
 - **Finished.** With a target, a task is finished (for `depends`, and for `/<prefix>shipit` skip and waves) when `pr-state <task> --target <branch>` prints `state: merged` and either `base:` equals the target, or `base:` is `agents.baseBranch` and `in_target: yes` (merged there before the target was created, so the target holds it). Without a target it is finished only when `state: merged` has `base:` equal to `agents.baseBranch`.
 - **PR into another branch.** A task PR into a branch the run does not work against is existing work: it is not overwritten, re-specced or counted as finished. A run that would otherwise start such a task stops it: `BLOCKED: <task> has a PR into <other>, not into <branch> — rerun naming <other>, or bring the code into <branch> yourself` (without a target, `<branch>` is `agents.baseBranch`).
 - **Base stays untouched.** The target is not refreshed from `agents.baseBranch` during the run, and seh never merges it into the base. A PR target → base is opened (`open-target-pr`) only when the user asked for it at launch of `/<prefix>shipit`; merging it is the user's. Branch protection on the target is the user's concern.
@@ -858,9 +972,10 @@ With git and the `worktree` operation enabled, Implementer and Reviewer always u
 | `update-from-base` | Reviewer, only on an auto-merge conflict | `agents.baseBranch` | Merge that base into the task branch; `--target <branch>`: merge the target instead (the fetched `origin/<branch>` when `origin` has it, else the local branch). Stop on conflicts. |
 | `return-to-base` | Reviewer, after the last enabled git operation | `agents.baseBranch`, `agents.git` | From a seh worktree: drop launch-only symlinks (`.seh`, `harness.config.json`, `harness.config.local.json`) then `git worktree remove` when clean (does not switch the primary checkout). Dirty with `commit` disabled: `UNCHANGED`, `worktree:`, `branch:`, nothing removed. From the primary checkout: `git checkout` that base (legacy). `--target <branch>`: the target takes the base’s place. |
 | `merge-pr` | Reviewer, after `open-pr`, only with launch line `Auto-merge: yes` | `agents.baseBranch`, `agents.git` | `gh pr merge <number> --squash` for the open PR of the task branch into that base (`--target <branch>`: only a PR into the target). No `--auto`, `--admin`, `--delete-branch`, rebase, or force. Conflict → `BLOCKED:` naming `update-from-base`. Already merged → `UNCHANGED`, `state: merged`. |
-| `pr-state` | `/<prefix>shipit` (parent); `planit`, `doit`, `checkit`, `runit` (**Local task branch**, `depends` with a target); `designit` (is the task finished) | `agents.baseBranch`, `agents.git` | Read-only. Prints `state: merged\|open\|none` for the PR of `<task>` or `<task>-N` (N ≥ 2), looked up by head into **any** base (open beats merged, also across bases; closed-only is `none`), `base:` (the branch that PR goes into), `url:`, and for `merged` also `merged_at:` and `merge_commit:`. With `none`, `local_branch:` names a local `<task>` / `<task>-N` (highest N) holding commits not on the base (`--target <branch>`: not on the target). With `--target`, a `merged` PR whose `base:` is not the target also prints `in_target: yes\|no` (the target contains the merge commit). With `pr` off, a missing or failing `gh` is `state: none`, not `BLOCKED:`. |
+| `pr-state` | `/<prefix>shipit` (parent); `planit`, `doit`, `checkit`, `runit` (**Local task branch**, `depends` with a target); `designit` (is the task finished) | `agents.baseBranch`, `agents.git` | Read-only. Prints `state: merged\|open\|none` for the PR of `<task>` or `<task>-N` (N ≥ 2), looked up by head into **any** base (open beats merged, also across bases; closed-only is `none`), `base:` (the branch that PR goes into), `url:`, and for `merged` also `merged_at:` and `merge_commit:`. With `none`, `local_branch:` names a local `<task>` / `<task>-N` (highest N) holding commits not on the base (`--target <branch>`: not on the target). With `--target`, a `merged` PR whose `base:` is not the target also prints `in_target: yes\|no` (the target contains the merge commit). In **Separate artifacts repo** mode a `merged` answer also prints `delivered: yes\|no`: the newest local task branch is in the PR head and its worktree is clean. With `pr` off, a missing or failing `gh` is `state: none`, not `BLOCKED:`. |
 | `session-spawn detect\|start\|list\|get` | The fan-out parent (`planit`, `doit`, `checkit`, `runit`, `/<prefix>shipit`) — the only place a skill talks to `sehd` | env `SEHD_SOCKET`, `SEHD_TOKEN`, `sehd` on `PATH` | `detect`: `OK` with `spawn: sehd` only when both variables are set and `sehd` is on `PATH`, else `UNCHANGED` with `spawn: host` (the skill uses `sessionSpawn`). `start --name <KEY> --prompt <text> [--model <m>]` runs `sehd session start` (prompt as one argument, no `--harness`) and prints `id:` and `name:`; a `sehd` refusal is `BLOCKED:` with its first stderr line. `list [--name <KEY>]` prints one `session: <name> id=<id> phase=<phase> status=<status> state=<state>` line per session; `get <id>` prints `name:`, `id:`, `phase:`, `status:`, `state:`, `last_turn_end:` and `last_reply:`. `phase` is `finished` (idle with `last_turn_end`), `failed` (`exited`, `killed`, `lost`, `error`), `waiting` (`needs_input`) or `running`. Without detection every subcommand but `detect` is `UNCHANGED` with `spawn: host` and runs no `sehd`. |
 | `next-task` | Architect (new files basename) | `agents.baseBranch` | No arguments. Prints `number: <NNN>` (at least three digits): `max + 1` over the `NNN-` names in the three task directories, the local and remote-tracking branches named like a files basename (`NNN-` plus a slug with a letter, optional `-N`; `1234-2` does not count), and the counter `seh-next-task` in the git common dir (one per clone, shared by its worktrees). No fetch. Reads refs; each successful call allocates by writing the counter, under the lock `seh-next-task.lock`. `BLOCKED:` when the lock stays held for about 5 s, or the counter is not a positive integer. Git disabled or no git repo: directories only, no counter, `OK` with `git: disabled`. `agents.git` does not affect it. |
+| `commit-artifacts` | Main session, Implementer, Reviewer | `artifacts` in `seh.workspace.json` | Commit and push of seh files in the seh repo; **Separate artifacts repo** only |
 | Merge the PR | Human (GitHub), or `merge-pr` on a `/<prefix>shipit` run | — | Otherwise not a script. |
 
 Architect and Consultant: no git writes. The Architect calls only `next-task` (no git writes); the Consultant calls none of these scripts.
@@ -893,6 +1008,46 @@ A refused write verb (action OFF, see **Tracker write actions**) is decided befo
 | `ado transition <id> <todo\|inProgress\|codeReview\|inReview\|done>` | the role that owns that step | `statuses`, `write.status` | `status` OFF: `BLOCKED:` with no HTTP request, checked first (unless `--user-request`). `null` → `UNCHANGED` and no HTTP. Else PATCH `System.State` to that exact name. Missing on this work item type → `BLOCKED:` fix mapping in `/<prefix>setit-se`. Already there → `UNCHANGED`. |
 | `ado link <id> depends\|relates <other>` | Architect | `write.create` | Create the work item link. If Azure DevOps refuses, `BLOCKED:` with that fact (the agent records it in the log and does not stop the task). `create` OFF: `BLOCKED:` with no HTTP request, unless `--user-request`. |
 
+### Separate artifacts repo
+
+Two repos, two commits: code goes through the scripts above in the project repo; seh files are committed on the current branch of the one checkout of the seh repo, with no branch and no PR there. `agents.git`, `agents.baseBranch` and the local settings file do not affect the seh repo; `artifacts.commit` and `artifacts.push` do.
+
+**Order after acceptance:**
+
+final review in the log → `close-task` → version bump → `commit-task` (code and version files only) → `push-task` → `open-pr` → `merge-pr` (only with `Auto-merge: yes`) → `set-status <task> done` → `commit-artifacts` → `return-to-base`
+
+- `done` comes after the last enabled project git operation, with or without a tracker.
+- A disabled project operation is skipped as above and the order goes on. With git or `worktree` disabled: … → version bump → `set-status done` → `commit-artifacts`.
+- A failed project operation (PR or merge included) ends the sequence: no `done`, the task stays `in review`, and nothing is committed to the seh repo in that step. Running the Reviewer again continues.
+- On such a run the closed task files go back to their active places first, and a version bump already made is not repeated. A PR the user merged by hand skips the project git operations only when `pr-state` prints `delivered: yes`. Before such a task goes back to `in progress`, after a ❌ or a recorded change, the role that does it undoes the bump and the changelog line.
+- A `BLOCKED:` from `commit-artifacts` undoes nothing and does not end the sequence; the report gives the reason and how to retry.
+
+**Who calls `commit-artifacts`.** Each write has one caller:
+
+| When | Caller |
+|------|--------|
+| After `/<prefix>planit`, `/<prefix>designit` (conventions too), `/<prefix>scopeit`, `/<prefix>grillit`, `/<prefix>testit`, `/<prefix>learnthelesson`, and after the Architect or Designer stage inside `/<prefix>runit` | the main session |
+| After the `/<prefix>shipit` run report | the main session, once per project with a key |
+| After `implemented` | the Implementer |
+| After a report with ❌ (log written, status back to `in progress`) | the Reviewer |
+| After `done` | the Reviewer |
+
+The caller passes every path it and the scripts changed for that task, removed paths included. Files left uncommitted by a run that stopped earlier (an open question, a wait for acceptance) are committed by the next call for that task.
+
+**`commit-artifacts --project <name> [<task>] [--message <text>] -- <path> …`** Relative paths resolve against the root.
+
+- Only with the `artifacts` key, else `BLOCKED:`. `commit: false`: `UNCHANGED`, `git: commit disabled`. It takes no `--user-request`.
+- Paths lie in that project’s artifacts dir; also allowed are the root files `lessons-render` writes: `lesson-<name>-*` rules, `.opencode/opencode.json` and the root `AGENTS.md`. Other paths, ignored files and credentials: `BLOCKED:`.
+- Commits only the listed paths (`git commit --only`): other sessions’ changes and index entries stay. No change is not an error.
+- One call at a time per seh repo: a lock in its git common dir; after a limited wait `BLOCKED:` naming the lock.
+- Push (`push: false`: commit only, `git: push disabled`) goes to the current branch’s upstream, else `origin/<branch>`; without `origin` the commit is kept and `push: no origin`. A detached HEAD or a merge or rebase in progress: `BLOCKED:` before the commit.
+- Remote ahead: fetch; rebase the local commits in a temporary worktree; dry run `git read-tree -n -m -u`; push; then update the checkout with `git read-tree -m -u` and `git update-ref` with the old value. A collision with an uncommitted file is `BLOCKED:` before the push. A rebase conflict is `BLOCKED:` with the files; the local commit stays and the checkout is unchanged. At most 3 attempts; the temporary worktree is always removed.
+- Never force, `--autostash`, `git add -A` or `reset --hard`.
+- Running it again after a failed push pushes the waiting commits, also with no new change.
+- Output: `OK` / `UNCHANGED` / `BLOCKED:` with `commit:`, `push:`, `branch:`.
+
+`/<prefix>shipit` needs the four project operations, not the seh repo’s `commit` or `push`; its report names the ones that are off.
+
 ---
 
 ## Local user settings
@@ -904,7 +1059,7 @@ A user’s own settings never need a change in a project repo. `harness.config.l
 Every other key belongs to the team: in the local file it is `BLOCKED:` by name, as is unreadable JSON or a value of the wrong shape; git scripts stop before they act. Merge: objects deeply, arrays and other values replace, no removal. A partial `agents.git` over a config without that block keeps the other operations on. Team values, role models included, stay in `harness.config.json` as defaults.
 
 - **One merge place.** `.seh/scripts/config` (read-only) prints the merged config; `config get <key>` one value (strings raw, else JSON); `config where <key>` the file that supplies it; an unset key: no output, exit 3. Skills, agents and scripts take these settings from it, not from the JSON files.
-- **Worktrees.** `start-task` links the local file into the task worktree like `harness.config.json`; a worktree without one reads the primary checkout’s file.
+- **Worktrees.** `start-task` links the local file into the task worktree like `harness.config.json`; a worktree without one reads the primary checkout’s file. In **Separate artifacts repo** mode nothing is linked.
 - **Workspace.** The only local file is the root `harness.config.local.json`; it applies to every project. A `harness.config.local.json` in a project is `BLOCKED:`.
 - **Setup.** The first `/<prefix>setit-se` run creates and changes no local file. On a later run (a fresh clone with a committed config included) every write of one of these keys asks: project or local. The local file appears with the first local choice. In a workspace “local” is the root file. Whether projects agree on a shared model is judged on the merged values. For models and `agents.git` the recommended answer is local.
 - **Agent files.** Live agents carry the effective models, so they are not committed: install ignores them and each developer generates them with `/<prefix>setit-se`. When some are already tracked, setup asks once to remove them from the index (`git rm --cached`); the user commits.
@@ -1271,12 +1426,13 @@ Examples: `seh install` missing, `/<prefix>setit-se` not run yet, `.seh/VERSION`
 31. **OMP is the fifth host: a row plus adapters.** Verified 2026-12-01 against omp 19.4.0 (spike and docs; see `docs/archive/omp-support/README.md`). (a) Skills go to `.omp/skills`. OMP also reads `.claude/skills`, `.opencode/skills`, `.codex/skills` and `.agents/skills`; setup suppresses the resulting aliases (`claude/<name>`, `agents/<name>`) with `skills.ignoredSkills` in `.omp/settings.json` (`skillDedupe: "omp-settings"`, Q1). Uninstall leaves those entries. (b) Commands go to `.omp/commands/`, which beats `.opencode/commands` and `.claude/commands`; `invokePrefix` is `/`. Work skills are hidden with `skillHide: "frontmatter"` (Q2). (c) Agents use `agentFormat: "omp-md"` into `.omp/agents`; `tools` are the template list mapped to lowercase OMP names; Consultant read-only is instruction text, not a field (Q3). The seh `reviewer` overrides OMP’s bundled `reviewer` in a seh repo (Q5). (d) Rules go to `.omp/rules/*.mdc` (`rulesExt: ".mdc"`); `alwaysApply: true` is injected, `globs` is advisory. (e) The update check is the extension `.omp/extensions/seh-check-update.js` (`hooksShape: "omp-extension"`): `session_start`, `ctx.ui.notify`, no trust prompt; no build step. (f) `modelSuggest` equals OpenCode’s: architect `anthropic/claude-opus-5-5`, consultant `anthropic/claude-haiku-5-5`, implementer, designer, reviewer and brainstorm `anthropic/claude-sonnet-5-5` (Q4). (g) OMP’s bundled `reviewer` clash is accepted and stated here, in the guide and in the setit-se notice (Q5). (h) An agent is called with `/<role> <task>`: a command file per role in `.omp/commands/` (`agentCommands: true` on the row; see **Agent commands**). Checked with omp 19.8.6 on 2026-12-21.
 32. **Docs-as-code is a project kind, not a second product.** Same flow and agents; no new agent, skill, CLI command or config key. (a) Support is rule packs plus detection: `docs`, `mkdocs`, `docusaurus`. (b) Docs packs apply only inside the generator’s docs directories, so markdown elsewhere in the repo is not hit; where seh’s own files sit inside a docs directory, the packs exempt them and setup offers to exclude them from the site build. (c) A project with no check command is allowed: logged as `no project checks`, Consultant is the only quality gate during implementation. (d) Docs tasks are `type` `feature` or `bug`. (e) Out: other generators, non-file outputs (Google Docs, Confluence, Notion), seh-shipped linters or link checkers, translation workflows.
 33. **A bug is reproduced before it is fixed.** For `type: bug` the Implementer reproduces the defect and logs its root cause before changing production code: a failing test first when the project has tests, otherwise substitute evidence; what happens when it cannot be reproduced depends on the mode. The Reviewer checks that evidence and runs the test on the task branch only, so no new git script is needed. Rejected: full test-first for features; always `BLOCKED` without a reproduction; fixing with only a note; a red run against the base.
-34. **A workspace is many projects under one seh install.** (a) A non-git root holding separate git repos; each keeps its own seh artifacts, the root holds `.seh/`, host files and `seh.workspace.json`. (b) Setup runs in the root, lists the repos, writes the registry after acceptance, configures project by project with the previous answers as defaults, and generates once with `<project dir>/**` scoping. (c) A project with its own `.seh/` is left out with a warning. (d) Work skills pick the project from the request and the registry; tasks are `<project>/<key>`; cross-project work is one task per project with cross-repo `depends`, and `/<prefix>shipit` runs them across repos. (e) Scripts take `--project <name>` from the root, so the script path is the single-project one; a project is still a git top level and no script guesses it. (f) Every project gets `CLAUDE.md` → `AGENTS.md`. (g) Hosts that do not load a project’s `AGENTS.md` get a pointer rule per project; content is not copied. (h) Host limits are stated as observed on 2026-12-04, Codex as documented only. Rejected: one monorepo; all artifacts or a shared config in the root; auto-detecting projects on each run; a project argument on every skill; selecting scripts’ project by `cd`; a project used both standalone and through the workspace.
+34. **A workspace is many projects under one seh install.** (a) A non-git root holding separate git repos; each keeps its own seh artifacts, the root holds `.seh/`, host files and `seh.workspace.json`. (b) Setup runs in the root, lists the repos, writes the registry after acceptance, configures project by project with the previous answers as defaults, and generates once with `<project dir>/**` scoping. (c) A project with its own `.seh/` is left out with a warning. (d) Work skills pick the project from the request and the registry; tasks are `<project>/<key>`; cross-project work is one task per project with cross-repo `depends`, and `/<prefix>shipit` runs them across repos. (e) Scripts take `--project <name>` from the root, so the script path is the single-project one; a project is still a git top level and no script guesses it. (f) Every project gets `CLAUDE.md` → `AGENTS.md`. (g) Hosts that do not load a project’s `AGENTS.md` get a pointer rule per project; content is not copied. (h) Host limits are stated as observed on 2026-12-04, Codex as documented only. Rejected: one monorepo; all artifacts or a shared config in the root; auto-detecting projects on each run; a project argument on every skill; selecting scripts’ project by `cd`; a project used both standalone and through the workspace. Decision 40 adds a second variant.
 35. **User settings stay out of the repo.** A git-ignored `harness.config.local.json` overrides a closed list of keys, merged in one script. Live agent files carry models, so they are ignored rather than committed. Team model defaults stay in `harness.config.json`: no migration.
 36. **`.seh/` is committed, pinned per repo.** Install writes it; the repo carries it, so a fresh clone runs `/<prefix>setit-se` without `seh install`. Only per-user and per-clone files are ignored: `harness.config.local.json`, `harness.credentials.local.json`, the live agent files, and `.seh/local/` (this clone's state: update-check cache, `agents-version`). An update is a team change: `seh install`, `/<prefix>setit-se`, and one PR with the `.seh/` diff and the generated files, so every developer gets the same version. `.seh/PREFIX` is the team prefix; a different `--prefix` is a team change too. Live agents that do not match `.seh/VERSION` after a pull are caught by the guard (`.seh/local/agents-version`).
 37. **Status changes and the close are scripted.** A run skipped the written rules, so the evidence for a step is checked by `set-status` and the file work after acceptance is one script (`close-task`). See **Task status and close**. The log is still written by the agents; the script cannot prove who wrote a row.
 38. **A run cannot end silently.** The guard is armed by the host from the user's prompt, so it works when the agent skips its rule files; it trusts receipts, not status text; an early end needs a reason registered by a script. It never traps the user: a limit of 3 blocks without progress, and a failing hook lets the turn end. Plan: `docs/archive/run-gate/`.
-39. **A correction after `implemented` is a change round, not a new status.** The Architect (or the Designer) writes the spec and then a change row; `set-status` reads it and allows `in progress` again, so `doit` / `runit` build only that change. The status never returns to `todo`, the log is only appended, and `done` stays final (a new task). Without a row, `doit` still refuses to re-implement. Plan: `docs/change-round/`.
+39. **A correction after `implemented` is a change round, not a new status.** The Architect (or the Designer) writes the spec and then a change row; `set-status` reads it and allows `in progress` again, so `doit` / `runit` build only that change. The status never returns to `todo`, the log is only appended, and `done` stays final (a new task). Without a row, `doit` still refuses to re-implement. Plan: `docs/archive/change-round/`.
+40. **A workspace may keep every seh file in its own repo.** It extends decision 34 for teams whose project repos must hold only code. (a) Stays: registry, one install, project selection, qualified keys, `--project`, worktrees, PRs, `/<prefix>shipit`, and everything without the `artifacts` key. (b) Changes, only with the key: the root is a git repo; config, specs, logs, PRD, lessons, changelog and agents files are in `<artifacts.dir>/<name>/`; (c) those files are committed on the current branch of the one seh checkout, per task and under a lock, with their own `commit` / `push` switch, rebasing in a temporary worktree and never forcing; the PR is only in the project repo. (d) `done` is written after the project’s git operations and `depends` also asks for the merged PR, because a `done` in the seh repo does not arrive with the merge. (e) seh only reads the project’s `AGENTS.md`, `CLAUDE.md` and `CHANGELOG.md`. Rejected: branches and PRs in the seh repo; no commits; a single-project mode with the files in the root; a changelog in the project repo; `commit` / `push` shared with `agents.git`. Plan: `docs/archive/separate-artifacts/`.
 
 ## Deferred
 
@@ -1294,3 +1450,7 @@ These are **out of v1 on purpose**. The list is a scope boundary, not a backlog:
 - A monorepo as a workspace (projects as subtrees of one repo) beyond pack scoping.
 - Shared or inherited config defaults across workspace projects.
 - Nested workspaces.
+- Separate artifacts repo: branches and PRs in the seh repo.
+- Both workspace variants in one workspace; switching an existing workspace or moving a project’s seh files for the user.
+- Cloning project repos after a clone of the seh repo.
+- Git submodules.

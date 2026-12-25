@@ -58,6 +58,8 @@ A task is **bound** to an item when `tracker:` in its spec frontmatter holds the
 
 **Dependencies.** `depends` reads each status where that task keeps it: the tracker (must equal the mapped `blocker`) for a bound task with `status` on, otherwise the local frontmatter (must be done). A tracker key that no local spec holds is always checked on the tracker.
 
+In a [separate seh repo](setup.md#separate-seh-repo) a `done` status is visible before the merge, so a dependency of a task with a local spec also needs its PR merged into the base branch (with a [target branch](workflow.md#target-branch), the target branch rule applies instead). With git or the `pr` operation off in the dependency's project, `done` alone passes.
+
 ## Files tracker (default)
 
 One task = three files, same basename (example `001-feature-example-name`):
@@ -75,6 +77,8 @@ The number of a new task is the highest one found in these directories, in task 
 Status lives in the spec file frontmatter. The strings come from `agents.statuses` in config. Do not translate them from the conversation language. Change those strings with `/_setit-se` (config only).
 
 When Implementer or Reviewer starts a worktree, `start-task` copies this task’s three files from the launch working tree into the worktree when they exist there, and removes their uncommitted copies from the launch working tree. From then on the task's files live in the worktree, and after the PR on the task branch.
+
+In a [separate seh repo](setup.md#separate-seh-repo) nothing is copied: task files and the credentials file stay in `projects/<name>/`.
 
 ## Jira tracker
 
@@ -175,8 +179,8 @@ todo → in progress → implemented → in review → done
 |--------|---------|-------------|
 | `todo` | Spec and prompt exist or are being written. Architect does not advance past this. | Architect; then Implementer |
 | `in progress` | Implementation + Consultant loop. | Implementer (+ Consultant, launched by them) |
-| `implemented` | Implementation finished; the Reviewer may start. | Implementer (end of its run) |
-| `in review` | A review round is running or waiting for your acceptance. ❌ moves it back to `in progress`. | Reviewer |
+| `implemented` | Implementation finished; the Reviewer may start. An open [change round](workflow.md#reviewer) moves it back to `in progress`. | Implementer (end of its run) |
+| `in review` | A review round is running or waiting for your acceptance. ❌ or an open change round moves it back to `in progress`. | Reviewer |
 | `done` | Clean review accepted and every enabled [git operation](setup.md#git-operations) finished (by default commit, push, PR). The feature is finished. | Reviewer, at acceptance |
 
-You merge the PR on GitHub (`/_shipit` merges it for you). The merge does not change the status; `done` is already set. Without git, or with operations off, the statuses are the same; only those git actions are skipped.
+You merge the PR on GitHub (`/_shipit` merges it for you). The merge does not change the status; `done` is already set. In a [separate seh repo](setup.md#separate-seh-repo) `done` comes after the last project git operation, also with a tracker, and `depends` also waits for the merge (not with git or the `pr` operation off). Without git, or with operations off, the statuses are the same; only those git actions are skipped.

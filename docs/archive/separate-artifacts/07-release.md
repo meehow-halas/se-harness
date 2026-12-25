@@ -21,10 +21,10 @@ Wszystkie z `README.md`.
 
 ## Acceptance criteria
 
-- [ ] Przewodnik opisuje oba warianty workspace zgodnie z PRD, z ograniczeniami z „Out of scope”.
-- [ ] `CHANGELOG.md` i `package.json` mają tę samą, nieotagowaną wersję; jest jeden wpis na całą zmianę.
-- [ ] Przewodnik nie przedstawia niesprawdzonego zachowania jako sprawdzonego.
-- [ ] `npm test` przechodzi.
+- [x] Przewodnik opisuje oba warianty workspace zgodnie z PRD, z ograniczeniami z „Out of scope”.
+- [x] `CHANGELOG.md` i `package.json` mają tę samą, nieotagowaną wersję; jest jeden wpis na całą zmianę.
+- [x] Przewodnik nie przedstawia niesprawdzonego zachowania jako sprawdzonego.
+- [x] `npm test` przechodzi.
 
 ## Verification
 

@@ -139,7 +139,14 @@ Then ask the assistant, in the project, to set it up (`/_setit-se`). This one sk
 
 ## Workspace: several projects
 
-One install for several projects. The **workspace root** is a directory that is not a git repo; each project below it is its own git repo with its own `origin`, base branch, worktrees and PRs.
+One install for several projects. Each project below the **workspace root** is its own git repo with its own `origin`, base branch, worktrees and PRs. There are two variants, one per workspace:
+
+| Variant | Root | SE Harness files of a project | Choose it when |
+|---------|------|-------------------------------|----------------|
+| Files in the projects | not a git repo | in that project's repo | specs, logs and config belong next to the code and may be committed there |
+| [Separate seh repo](#separate-seh-repo) | its own git repo | in the root, under `projects/<name>/` | project repos must hold only code |
+
+This section describes files in the projects; [Separate seh repo](#separate-seh-repo) lists what differs.
 
 ```text
 shop/                      workspace root: .seh/, host files, seh.workspace.json, AGENTS.md
@@ -165,7 +172,7 @@ How to work in it: [Workspace](workflow.md#workspace). `seh uninstall` runs in t
 
 ### Limits per host
 
-Checked 2026-12-04 with headless runs; Codex from its documentation only, never run. Details: [PRD](../prd.md), **Hosts in a workspace root**.
+Files in the projects, checked 2026-12-04 with headless runs; Codex from its documentation only, never run. Details: [PRD](../prd.md), **Hosts in a workspace root**.
 
 | Host | What to expect |
 |------|----------------|
@@ -182,6 +189,79 @@ On Claude Code, allow rules that keep a workspace run from stopping on every scr
 ```
 
 `Bash(git -C:*)` allows every git command in any directory. Leave it out if you want to approve git yourself.
+
+## Separate seh repo
+
+The workspace root is a git repo of its own, the **seh repo**. It holds every SE Harness file; project repos hold only code. It is on only when `seh.workspace.json` has the `artifacts` key, and it applies to the whole workspace. A single project uses it as a workspace with one project.
+
+> Before this release, this mode was not run end to end on any host: no setup, spec, implementation or review inside an assistant. The scripts have automated tests. On the hosts, only search, edits in a task worktree, rule and `AGENTS.md` loading, the run-gate hook and `git -C` were probed, on a mock repo ([Limits](#limits-in-this-mode)).
+
+```text
+shop-seh/                     seh repo (workspace root)
+├── .seh/  .claude/  …        as in any workspace
+├── seh.workspace.json
+├── .gitignore                /app/
+├── .ignore                   !/app/
+├── AGENTS.md  CLAUDE.md
+├── projects/app/             SE Harness files of project app
+│   ├── harness.config.json
+│   ├── AGENTS.md  CHANGELOG.md
+│   └── docs/                 features, prompt, feature-log, designs, prd.md, lessons…
+└── app/                      project repo: code only, its own origin
+```
+
+In this mode every SE Harness path of a project in these docs (`harness.config.json`, `harness.credentials.local.json`, `docs/…`, the PRD, `CHANGELOG.md`) means a path in `projects/<name>/`. The project's own `AGENTS.md`, `CLAUDE.md` and `CHANGELOG.md` are only read.
+
+### Set up
+
+Create the root, put the project repos in subdirectories, run `seh install` there and `/_setit-se`. If the root is already a git repo, setup offers the seh repo. If it is not, setup asks which variant and runs `git init` only after your yes.
+
+What differs from the steps above:
+
+- One question for the whole seh repo: `commit` and `push` of SE Harness files, both on by default. `commit` off turns `push` off too. They are independent of `agents.git`, which is about project repos. Without `origin` in the seh repo, commits stay local; add one yourself to start pushing.
+- The registry gets `artifacts` (`dir` defaults to `projects`; setup does not ask about it):
+
+  ```json
+  { "artifacts": { "dir": "projects", "commit": true, "push": true }, "projects": { "app": "app" } }
+  ```
+
+- For each project, `/app/` goes into the root `.gitignore` and `!/app/` into `.ignore`, so the seh repo does not track the code and search from the root still sees it.
+- Every host gets a pointer rule per project: read `projects/<name>/AGENTS.md` before working there.
+- A project directory the seh repo already tracks stops setup. Remove it from the index yourself (`git rm -r --cached <dir>` keeps the files), commit, and run setup again.
+- Setup writes nothing in a project repo, makes no `CLAUDE.md` in `projects/<name>/` and commits nothing. Make the first commit of the seh repo yourself.
+
+### Move a project's files by hand
+
+Setup moves and deletes nothing. When a project already holds SE Harness files, setup lists each one with its new place and asks whether you move them now.
+
+1. Finish and merge first every open task that has its own branch or PR: its spec, prompt and log live on that branch. A `todo` task whose files are only in your checkout can be moved as it is.
+2. Move each listed file to the same path under `projects/<name>/`, for example `app/docs/features/` → `projects/app/docs/features/`. Move the PRD before the PRD step, or leave it in the project, where seh only reads it.
+3. Move `harness.credentials.local.json` the same way; it stays ignored and is never committed.
+4. Put the keys of `app/harness.config.local.json` into the root `harness.config.local.json` and delete the project file. While it is there, every script stops with `BLOCKED:` for that project.
+5. Commit the removal in the project repo yourself.
+
+A project with its own `.seh/` is not offered as a project; run `seh uninstall` there first. That does not remove the agents, skills and rules an earlier setup generated in the project; delete them yourself. An existing workspace with files in the projects cannot be switched by setup.
+
+### Fresh clone
+
+The clone of the seh repo holds no project code, no credentials and no live agent files. SE Harness clones nothing.
+
+1. Clone the seh repo.
+2. Clone each project into the directory `seh.workspace.json` names.
+3. Recreate `harness.credentials.local.json` in `projects/<name>/` for projects with a tracker.
+4. Run `/_setit-se` in the root. A missing project directory stops it: `BLOCKED: project directory missing: …`.
+
+### Later runs
+
+Change `commit` or `push` only by asking. Adding a project also adds its two ignore lines; removing one deletes them and keeps `projects/<name>/` and the repo. After a removal the directory is no longer ignored, so move it out or add the `.gitignore` line back.
+
+### Limits in this mode
+
+- Not included: branches or PRs in the seh repo, both variants in one workspace, switching an existing workspace or moving files for you, cloning project repos, git submodules.
+- Probed 2026-12-23 with Claude Code 2.1.356, Cursor Agent 2026.12.15, OpenCode 2.3.0 and OMP 19.8.9, mostly headless and one run per case, one-level project directory: with `.ignore`, content search from the root finds project files; without it, none of the four does (Claude Code's file glob finds them either way). Task worktrees are not in root search results (except Claude Code's file glob). A pointer rule does not guarantee that the file is read; skills and agents read `projects/<name>/AGENTS.md` themselves.
+- Codex was not run: search and writes under a project's `.git/` are not promised.
+
+How the work goes: [Separate seh repo in a workspace](workflow.md#separate-seh-repo).
 
 ## Uninstall
 
@@ -218,7 +298,7 @@ Removes `.seh/` and the install-owned `/_setit-se` skill from every `skillsDir`.
 
 ### Docs-as-code projects
 
-Documentation kept as code and built by MkDocs or Docusaurus, alone or inside an application repo, uses the same flow. The docs packs apply only to the detected docs directories (plus the generator’s config files), and setup names the docs check commands it found. The generator’s default directory is `docs/`, where SE Harness also keeps specs, logs and lessons: setup then shows the config change that keeps them out of the site (`exclude_docs`, or the Docusaurus docs `exclude`) and applies it only if you say yes.
+Documentation kept as code and built by MkDocs or Docusaurus, alone or inside an application repo, uses the same flow. The docs packs apply only to the detected docs directories (plus the generator’s config files), and setup names the docs check commands it found. The generator’s default directory is `docs/`, where SE Harness also keeps specs, logs and lessons: setup then shows the config change that keeps them out of the site (`exclude_docs`, or the Docusaurus docs `exclude`) and applies it only if you say yes. Not in a [separate seh repo](#separate-seh-repo): those files are not in the project's `docs/`.
 
 A task that changes only documentation pages is `type: feature` (new or changed content) or `bug` (wrong or broken content). In a task that changes both code and pages, the code keeps the usual code rules. A docs-only task needs no new automated test. Changes to content or navigation entries are `ui: false`; `ui: true` only when the task changes the site’s components, theme or interaction. Its spec names the audience, the document type and the source of truth. The checks are your own (for example `mkdocs build --strict`, `docusaurus build`, `vale`, `markdownlint`); SE Harness ships none. A project with no check command at all gets `no project checks` in the log, and the Consultant review is then the only quality gate during implementation.
 
@@ -228,7 +308,7 @@ Base branch is `agents.baseBranch` (first setup; suggested default `dev`). Scrip
 
 With git enabled, Implementer and Reviewer always work in a git worktree: `$(git rev-parse --git-common-dir)/seh-worktrees/<task>` (for `~/projects/my-app` that is `~/projects/my-app/.git/seh-worktrees/001-login`). `start-task` does not switch the caller’s checkout. `return-to-base` from an SE Harness worktree removes it. Lifecycle, when a worktree stays, and manual cleanup: [Git worktrees](worktrees.md).
 
-Allowlisted git/`gh` goes through `.seh/scripts/` only: `start-task`, `commit-task`, `push-task`, `open-pr`, `update-from-base`, `return-to-base`, plus `pr-state` (read-only), `next-task` (new task number; changes no refs, writes only a counter in `.git/`) and `merge-pr` (used only by `/_shipit` sessions). Jira Cloud REST goes through `.seh/scripts/jira`; Azure DevOps REST through `.seh/scripts/ado`. No rebase, reset, or force. SE Harness merges a PR only in `/_shipit`.
+Allowlisted git/`gh` goes through `.seh/scripts/` only: `start-task`, `commit-task`, `push-task`, `open-pr`, `update-from-base`, `return-to-base`, plus `pr-state` (read-only), `next-task` (new task number; changes no refs, writes only a counter in `.git/`) and `merge-pr` (used only by `/_shipit` sessions). Jira Cloud REST goes through `.seh/scripts/jira`; Azure DevOps REST through `.seh/scripts/ado`. No rebase, reset, or force in project repos. In a [separate seh repo](#separate-seh-repo), `commit-artifacts` also commits and pushes; when the remote is ahead it rebases its waiting commits in a temporary worktree, and it never forces. SE Harness merges a PR only in `/_shipit`.
 
 **Git disabled.** Set `agents.baseBranch` to an empty value (in `/_setit-se`) for a project without git. Agents then skip branch, worktree, commit, push, PR, and merge steps and work in your checkout. Statuses run the same way, and the Reviewer sets `done` after acceptance. Several keys run one after another in the current session, in dependency order. `/_shipit` needs git and stops. To switch off only some git steps, use [git operations](#git-operations).
 
@@ -238,7 +318,7 @@ Three setup questions decide what SE Harness does on your behalf: [the change re
 
 ### Change record
 
-`agents.reportChange`: whether SE Harness writes a line to the project-root `CHANGELOG.md` after acceptance. Yes / no. Setup proposes yes when that file exists, otherwise no, and waits for your answer. A config without the key behaves as yes until a later `/_setit-se` asks.
+`agents.reportChange`: whether SE Harness writes a line to the project-root `CHANGELOG.md` (in a [separate seh repo](#separate-seh-repo): the one in `projects/<name>/`) after acceptance. Yes / no. Setup proposes yes when that file exists, otherwise no, and waits for your answer. A config without the key behaves as yes until a later `/_setit-se` asks.
 
 ### Git operations
 

@@ -81,7 +81,7 @@ Before writing, the skill checks existing lessons, the generated `seh-*` pack ru
 - a contradiction with a lesson or role rule is shown, and you choose which one stands;
 - a lesson against a pack rule is written as a **deviation** that names the pack rule and the reason (UX pack: under **Deviations from ux-a11y** in `docs/designs/ux-conventions.md`, in effect only at `status: ready`). Pack rule files are never edited.
 
-Then it shows one table: rule, why, evidence, target file, and **yes / change / reject** per row, and names the other files that get written. Only accepted rows are written. The skill does not commit.
+Then it shows one table: rule, why, evidence, target file, and **yes / change / reject** per row, and names the other files that get written. Only accepted rows are written. The skill does not commit (in a [separate seh repo](setup.md#separate-seh-repo) it [saves them there](workflow.md#separate-seh-repo)).
 
 ## Rendering
 
@@ -190,4 +190,4 @@ The index gets two lines:
 - [general/commit-language](general/commit-language.md): Write commit messages in English.
 ```
 
-The script then renders `lesson-csharp-async-tests` (loaded for `tests/**/*.cs`, where the host scopes rules by path) and `lesson-general-commit-language` (always loaded) for every host. You review the diff and commit.
+The script then renders `lesson-csharp-async-tests` (loaded for `tests/**/*.cs`, where the host scopes rules by path) and `lesson-general-commit-language` (always loaded) for every host. You review the diff and commit (in a [separate seh repo](setup.md#separate-seh-repo), SE Harness [commits them itself](workflow.md#separate-seh-repo)).
