@@ -66,7 +66,7 @@ For a project that does not allow automatic merges into its main branch, a run c
 - **Name.** A generated name is `feature/<slug>` from the run goal or the task titles; a taken one gets `-2`, `-3`. You see it before the branch is created (`/_shipit`: at the go-ahead). It cannot be the base branch.
 - **Branch.** Created from the base branch, or reused when it exists, and pushed. With the `push` [operation](setup.md#git-operations) off it stays local.
 - **Remembered.** The task log gets a row `target: <branch>`, so a later review or resumed `/_runit` or `/_doit` uses it without you naming it. `/_shipit` is the exception: name the branch again on every run.
-- **What stays on it.** The code, and the spec, prompt, log and status kept in repo files, reach the target with the task PR.
+- **What stays on it.** The code, and the spec, prompt, log and status kept in repo files, reach the target with the task PR (in a [separate seh repo](#separate-seh-repo) those files stay in the seh repo).
 - **Dependencies.** With a target, a dependency counts only when its PR is merged into the target, or was merged into the base branch and the target already contains it. A status alone is not enough.
 - **The base branch.** The target is not updated from it during a run, and SE Harness never merges the target into it. Ask at the start of a `/_shipit` run for a pull request from the target into the base branch and one is opened at the end; merging it is yours. Branch protection on the target is yours too.
 
@@ -90,6 +90,19 @@ In a [workspace](setup.md#workspace-several-projects), open the assistant on the
 - **Scripts** by hand, from the root: `.seh/scripts/next-task --project api`.
 
 Known limit: with a target branch, an old branch of the same name in a project outside the run can keep a dependency on that project from passing. Use a new branch name or delete the old branch.
+
+### Separate seh repo
+
+In a workspace with a [separate seh repo](setup.md#separate-seh-repo) you work as above. This has not been run end to end on a host before release. What differs:
+
+- **Two repos.** Specs, prompts, logs, designs, tests, run reports and the changelog are read and written in `projects/<name>/`, never in a task worktree. Code, checks, version files and PRs stay in the project repo.
+- **Saving SE Harness files.** `.seh/scripts/commit-artifacts` commits only the files it is given, on the current branch of the seh repo, and pushes them (as its `commit` / `push` settings allow). Skills call it after they write, the Implementer after `implemented`, the Reviewer after ❌ or `done`. There is no branch or PR there.
+- **"Does not commit", "no git".** Where these docs say so about a skill or a run report (`/_designit`, `/_testit`, `/_scopeit`, `/_grillit`, `/_learnthelesson`), it is about project code. Here SE Harness files are committed and, by default, pushed without asking; turn that off with `artifacts.commit` / `push`.
+- **After acceptance.** Commit, push and PR in the project (code and version files only), then `done`, then the seh commit. A failed push or PR leaves the task `in review`; run `/_checkit` again. PR texts and commit messages in the project do not mention seh or the review.
+- **Merged by hand.** If you merged the PR before the task was `done`, the next review skips the project git steps only when the PR holds all of the task's work.
+- **Failed seh commit or push.** It undoes nothing and does not stop the run; the report says why and how to retry. A rebase conflict or a clash with an uncommitted file is `BLOCKED:`; SE Harness never forces. The next call pushes waiting commits.
+- **Dependencies.** `depends` needs `done` **and** a merged PR, also within one project; with git or the `pr` operation off in the dependency's project, `done` is enough ([Trackers](trackers.md#statuses)).
+- **Changelog of the project.** SE Harness never writes it. When the project's rules ask for a line there, the report leaves it to you.
 
 ## Agents
 
@@ -206,7 +219,7 @@ One task has the same basename on all its files (example `001-feature-example-na
 | Test `.test.md` | Tester (`/_testit`) | `docs/tests/` | One section per scenario with the result `pass`, `fail` or `blocked`. Always in the repo. |
 
 - Design and test files stay in the repo whatever tracker you use.
-- When a worktree starts, the three task files move into it and live on the task branch from then on ([Worktrees](worktrees.md)).
+- When a worktree starts, the three task files move into it and live on the task branch from then on ([Worktrees](worktrees.md)). In a [separate seh repo](#separate-seh-repo) they stay in `projects/<name>/`.
 - The status strings in the spec come from `agents.statuses` in config ([Statuses](trackers.md#statuses)).
 
 ## When a run stops
