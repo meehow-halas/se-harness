@@ -2,7 +2,7 @@
 
 Source of truth at run time is the live project-root `harness.config.json` (valid JSON). `/{{prefix}}setit-se` writes it from this skeleton plus answers. Agents and `.seh/scripts/` **read** it through `.seh/scripts/config`, which merges the user’s **Local override**.
 
-In a workspace whose `seh.workspace.json` has the `artifacts` key (a separate seh repo), each project’s `harness.config.json`, `harness.credentials.local.json` and seh `CHANGELOG.md` are in its artifacts dir, `<artifacts.dir>/<project>/` in the workspace root. “Project root” below then means that directory for those files, and the project repo for git, code and tests. Entries of `agents.docs` are looked up in the artifacts dir first, then in the project repo, where seh only reads them. `artifacts.commit` and `artifacts.push` (commits in the seh repo) are set in the registry and are independent of `agents.git` (the project repo).
+In a workspace whose `seh.workspace.json` has the `artifacts` key (a separate seh repo), each project’s `harness.config.project.json`, `harness.credentials.local.json` and seh `CHANGELOG.md` are in its artifacts dir, `<artifacts.dir>/<project>/` in the workspace root, and the root `harness.config.json` is shared by all projects (**Shared config**). “Project root” below then means that directory for those files, and the project repo for git, code and tests; a project’s `harness.config.json` means its composed config. Entries of `agents.docs` are looked up in the artifacts dir first, then in the project repo, where seh only reads them. `artifacts.commit` and `artifacts.push` (commits in the seh repo) are set in the registry and are independent of `agents.git` (the project repo).
 
 Parseable defaults: `harness.config.json` in this directory. External tracker shape: `harness.tracker.json` for Jira (`kind`: `"jira"`) or `harness.tracker.ado.json` for Azure DevOps Boards (`kind`: `"ado"`). Copy the matching object to `agents.tracker` only when that tracker is connected; omit `agents.tracker` on the files tracker. Exactly one external tracker per project — never Jira and ADO together. Legacy configs without `kind` are treated as Jira when `url` and `user` are present. Never put credentials in either file (tokens live in a local ignored file; never in git, never in chat).
 
@@ -32,11 +32,43 @@ The user’s own settings: a partial config next to `harness.config.json`, ignor
 
 Merge: objects merge deeply, arrays and other values replace, nothing can be removed. A partial `agents.git` on a project without that block keeps the other operations on. Team keys (`product`, `agents.baseBranch`, `agents.statuses`, the rest of `agents.tracker`, `agents.docs`, `packsIgnored`, `agents.contentLanguage`, role `rules` / `checklist`, `seh.*`, …) stay in `harness.config.json`.
 
-In a workspace the only local file is the root `harness.config.local.json`, for every project; one in a project is `BLOCKED:`. In a single project a task worktree uses the file of the launch checkout.
+In a workspace the local file is the root `harness.config.local.json`, for every project; one in a project is `BLOCKED:`. With `artifacts` a project may also have `harness.config.project.local.json` in its artifacts dir (**Shared config**). In a single project a task worktree uses the file of the launch checkout.
 
 Read: `.seh/scripts/config` (merged JSON), `config get <key>` (string raw, anything else JSON), `config where <key>` (file that supplies it). Unset key: no output, exit 3. In a workspace root add `--project <name>`.
 
 Credentials are not config: `harness.credentials.local.json`. The live agent files carry the effective role models, so `seh install` keeps them out of git.
+
+## Shared config (separate seh repo)
+
+Only with `artifacts` in `seh.workspace.json`. Four layers, a later one wins:
+
+| # | File | Holds |
+|---|------|-------|
+| 1 | `<root>/harness.config.json` | shared team config, committed |
+| 2 | `<artifacts dir>/harness.config.project.json` | the project’s own values, committed |
+| 3 | `<root>/harness.config.local.json` | the user’s values for every project, ignored, optional |
+| 4 | `<artifacts dir>/harness.config.project.local.json` | the user’s values for one project, ignored, optional |
+
+Where a key of the two team files belongs. A key in the wrong file is `BLOCKED:`; a key not listed is allowed in both.
+
+| Key | Place |
+|-----|-------|
+| `seh.generatedFrom`, `seh.generatedPrefix`, `agents.harnesses`, `jiraOffer` | shared file only |
+| `agents.roles.<role>.model`, `agents.brainstorm.model` | shared file only; the root local file may override |
+| `product`, `packsIgnored`, `agents.baseBranch`, `agents.testCommand`, `agents.docs`, `agents.brainstorm.members` | project file only |
+| `agents.contentLanguage`, `agents.statuses`, `agents.git`, `agents.reportChange`, `agents.lessons.enabled`, `agents.commitTrailer`, `agents.brainstorm.consult` | shared default, the project may override |
+| `agents.roles.<role>.rules`, `checklist` | both; added, shared entries first (a string counts as a list of one) |
+| `agents.tracker` | shared default, the project may override (below) |
+
+The local files take the keys of **Local override**. `harness.config.project.local.json` takes the same except the two model maps, which hold for the whole workspace.
+
+A git operation that no file sets is on once any file has `agents.git`; `config where` names no file for it (exit 3).
+
+Merge: objects merge key by key; arrays and other values replace; a value that is not an object where a lower layer has an object is `BLOCKED:`. `agents.tracker` in the project file: another `kind` replaces the whole shared block, the same `kind` or none merges key by key (a shared block without `kind` but with `url` and `user` is `jira`). When any layer sets `agents.git`, the operations none sets are `true`.
+
+Removing: only `"tracker": null` in a project file removes a value (that project has no tracker); in the shared file it is the same as no key. Elsewhere `null` is an ordinary value. `"tracker": {}` keeps the shared tracker and records that the project was asked.
+
+`BLOCKED:` for one project: its `harness.config.project.json` is missing or unreadable; an old `harness.config.json` is in its artifacts dir; a `harness.config.local.json` is in its repo or artifacts dir; a project file is in its repo. For every project: the shared file is missing or unreadable; a project file is in the root.
 
 ## Skeleton
 

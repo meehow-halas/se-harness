@@ -6,6 +6,8 @@ const fs = require("fs");
 const path = require("path");
 const { spawnSync } = require("child_process");
 
+const { compose, placeOf } = require("./config.cjs");
+
 const {
   assertBlocked,
   assertOk,
@@ -296,4 +298,27 @@ describe("local override in a workspace", () => {
       );
     });
   });
+});
+
+test("config cases: every layering in test/config-cases.json", () => {
+  for (const { name, expect, error, ...layers } of require("../test/config-cases.json")) {
+    if (error) {
+      assert.throws(() => compose(layers), (e) => e.layer === error.file && e.key === error.key, name);
+    } else {
+      assert.deepEqual(compose(layers).config, expect, name);
+    }
+  }
+});
+
+test("every key of the config skeletons has a place in the two team files", () => {
+  const leaves = (value, at) =>
+    value !== null && typeof value === "object" && !Array.isArray(value) && Object.keys(value).length
+      ? Object.entries(value).flatMap(([k, v]) => leaves(v, at ? `${at}.${k}` : k))
+      : [at];
+  const read = (name) => require(`../references/${name}`);
+  const keys = [
+    ...leaves(read("harness.config.json"), ""),
+    ...["harness.tracker.json", "harness.tracker.ado.json"].flatMap((f) => leaves(read(f), "agents.tracker")),
+  ];
+  assert.deepEqual(keys.filter((k) => !placeOf(k)), []);
 });

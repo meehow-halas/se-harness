@@ -1,0 +1,166 @@
+[
+  {
+    "name": "project goes over shared: objects merge, arrays and values replace, unnamed keys stay",
+    "shared": { "agents": { "contentLanguage": "pl", "commitTrailer": "S", "statuses": { "todo": "s-todo", "done": "s-done" } } },
+    "project": { "agents": { "baseBranch": "dev", "docs": ["a.md"], "commitTrailer": "P", "statuses": { "done": "p-done" } } },
+    "expect": { "agents": { "baseBranch": "dev", "docs": ["a.md"], "contentLanguage": "pl", "commitTrailer": "P", "statuses": { "todo": "s-todo", "done": "p-done" } } }
+  },
+  {
+    "name": "local goes over shared",
+    "shared": { "agents": { "commitTrailer": "S", "reportChange": true, "roles": { "critic": { "model": { "claude-code": "s", "codex": "c" } } } } },
+    "project": {},
+    "local": { "agents": { "commitTrailer": "", "roles": { "critic": { "model": { "claude-code": "l" } } } } },
+    "expect": { "agents": { "commitTrailer": "", "reportChange": true, "roles": { "critic": { "model": { "claude-code": "l", "codex": "c" } } } } }
+  },
+  {
+    "name": "project local goes over shared",
+    "shared": { "agents": { "commitTrailer": "S", "contentLanguage": "pl" } },
+    "project": {},
+    "projectLocal": { "agents": { "commitTrailer": "X" } },
+    "expect": { "agents": { "commitTrailer": "X", "contentLanguage": "pl" } }
+  },
+  {
+    "name": "local goes over project",
+    "shared": {},
+    "project": { "agents": { "commitTrailer": "P", "baseBranch": "dev", "lessons": { "enabled": true } } },
+    "local": { "agents": { "commitTrailer": "L", "lessons": { "enabled": false } } },
+    "expect": { "agents": { "commitTrailer": "L", "baseBranch": "dev", "lessons": { "enabled": false } } }
+  },
+  {
+    "name": "project local goes over project",
+    "shared": {},
+    "project": { "agents": { "commitTrailer": "P", "baseBranch": "dev", "brainstorm": { "consult": "any", "members": ["x"] } } },
+    "projectLocal": { "agents": { "brainstorm": { "consult": "broad" } } },
+    "expect": { "agents": { "commitTrailer": "P", "baseBranch": "dev", "brainstorm": { "consult": "broad", "members": ["x"] } } }
+  },
+  {
+    "name": "project local goes over local",
+    "shared": {},
+    "project": {},
+    "local": { "agents": { "commitTrailer": "L", "brainstorm": { "consult": "any" } } },
+    "projectLocal": { "agents": { "commitTrailer": "X" } },
+    "expect": { "agents": { "commitTrailer": "X", "brainstorm": { "consult": "any" } } }
+  },
+  {
+    "name": "a partial agents.git in a local file over no block keeps the other operations on",
+    "shared": {},
+    "project": {},
+    "local": { "agents": { "git": { "push": false } } },
+    "expect": { "agents": { "git": { "worktree": true, "commit": true, "push": false, "pr": true } } }
+  },
+  {
+    "name": "a partial agents.git in the project file over no block keeps the other operations on",
+    "shared": {},
+    "project": { "agents": { "git": { "pr": false } } },
+    "expect": { "agents": { "git": { "worktree": true, "commit": true, "push": true, "pr": false } } }
+  },
+  {
+    "name": "no agents.git anywhere stays absent",
+    "shared": {},
+    "project": {},
+    "expect": {}
+  },
+  {
+    "name": "tracker: the same kind with only a projectKey merges",
+    "shared": { "agents": { "tracker": { "kind": "jira", "url": "u", "user": "a", "projectKey": "S" } } },
+    "project": { "agents": { "tracker": { "kind": "jira", "projectKey": "P" } } },
+    "expect": { "agents": { "tracker": { "kind": "jira", "url": "u", "user": "a", "projectKey": "P" } } }
+  },
+  {
+    "name": "tracker: a shared block without kind but with url and user is jira",
+    "shared": { "agents": { "tracker": { "url": "u", "user": "a" } } },
+    "project": { "agents": { "tracker": { "kind": "jira", "projectKey": "P" } } },
+    "expect": { "agents": { "tracker": { "kind": "jira", "url": "u", "user": "a", "projectKey": "P" } } }
+  },
+  {
+    "name": "tracker: another kind replaces the whole block",
+    "shared": { "agents": { "tracker": { "kind": "jira", "url": "u", "user": "a", "projectKey": "S" } } },
+    "project": { "agents": { "tracker": { "kind": "ado", "organizationUrl": "o", "project": "p" } } },
+    "expect": { "agents": { "tracker": { "kind": "ado", "organizationUrl": "o", "project": "p" } } }
+  },
+  {
+    "name": "tracker: null removes it, and a local login does not bring it back",
+    "shared": { "agents": { "contentLanguage": "pl", "tracker": { "kind": "jira", "url": "u", "user": "a" } } },
+    "project": { "agents": { "tracker": null } },
+    "local": { "agents": { "tracker": { "user": "me" } } },
+    "projectLocal": { "agents": { "tracker": { "user": "me2" } } },
+    "expect": { "agents": { "contentLanguage": "pl" } }
+  },
+  {
+    "name": "tracker: null in the shared file is no key, and local logins apply in order",
+    "shared": { "agents": { "tracker": null } },
+    "project": { "agents": { "tracker": { "kind": "jira", "user": "p" } } },
+    "local": { "agents": { "tracker": { "user": "l" } } },
+    "projectLocal": { "agents": { "tracker": { "user": "x" } } },
+    "expect": { "agents": { "tracker": { "kind": "jira", "user": "x" } } }
+  },
+  {
+    "name": "role rules and checklist of both files are added, shared first",
+    "shared": { "agents": { "roles": { "reviewer": { "rules": "s", "checklist": ["c1"] }, "critic": { "rules": "only-shared" } } } },
+    "project": { "agents": { "roles": { "reviewer": { "rules": ["p"], "checklist": "c2" }, "architect": { "rules": "only-project" } } } },
+    "expect": { "agents": { "roles": { "reviewer": { "rules": ["s", "p"], "checklist": ["c1", "c2"] }, "critic": { "rules": "only-shared" }, "architect": { "rules": "only-project" } } } }
+  },
+  {
+    "name": "null is an ordinary value where no object is below",
+    "shared": { "agents": { "tracker": { "kind": "jira", "statuses": { "done": "Done" } } } },
+    "project": { "agents": { "baseBranch": null, "tracker": { "statuses": { "done": null } } } },
+    "expect": { "agents": { "baseBranch": null, "tracker": { "kind": "jira", "statuses": { "done": null } } } }
+  },
+  {
+    "name": "unknown keys pass in both team files",
+    "shared": { "teamThing": 1, "agents": { "newShared": true } },
+    "project": { "projectThing": { "a": 1 }, "agents": { "roles": { "critic": { "newKey": "k" } } } },
+    "expect": { "teamThing": 1, "projectThing": { "a": 1 }, "agents": { "newShared": true, "roles": { "critic": { "newKey": "k" } } } }
+  },
+  {
+    "name": "a shared-only key in the project file",
+    "shared": {},
+    "project": { "seh": { "generatedFrom": "1" } },
+    "error": { "file": "project", "key": "seh.generatedFrom" }
+  },
+  {
+    "name": "a role model in the project file",
+    "shared": {},
+    "project": { "agents": { "roles": { "critic": { "model": {} } } } },
+    "error": { "file": "project", "key": "agents.roles.critic.model" }
+  },
+  {
+    "name": "a project-only key in the shared file",
+    "shared": { "agents": { "baseBranch": "" } },
+    "project": {},
+    "error": { "file": "shared", "key": "agents.baseBranch" }
+  },
+  {
+    "name": "a team key in a local file",
+    "shared": {},
+    "project": {},
+    "local": { "agents": { "baseBranch": "dev" } },
+    "error": { "file": "local", "key": "agents.baseBranch" }
+  },
+  {
+    "name": "a role model in the project's local file",
+    "shared": {},
+    "project": {},
+    "projectLocal": { "agents": { "roles": { "critic": { "model": { "codex": "m" } } } } },
+    "error": { "file": "projectLocal", "key": "agents.roles.critic.model" }
+  },
+  {
+    "name": "the brainstorm model in the project's local file",
+    "shared": {},
+    "project": {},
+    "projectLocal": { "agents": { "brainstorm": { "model": {} } } },
+    "error": { "file": "projectLocal", "key": "agents.brainstorm.model" }
+  },
+  {
+    "name": "a scalar in place of an object",
+    "shared": { "agents": { "statuses": { "done": "d" } } },
+    "project": { "agents": { "statuses": null } },
+    "error": { "file": "project", "key": "agents.statuses" }
+  },
+  {
+    "name": "a scalar in place of the tracker",
+    "shared": { "agents": { "tracker": { "kind": "jira" } } },
+    "project": { "agents": { "tracker": "none" } },
+    "error": { "file": "project", "key": "agents.tracker" }
+  }
+]

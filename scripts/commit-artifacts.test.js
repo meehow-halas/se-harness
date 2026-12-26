@@ -246,6 +246,17 @@ describe("commit-artifacts: refusals", () => {
       refuse(`${API}/.env`, /credentials/);
       // Named by nobody, found in a listed directory.
       refuse(API, /credentials.*harness\.credentials\.local\.json/);
+      fs.rmSync(path.join(root, secret));
+      fs.rmSync(path.join(root, API, ".env"));
+      // Neither local config is committed, with no .gitignore entry to hide it.
+      writeFile(root, "harness.config.local.json", "{}");
+      writeFile(root, `${API}/harness.config.project.local.json`, "{}");
+      const after = checkout(root);
+      for (const listed of [`${API}/harness.config.project.local.json`, API]) {
+        assertBlocked(save(ctx, ["--project", "api", "--", listed]), /local config is never committed/);
+      }
+      assertBlocked(save(ctx, ["--project", "api", "--", "harness.config.local.json"]), /not in the artifacts dir/);
+      assert.deepEqual(checkout(root), after);
     });
   });
 
@@ -276,6 +287,9 @@ describe("commit-artifacts: refusals", () => {
       for (const f of files) writeFile(ctx.root, f, "x\n");
       assertOk(save(ctx, ["--project", "api", "--", ...files]));
       assert.deepEqual(filesOf(ctx.root, "HEAD"), files.sort());
+      writeFile(ctx.root, "harness.config.json", '{"agents":{}}');
+      assertOk(save(ctx, ["--project", "api", "--", "harness.config.json"]));
+      assert.deepEqual(filesOf(ctx.root, "HEAD"), ["harness.config.json"]);
     });
   });
 

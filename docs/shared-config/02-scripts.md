@@ -42,22 +42,22 @@ Q1, Q2, Q3 (część skryptowa), Q5–Q11, Q13, Q14, Q17–Q20.
 
 ## Acceptance criteria
 
-- [ ] `test/config-cases.json` przechodzi i obejmuje:
+- [x] `test/config-cases.json` przechodzi i obejmuje:
   - każdą parę z czterech warstw; klucze nienazwane zostają z niższej;
   - częściowe `agents.git` nad brakiem bloku;
   - tracker: ten sam `kind` z samym `projectKey`, inny `kind` (bez kluczy Jiry w wyniku), `null` (także z lokalnym `tracker.user`);
   - reguły ról z obu plików i z jednego (kształt bez zmian);
   - błędy z plikiem i kluczem: klucz „tylko wspólny” w projekcie, „tylko projekt” we wspólnym, model w `harness.config.project.local.json`, skalar w miejscu obiektu;
   - nieznany klucz, który przechodzi.
-- [ ] Każdy liść `references/harness.config.json` i obu szkieletów trackera ma wpis w tabeli miejsc; brak wpisu oblewa test.
-- [ ] `config`, `config get` i `config where` dają to samo z roota z `--project`, z repo projektu, z worktree taska i z katalogu artefaktów; `where` zwraca każdy z czterech plików. Dwa projekty dostają własne `baseBranch`, statusy, trackery i pliki lokalne, a wspólny model jest tylko w pliku wspólnym.
-- [ ] Root bez `--project`, z istniejącym `harness.config.json`: `BLOCKED: no project selected`, także przy bezpośrednim wywołaniu `config.cjs`.
-- [ ] Skrypty git: push włączony w projekcie, a wyłączony lokalnie, jest wyłączony w `push-task`. Klucz w złym pliku zatrzymuje skrypt, zanim coś zmieni. W katalogu artefaktów `api` skrypt działa w repo `api`, a z `--project web` daje `BLOCKED` i niczego nie zmienia.
-- [ ] `jira` i `ado` (stub `curl`) używają adresu, projektu, loginu i mapowań ze złożonego configu.
-- [ ] Brak pliku projektu, stary `harness.config.json` i plik w repo projektu blokują tylko ten projekt; brak wspólnego i plik projektu w roocie blokują oba. Komunikat podaje właściwy plik.
-- [ ] `jira` i skrypt git jednego projektu składają config raz na uruchomienie (licznik wywołań). `fanout-plan` z kluczami dwóch projektów używa dla każdego jego własnego configu. Obca wartość `SEH_CONFIG_JSON` w środowisku nie zmienia wyniku skryptu.
-- [ ] `commit-artifacts --project api -- harness.config.json` zapisuje wspólny plik; `seh.workspace.json` i oba pliki lokalne są odrzucane, `harness.config.project.local.json` także bez wpisu w `.gitignore`.
-- [ ] Testy pojedynczego projektu i workspace bez `artifacts` (`config.test.js`, `workspace.test.js`) przechodzą bez zmian w asercjach.
+- [x] Każdy liść `references/harness.config.json` i obu szkieletów trackera ma wpis w tabeli miejsc; brak wpisu oblewa test.
+- [x] `config`, `config get` i `config where` dają to samo z roota z `--project`, z repo projektu, z worktree taska i z katalogu artefaktów; `where` zwraca każdy z czterech plików. Dwa projekty dostają własne `baseBranch`, statusy, trackery i pliki lokalne, a wspólny model jest tylko w pliku wspólnym.
+- [x] Root bez `--project`, z istniejącym `harness.config.json`: `BLOCKED: no project selected`, także przy bezpośrednim wywołaniu `config.cjs`.
+- [x] Skrypty git: push włączony w projekcie, a wyłączony lokalnie, jest wyłączony w `push-task`. Klucz w złym pliku zatrzymuje skrypt, zanim coś zmieni. W katalogu artefaktów `api` skrypt działa w repo `api`, a z `--project web` daje `BLOCKED` i niczego nie zmienia.
+- [x] `jira` i `ado` (stub `curl`) używają adresu, projektu, loginu i mapowań ze złożonego configu.
+- [x] Brak pliku projektu, stary `harness.config.json` i plik w repo projektu blokują tylko ten projekt; brak wspólnego i plik projektu w roocie blokują oba. Komunikat podaje właściwy plik.
+- [x] `jira` i skrypt git jednego projektu składają config raz na uruchomienie (licznik wywołań). `fanout-plan` z kluczami dwóch projektów używa dla każdego jego własnego configu. Obca wartość `SEH_CONFIG_JSON` w środowisku nie zmienia wyniku skryptu.
+- [x] `commit-artifacts --project api -- harness.config.json` zapisuje wspólny plik; `seh.workspace.json` i oba pliki lokalne są odrzucane, `harness.config.project.local.json` także bez wpisu w `.gitignore`.
+- [x] Testy pojedynczego projektu i workspace bez `artifacts` (`config.test.js`, `workspace.test.js`) przechodzą bez zmian w asercjach.
 
 ## Test budget
 
