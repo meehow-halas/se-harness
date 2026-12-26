@@ -22,6 +22,7 @@ If Architect needs a persona round, work skills **stop and ask** `/_grillit`. `/
 | `/_grillit` | Personae | CRUD members, app context, consult round; does not role-play. See [Brainstorm](brainstorm.md). | "consult this spec with the personae" · "build the app context" |
 | `/_startit` | You do not know where to begin | Asks or reads your role, lists what that role can do with ready commands, and offers one; writes nothing and **does not start it** | "I'm a tester, what can I do?" · "I want to describe requirements" |
 | `/_testit` | Manual tests (QA) for one task with a spec | Writes scenarios from the acceptance criteria to `docs/tests/<KEY>.test.md`, records `pass` / `fail` / `blocked`, and for a failed one offers `/_runit` with a ready bug description; **does not start it**. No git, no tracker write, no status change | "prepare tests for 001-login" · "T1 passed, T2 failed: the button does nothing" · "the spec of PROJ-12 changed, update the tests" |
+| `/_moveit` | Move seh files between a project and a separate seh repo | Moves the files either way, removes the originals only after your yes; commits nothing. See [Move seh files](setup.md#move-seh-files-_moveit) | "keep only code in this repo" · "make api standalone again" |
 
 ```mermaid
 flowchart LR

@@ -764,9 +764,11 @@ describe("move-artifacts", { concurrency: true }, () => {
     const f = fixture();
     fs.rmSync(f.app, { recursive: true });
     init(f.app, BASE);
-    writeFile(f.app, ".gitignore", ".seh/local/\nharness.credentials.local.json\n.claude/agents/\n");
+    writeFile(f.app, ".gitignore", ".seh/local/\nharness.credentials.local.json\n");
     writeFile(f.app, "src/main.js", "code\n");
     writeFile(f.app, "docs/features/001-login.feature.md", spec("building"));
+    // Committed, so it is the project's own and not a leftover.
+    writeFile(f.app, ".claude/agents/critic.md", "mine, about .seh/\n");
     commit(f.app, "before the move");
     writeFile(f.app, ".seh/local/agents-version", "1.0.0\n");
     writeFile(f.app, ".claude/agents/reviewer.md", "read .seh/references\n");
@@ -797,7 +799,10 @@ describe("move-artifacts", { concurrency: true }, () => {
     assert.equal((await ok(f, ["clean"])).next, "setup");
     assert.equal(has(f.root, ".seh/local/move/app.json"), false);
     assert.equal(read(f.dest, "harness.credentials.local.json"), `{"token":"${TOKEN}"}\n`);
-    for (const rel of [".seh", ".claude", "harness.credentials.local.json"]) assert.equal(has(f.app, rel), false, rel);
+    for (const rel of [".seh", ".claude/agents/reviewer.md", "harness.credentials.local.json"]) {
+      assert.equal(has(f.app, rel), false, rel);
+    }
+    assert.equal(read(f.app, ".claude/agents/critic.md"), "mine, about .seh/\n");
     const registry = spawnSync(process.execPath, [path.join(REPO_ROOT, "scripts", "workspace.cjs"), "projects", f.root], {
       encoding: "utf8",
     });

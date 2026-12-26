@@ -68,6 +68,7 @@ Say what you want in ordinary language. The assistant matches **intent** to a sk
 | Personae | `/_grillit` |
 | Manual tests of a task (QA) | `/_testit` |
 | What can I do here, by team role | `/_startit` |
+| Move seh files between a project and a separate seh repo | `/_moveit` |
 
 A bug is reproduced before it is fixed.
 

@@ -1230,10 +1230,10 @@ function surveyClone(m, s, keepPrd) {
       const rel = `${host.agentsDir}/${role}.${agentExt(host)}`;
       const text = readText(path.join(m.source, rel));
       if (text === null) continue;
-      const ignored = gitRun(m.source, ["check-ignore", "-q", "--", rel]).status === 0;
+      // Not "ignored": the move takes the agent lines out of .gitignore.
       const inside = within(physical(path.dirname(path.join(m.source, rel))), m.source);
-      if (ignored && inside && text.includes(".seh/")) s.generated.push(rel);
-      else s.unsure.set(rel, "not an ignored seh agent");
+      if (inside && !committed(rel) && text.includes(".seh/")) s.generated.push(rel);
+      else s.unsure.set(rel, "not a seh agent");
     }
   }
   for (const name of list(path.join(m.source, ".seh"))) {
