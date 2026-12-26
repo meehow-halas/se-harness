@@ -132,7 +132,7 @@ No consent: the copies stay, the registry is unchanged, and `/{{prefix}}moveit` 
 The team already moved the project; this clone has leftovers.
 
 - `next: pull`: give `git -C <dir> pull` and stop. First `git fetch` in `<root>`: when the seh repo is the one behind, say to pull it first (the team may just have returned the project).
-- `next: join`: one sentence that the team already moved the project, the list of leftovers, one consent. Then `copy`, step 6, delete the local file, `clean`. No commit commands. `unsure: .seh/…` lines: list them; the user removes them (or runs `seh uninstall` in `<dir>`), else the workspace stays blocked.
+- `next: join`: one sentence that the team already moved the project, the list of leftovers, one consent. Then `copy`, step 6, delete the local file, `clean`. No commit commands. List every `unsure:` line. Files outside `.seh/` stay. The user removes the `.seh/…` ones (or runs `seh uninstall` in `<dir>`), else the workspace stays blocked.
 
 ## Moving a project back
 
@@ -208,5 +208,5 @@ Of a move to the seh repo. After `/{{prefix}}setit` has finished its part, say:
 - the source commit (`source:`), the `unsure:` files and those left in the project;
 - the commit commands, the seh repo first (it holds the only copies): `git -C <root> add -A && git -C <root> commit -m "…"` (exclude a directory that is neither registered nor ignored: `add -A -- . ':!<dir>'`);
 - per project, two variants, without asking. A branch and PR: `git -C <dir> switch -c <branch>`, `git -C <dir> add -u`, commit, push, PR. Or, when the team works so, a commit on the base: `git -C <dir> add -u`, commit, push. With the branch, warn: until the PR is merged, do not switch the project checkout back to the base or an older branch, or `.seh/` returns and blocks the whole workspace; start new tasks after the merge. After it: `git fetch origin <base>:<base> && git switch <base>`;
-- a message for the team, to send after that merge: clone the seh repo (later: pull it), pull the project, put it in the directory the registry names, run `/{{prefix}}moveit <name>` in the root, then `/{{prefix}}setit`. A branch from before the move brings `.seh/` back and blocks the workspace: take the base branch's changes into it first;
+- a message for the team, to send after that merge: clone the seh repo (later: pull it), pull the project, put it in the directory the registry names, run `/{{prefix}}moveit <name>` in the root, then `/{{prefix}}setit`; if it asks about moving the project back instead, there is nothing to finish: answer no. A branch from before the move brings `.seh/` back and blocks the workspace: take the base branch's changes into it first;
 - the three seh lines in the project's `.gitignore` may be removed once everyone has joined.

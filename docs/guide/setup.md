@@ -312,7 +312,7 @@ With a protected base branch, commit the project change on a branch and open a P
 
 **The rest of the team**
 
-- After a move into a seh repo: clone the seh repo (later: pull it), pull the project, put it in the directory the registry names, and run `/_moveit <name>` in the root, then `/_setit`. `/_moveit` finishes their clone: after one yes the ignored files (credentials, local settings) move and leftovers are removed. Agent files it does not recognise, for example from an earlier seh version, are listed and stay. A branch from before the move brings `.seh/` back; merge the base branch into it first.
+- After a move into a seh repo: clone the seh repo (later: pull it), pull the project, put it in the directory the registry names, and run `/_moveit <name>` in the root, then `/_setit`. `/_moveit` finishes their clone: after one yes the ignored files (credentials, local settings) move and leftovers are removed. Agent files it does not recognise, for example from an earlier seh version, are listed and stay. If `/_moveit` asks about moving the project back instead, there is nothing to finish in that clone: answer no. A branch from before the move brings `.seh/` back; merge the base branch into it first.
 - After a move back: pull the seh repo **first**, then the project (the other order leaves `.seh/` in a registered project, which blocks the workspace). Then run `/_moveit <name>` in the root of the seh repo and `/_setit` in the project.
 
 **Stopped half way.** Run `/_moveit` again, in the same place. It resumes at the next step, keeps the copies and refreshes one whose source changed. A new session asks again before removing anything.
