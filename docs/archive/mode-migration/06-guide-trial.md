@@ -28,16 +28,16 @@ Q3–Q10; D3–D7, D10–D31, D33.
 
 ## Acceptance criteria
 
-- [ ] Przewodnik nie mówi już, że pliki przenosi się tylko ręcznie albo że workspace nie da się przełączyć, i wymienia ograniczenia, które zostały.
-- [ ] Trzy scenariusze przeszły; raport ma listy plików przed i po, liczbę pytań w każdym scenariuszu oraz odchylenia od oczekiwań.
-- [ ] Liczba pytań samego `moveit` i tabeli configu (D20) nie przekracza: 3 w stronę repo seh, 2 przy powrocie, 1 przy dołączeniu; w scenariuszu 1 jedno więcej za wyłączenie `web`. Razem z setupem najwyżej 7 w scenariuszu 1 w stronę repo seh (6 z D20 i wyłączenie `web`); raport wymienia każde pytanie.
-- [ ] Blok podany w projekcie na starcie scenariusza 1 działa bez poprawek, poza źródłem komend `seh` (próba bez sieci używa `node <repo>/src/cli.js`), a worktree z `app` działa po przeniesieniu.
-- [ ] W wyłączonym `web` nie ma żadnej zmiany, a w repo seh nie ma jego kopii ani wpisu.
-- [ ] Diff `README.md` w katalogu głównym względem etapu 01 to jeden wiersz.
-- [ ] Po scenariuszu 1 wartości configu są równe początkowym, poza `seh.*`.
-- [ ] Kod projektów w atrapach jest bajt w bajt taki sam jak przed próbą.
-- [ ] `npm test` przechodzi; raport cytuje wynik.
-- [ ] `CHANGELOG.md` 4.0.0 jest zgodny z tym, co powstało.
+- [x] Przewodnik nie mówi już, że pliki przenosi się tylko ręcznie albo że workspace nie da się przełączyć, i wymienia ograniczenia, które zostały.
+- [x] Trzy scenariusze przeszły; raport ma listy plików przed i po, liczbę pytań w każdym scenariuszu oraz odchylenia od oczekiwań.
+- [x] Liczba pytań samego `moveit` i tabeli configu (D20) nie przekracza: 3 w stronę repo seh, 2 przy powrocie, 1 przy dołączeniu; w scenariuszu 1 jedno więcej za wyłączenie `web`. Razem z setupem najwyżej 7 w scenariuszu 1 w stronę repo seh (6 z D20 i wyłączenie `web`); raport wymienia każde pytanie.
+- [x] Blok podany w projekcie na starcie scenariusza 1 działa bez poprawek, poza źródłem komend `seh` (próba bez sieci używa `node <repo>/src/cli.js`), a worktree z `app` działa po przeniesieniu.
+- [x] W wyłączonym `web` nie ma żadnej zmiany, a w repo seh nie ma jego kopii ani wpisu.
+- [x] Diff `README.md` w katalogu głównym względem etapu 01 to jeden wiersz.
+- [x] Po scenariuszu 1 wartości configu są równe początkowym, poza `seh.*`.
+- [x] Kod projektów w atrapach jest bajt w bajt taki sam jak przed próbą.
+- [x] `npm test` przechodzi; raport cytuje wynik.
+- [x] `CHANGELOG.md` 4.0.0 jest zgodny z tym, co powstało.
 
 ## Verification
 

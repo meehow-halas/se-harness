@@ -43,7 +43,7 @@ Brak. Plan zatwierdzony przez użytkownika 2026-12-26.
 | 03 | [Skrypt `move-artifacts` do repo seh](03-move-script.md) | agent | done | `scripts/move-artifacts.test.js`, `scripts/pr-state.test.js`, grupa `pr-state` z `scripts/artifacts.test.js` |
 | 04 | [Skill `moveit` i setup](04-moveit-setup.md) | agent | done | `src/cli.test.js`, `references/omp-adapters.test.js`; przegląd skilli ze świeżym kontekstem |
 | 05 | [Osobne repo seh → projekt](05-to-project.md) | agent | done | `scripts/move-artifacts.test.js`; przegląd skilli ze świeżym kontekstem |
-| 06 | [Przewodnik i próba całości](06-guide-trial.md) | agent | in progress | próba na atrapach w obie strony; `npm test` |
+| 06 | [Przewodnik i próba całości](06-guide-trial.md) | agent | done | próba na atrapach w obie strony; `npm test` |
 
 ## Decisions
 
