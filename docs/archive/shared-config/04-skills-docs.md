@@ -22,7 +22,7 @@ Q2, Q7, Q10–Q13, Q18, Q20.
    - **Saving seh files**: `harness.config.json` z roota może iść z wywołaniem, które go zmieniło, z `--message`;
    - X4: cztery możliwe miejsca zapisu.
 2. `agents/*.md`: mapowanie trackera zapisane na prośbę idzie do pliku projektu. Zmieniać tylko zdania, których reguła z punktu 1 nie obejmuje.
-3. `skills/grillit`: `model` do wspólnego (raz), `consult` według Q12, `members` do projektu; lista plików dla `commit-artifacts`.
+3. `skills/grillit`: `model` do wspólnego (raz) albo lokalnie, `consult` według Q12, `members` do projektu; lista plików dla `commit-artifacts`.
 4. `skills/learnthelesson`, reguły ról (`rules`, `checklist`) w trybie `artifacts`:
    - nowa reguła: domyślnie do pliku projektu, do wspólnego tylko gdy lekcja dotyczy wszystkich projektów. Bez dodatkowego pytania: plik widać w kolumnie **Target file** tabeli akceptacji;
    - zmiana, usunięcie i rozstrzygnięcie sprzeczności: `config` pokazuje jedną listę bez źródła, więc skill szuka reguły w obu plikach i zmienia ten, w którym ona jest (oba, gdy jest w obu). To jedyny wyjątek od odczytu przez `config`;
@@ -38,14 +38,14 @@ Q2, Q7, Q10–Q13, Q18, Q20.
 
 ## Acceptance criteria
 
-- [ ] Strażnik opisuje jedno porównanie wersji na workspace i brak pliku jednego projektu, który nie zatrzymuje innych.
-- [ ] Każdy skill, który zapisuje config (`grillit`, `learnthelesson`, agenci przy mapowaniu trackera), ma wskazany plik i sposób zapisu w repo seh.
-- [ ] `learnthelesson` mówi, w którym pliku szukać reguły roli przy zmianie i usuwaniu, ostrzega przed zmianą wspólnej i zapisuje wspólny plik raz.
-- [ ] Szablony `AGENTS.*` w wariancie `projects` nie zmieniają treści.
-- [ ] Przewodnik pokazuje oba pliki zespołu i oba lokalne, kolejność, przykład nadpisania i `"tracker": null`.
-- [ ] Żadne trafienie z punktu 9 nie przeczy PRD.
-- [ ] `AGENTS.md` ma regułę `File format:`, a wpis 3.7.0 ją stosuje.
-- [ ] `package.json` i `CHANGELOG.md` mają 3.7.0, jeden wpis.
+- [x] Strażnik opisuje jedno porównanie wersji na workspace i brak pliku jednego projektu, który nie zatrzymuje innych.
+- [x] Każdy skill, który zapisuje config (`grillit`, `learnthelesson`, agenci przy mapowaniu trackera), ma wskazany plik i sposób zapisu w repo seh.
+- [x] `learnthelesson` mówi, w którym pliku szukać reguły roli przy zmianie i usuwaniu, ostrzega przed zmianą wspólnej i zapisuje wspólny plik raz.
+- [x] Szablony `AGENTS.*` w wariancie `projects` nie zmieniają treści.
+- [x] Przewodnik pokazuje oba pliki zespołu i oba lokalne, kolejność, przykład nadpisania i `"tracker": null`.
+- [x] Żadne trafienie z punktu 9 nie przeczy PRD.
+- [x] `AGENTS.md` ma regułę `File format:`, a wpis 3.7.0 ją stosuje.
+- [x] `package.json` i `CHANGELOG.md` mają 3.7.0, jeden wpis.
 
 ## Verification
 

@@ -113,6 +113,8 @@ Every other key belongs to the team and stays in `harness.config.json`; in the l
 - **Agent files.** Live agent files carry your models, so they are not committed: `seh install` adds them and `harness.config.local.json` to `.gitignore`, and each developer generates them with `/_setit-se`. When some are already tracked, setup asks once to remove them from the git index; you commit that.
 - **Worktrees and workspaces.** Task worktrees use your file from the main checkout. In a [workspace](#workspace-several-projects) the only local file is in the root and applies to every project; one inside a project is `BLOCKED:`.
 
+In a [separate seh repo](#config-files) the team config is two files and there is a second local file per project, so the question above differs: all projects, this project, only me, or only me in this project ([Later runs](#later-runs)).
+
 Credentials do not go here; they stay in `harness.credentials.local.json` ([trackers](trackers.md)).
 
 ## After a package update
@@ -134,7 +136,7 @@ Then ask the assistant, in the project, to set it up (`/_setit-se`). This one sk
 `seh install` always overwrites `.seh/` and the `/_setit-se` skill. It does not compare versions. `/_setit-se` regenerates live files only when `.seh/VERSION` differs from `seh.generatedFrom` (or the prefix changed). To regenerate everything anyway, for example after a hand edit to a live agent or when installing from a branch whose version was not bumped:
 
 1. Run `seh install` as above.
-2. In `harness.config.json`, set `seh.generatedFrom` to `""`.
+2. In `harness.config.json`, set `seh.generatedFrom` to `""` (in a [separate seh repo](#separate-seh-repo): the shared file in the root).
 3. Ask for setup again (`/_setit-se`). It sees the mismatch and regenerates live agents, work skills, and rule packs in every host tree. Your config values, including role models, are kept.
 
 ## Workspace: several projects
@@ -200,17 +202,51 @@ The workspace root is a git repo of its own, the **seh repo**. It holds every SE
 shop-seh/                     seh repo (workspace root)
 ├── .seh/  .claude/  …        as in any workspace
 ├── seh.workspace.json
+├── harness.config.json       shared team config
+├── harness.config.local.json optional, ignored
 ├── .gitignore                /app/
 ├── .ignore                   !/app/
 ├── AGENTS.md  CLAUDE.md
 ├── projects/app/             SE Harness files of project app
-│   ├── harness.config.json
+│   ├── harness.config.project.json
+│   ├── harness.config.project.local.json   optional, ignored
 │   ├── AGENTS.md  CHANGELOG.md
 │   └── docs/                 features, prompt, feature-log, designs, prd.md, lessons…
 └── app/                      project repo: code only, its own origin
 ```
 
-In this mode every SE Harness path of a project in these docs (`harness.config.json`, `harness.credentials.local.json`, `docs/…`, the PRD, `CHANGELOG.md`) means a path in `projects/<name>/`. The project's own `AGENTS.md`, `CLAUDE.md` and `CHANGELOG.md` are only read.
+In this mode every SE Harness path of a project in these docs (`harness.credentials.local.json`, `docs/…`, the PRD, `CHANGELOG.md`) means a path in `projects/<name>/`; for `harness.config.json` see [Config files](#config-files). The project's own `AGENTS.md`, `CLAUDE.md` and `CHANGELOG.md` are only read.
+
+### Config files
+
+Shared values are written once; each project keeps only its own. A project's config is composed from four files, a later one wins:
+
+| # | File | Holds |
+|---|------|-------|
+| 1 | `harness.config.json` (root) | the team's values, committed |
+| 2 | `projects/<name>/harness.config.project.json` | the project's own values and exceptions, committed |
+| 3 | `harness.config.local.json` (root) | your values for every project, ignored, optional |
+| 4 | `projects/<name>/harness.config.project.local.json` | your values for one project, ignored, optional |
+
+For example, the shared file:
+
+```json
+{ "agents": { "contentLanguage": "en", "commitTrailer": "Assisted-by: seh", "tracker": { "kind": "jira", "url": "https://example.atlassian.net", "projectKey": "SHOP" } } }
+```
+
+and `projects/docs-site/harness.config.project.json`:
+
+```json
+{ "product": "Docs site", "agents": { "baseBranch": "main", "contentLanguage": "pl", "tracker": null } }
+```
+
+(both shortened). `docs-site` writes in Polish, keeps the trailer and has no tracker.
+
+- Objects merge key by key; arrays and other values replace. Role `rules` and `checklist` are added, shared entries first; one project cannot switch a shared rule off.
+- `"tracker": null` in a project file: that project has no tracker. `"tracker": {}`: the shared one, and setup has asked. Only the differences, or a whole block of another `kind`, override it.
+- Some keys belong to one file only (for example `baseBranch` to the project file, models to the shared file). A key in the wrong file, a missing shared or project file, or an old full `harness.config.json` in `projects/<name>/` is `BLOCKED:`. A project's error stops only that project, a shared file's error stops all.
+- `.seh/scripts/config --project <name> get <key>` prints the value that applies, `where <key>` the file it comes from. The full key table: `.seh/references/harness.config.md`, **Shared config**.
+- The two local files take only the keys of [Local user settings](#local-user-settings); the per-project one takes no models.
 
 ### Set up
 
@@ -219,6 +255,8 @@ Create the root, put the project repos in subdirectories, run `seh install` ther
 What differs from the steps above:
 
 - One question for the whole seh repo: `commit` and `push` of SE Harness files, both on by default. `commit` off turns `push` off too. They are independent of `agents.git`, which is about project repos. Without `origin` in the seh repo, commits stay local; add one yourself to start pushing.
+- Shared values (harnesses, role models, content language, git operations, change record, an optional project rule) are asked once. Each project is asked its base branch, test command, packs and PRD, then one question: what differs in it.
+- The tracker is asked after the files are generated: once for the team, then each other project uses the same one, another or none.
 - The registry gets `artifacts` (`dir` defaults to `projects`; setup does not ask about it):
 
   ```json
@@ -237,8 +275,10 @@ Setup moves and deletes nothing. When a project already holds SE Harness files, 
 1. Finish and merge first every open task that has its own branch or PR: its spec, prompt and log live on that branch. A `todo` task whose files are only in your checkout can be moved as it is.
 2. Move each listed file to the same path under `projects/<name>/`, for example `app/docs/features/` → `projects/app/docs/features/`. Move the PRD before the PRD step, or leave it in the project, where seh only reads it.
 3. Move `harness.credentials.local.json` the same way; it stays ignored and is never committed.
-4. Put the keys of `app/harness.config.local.json` into the root `harness.config.local.json` and delete the project file. While it is there, every script stops with `BLOCKED:` for that project.
+4. Put the keys of `app/harness.config.local.json` into the root `harness.config.local.json` (or, except models, into `projects/app/harness.config.project.local.json`) and delete the project file. While it is there, every script stops with `BLOCKED:` for that project.
 5. Commit the removal in the project repo yourself.
+
+An old full `harness.config.json` moved to `projects/<name>/` is not read. Run `/_setit-se`: its values are suggested as answers, and after one yes per project it writes the new files and removes the old one.
 
 A project with its own `.seh/` is not offered as a project; run `seh uninstall` there first. That does not remove the agents, skills and rules an earlier setup generated in the project; delete them yourself. An existing workspace with files in the projects cannot be switched by setup.
 
@@ -252,6 +292,8 @@ The clone of the seh repo holds no project code, no credentials and no live agen
 4. Run `/_setit-se` in the root. A missing project directory stops it: `BLOCKED: project directory missing: …`.
 
 ### Later runs
+
+A change of a value that has a shared default, or that a local file may set, asks where: all projects, this project, only me, or only me in this project (only the answers the key allows). Other keys go to their one file without asking.
 
 Change `commit` or `push` only by asking. Adding a project also adds its two ignore lines; removing one deletes them and keeps `projects/<name>/` and the repo. After a removal the directory is no longer ignored, so move it out or add the `.gitignore` line back.
 

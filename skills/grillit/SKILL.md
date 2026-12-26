@@ -35,7 +35,11 @@ In a workspace root (`seh.workspace.json` here) select the project first and run
 
 ## Workspace
 
-Only in a workspace root (R10). One project per call: its `harness.config.json`, `docs/` and `agents.brainstorm`. Live files are kept apart per project: members in `<brainstormDir>/members/<project>/<id>.md` and app context in `<brainstormDir>/app-context/<project>.md`; use these paths wherever this skill names the single-project ones, and never read or delete another project's files. Settled records go to the project's `docs/brainstorm/`. `agents.brainstorm.model` is shared: write a confirmed change into **every** project's config, or, when the user chose local, into the root `harness.config.local.json`. `consult` and `members` stay per project. The Architect launch carries `Project:` and `Project dir:`.
+Only in a workspace root (R10). One project per call: its `harness.config.json`, `docs/` and `agents.brainstorm`. Live files are kept apart per project: members in `<brainstormDir>/members/<project>/<id>.md` and app context in `<brainstormDir>/app-context/<project>.md`; use these paths wherever this skill names the single-project ones, and never read or delete another project's files. Settled records go to the project's `docs/brainstorm/`. `agents.brainstorm.model` is shared: write a confirmed change into **every** project's config, or, when the user chose local, into the root `harness.config.local.json`. `consult` and `members` stay per project.
+
+With `artifacts` instead: a confirmed `model` is written once, to the shared `harness.config.json`, or, for only me, to the root `harness.config.local.json`; `consult` goes where the user picks (X4: all projects, this project, only me, only me in this project); `members` go to the project's `harness.config.project.json`.
+
+The Architect launch carries `Project:` and `Project dir:`.
 
 ---
 
@@ -66,7 +70,7 @@ This skill does not start because `/{{prefix}}runit` decided to. `/{{prefix}}run
 
 ## Config shape
 
-`agents.brainstorm` in `harness.config.json`. `/{{prefix}}setit-se` does not write members or the brainstorm model. Read it through `.seh/scripts/config` (X4). `consult` and `model` may also be the user’s own: when writing either, ask project or local (X4; one question per key). `members` is always written to `harness.config.json`.
+`agents.brainstorm` in `harness.config.json`. `/{{prefix}}setit-se` does not write members or the brainstorm model. Read it through `.seh/scripts/config` (X4). `consult` and `model` may also be the user’s own: when writing either, ask project or local (with `artifacts`: see **Workspace**) (X4; one question per key). `members` is always written to `harness.config.json`.
 
 | Key | Role |
 |-----|------|
@@ -188,7 +192,7 @@ Settled records stay files under `docs/brainstorm/`. They are not the task track
 
 ## Save (with `artifacts`)
 
-Orchestration R10 **Saving seh files**: after the last write of this run, `.seh/scripts/commit-artifacts --project <name> -- <paths>` once per project whose files changed: its `harness.config.json`, `docs/brainstorm/` record and what the Architect wrote. Member files and app context in the root are not listed. “Commit” under **Do not** is about project code.
+Orchestration R10 **Saving seh files**: after the last write of this run, `.seh/scripts/commit-artifacts --project <name> -- <paths>` once per project whose files changed: its `harness.config.project.json`, `docs/brainstorm/` record and what the Architect wrote. A changed shared `harness.config.json` goes in the first call only, with `--message` naming the change (when no project file changed, one call with the selected project); local config files never. Member files and app context in the root are not listed. “Commit” under **Do not** is about project code.
 
 ## Do not
 

@@ -40,6 +40,7 @@ Run with `npm test`. Keep `*.test.js` next to the unit. `seh install` must not c
 5. Every bump adds or extends the matching `CHANGELOG.md` entry (Keep a Changelog: Added / Changed / Fixed / Removed). A change in a shipped directory without a changelog line is not done.
 6. A PR to `main` releases a new version: after the merge, tag the merge commit on `main` `v<version>` with the current version from `package.json`. Do not tag PRs to `dev`.
 7. Fetch tags from `origin` before you check whether a version is tagged.
+8. A change of the format of seh files in a consuming repo (names, places, keys or merging) gets a `CHANGELOG.md` entry that starts with `File format:`, because other tools read them too. A change of merging also updates `test/config-cases.json`.
 
 ## Commands
 

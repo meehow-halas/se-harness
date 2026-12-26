@@ -18,7 +18,7 @@ const {
   writeFile,
   writeGhPrStub,
 } = require("../test/helpers");
-const { ARTIFACTS, BASES, DIRS, withArtifacts, writeConfig } = require("../test/workspace");
+const { ARTIFACTS, BASES, DIRS, repoState, withArtifacts, writeConfig, writeProjectConfig } = require("../test/workspace");
 
 const TASK = "001-login";
 const STATUSES = { todo: "queued", "in progress": "building", implemented: "built", "in review": "checking", done: "shipped" };
@@ -68,6 +68,55 @@ function tree(dir, prefix = "") {
 
 const CLEAN = ["AGENTS.md", "CHANGELOG.md", "README.md"];
 
+// Puts a node first on PATH that writes a line to <bin>/calls each time a
+// process reads a project config file, which every composition does, whichever
+// script or helper starts it.
+function countCompositions(bin) {
+  writeFile(
+    bin,
+    "count.js",
+    `const fs = require("fs");
+const read = fs.readFileSync;
+fs.readFileSync = function (file, ...rest) {
+  if (String(file).endsWith("harness.config.project.json")) fs.appendFileSync(${JSON.stringify(path.join(bin, "calls"))}, "compose\\n");
+  return read.call(fs, file, ...rest);
+};
+`
+  );
+  writeFile(bin, "node", `#!/bin/sh\nexec ${JSON.stringify(process.execPath)} --require ${JSON.stringify(path.join(bin, "count.js"))} "$@"\n`);
+  fs.chmodSync(path.join(bin, "node"), 0o755);
+}
+
+// Runs <run> and asserts that it composed the config exactly once.
+function composesOnce(bin, run, label) {
+  fs.rmSync(path.join(bin, "calls"), { force: true });
+  const result = run();
+  assert.equal(read(bin, "calls"), "compose\n", label);
+  return result;
+}
+
+// A curl that records its urls, config and body, and answers 200 with $SEH_REPLY.
+function stubCurl(bin) {
+  writeFile(
+    bin,
+    "curl",
+    `#!/bin/sh
+while [ $# -gt 0 ]; do
+  case $1 in
+    -o) out=$2 ;;
+    --url) printf '%s\\n' "$2" >> ${JSON.stringify(path.join(bin, "urls"))} ;;
+    --config) cp "$2" ${JSON.stringify(path.join(bin, "config"))} ;;
+    --data-binary) cp "\${2#@}" ${JSON.stringify(path.join(bin, "body"))} ;;
+  esac
+  shift
+done
+printf '%s' "$SEH_REPLY" > "$out"
+printf 200
+`
+  );
+  fs.chmodSync(path.join(bin, "curl"), 0o755);
+}
+
 describe("artifacts: one task from start to return", () => {
   test("no seh file or link reaches the project; only that project's artifacts change", () => {
     withArtifacts(({ root, api, web, art }) => {
@@ -111,7 +160,7 @@ describe("artifacts: one task from start to return", () => {
       assert.match(read(art.api, "CHANGELOG.md"), /001-login .*: add login/);
       const changed = git(root, ["status", "--porcelain", "--untracked-files=all"]).stdout;
       for (const line of changed.trim().split("\n")) assert.match(line, new RegExp(` ${ARTIFACTS}/api/|^.. \\.seh/`), line);
-      assert.deepEqual(tree(art.web), ["harness.config.json"]);
+      assert.deepEqual(tree(art.web), ["harness.config.project.json"]);
       assert.deepEqual(tree(web), CLEAN);
     }, AGENTS);
   });
@@ -129,22 +178,175 @@ describe("artifacts: one task from start to return", () => {
 });
 
 describe("artifacts: config", () => {
-  test("the root, the project and its worktree read the same values, the root local file included", () => {
-    withArtifacts(({ root, api }) => {
-      writeFile(root, "harness.config.local.json", JSON.stringify({ agents: { commitTrailer: "Local: yes" } }));
+  test("the root, the project, its worktree and its artifacts dir read the same four layers", () => {
+    withArtifacts(({ root, api, web, art }) => {
+      const json = (dir, file, data) => writeFile(dir, file, JSON.stringify(data));
+      const tracker = { kind: "jira", url: "https://j.test", user: "team@x.test", projectKey: "TEAM" };
+      json(root, "harness.config.json", {
+        agents: { contentLanguage: "pl", statuses: STATUSES, tracker, git: { push: false }, roles: { critic: { model: { codex: "m1" } } } },
+      });
+      json(art.api, "harness.config.project.json", {
+        agents: { baseBranch: BASES.api, statuses: { done: "api-done" }, tracker: { projectKey: "AA" } },
+      });
+      json(art.web, "harness.config.project.json", { agents: { baseBranch: BASES.web, tracker: null } });
+      json(root, "harness.config.local.json", { agents: { commitTrailer: "Local: yes" } });
+      json(art.api, "harness.config.project.local.json", { agents: { tracker: { user: "me@x.test" } } });
       const wt = assertOk(runScript("start-task", [`api/${TASK}`], { cwd: root })).fields.worktree;
-      const show = (args, cwd) => {
-        const r = runScript("config", args, { cwd });
-        assert.equal(r.status, 0, r.stdout);
-        return JSON.parse(r.stdout);
+
+      const places = [[["--project", "api"], root], [[], api], [[], wt], [[], art.api], [[], path.join(art.api, "docs")]];
+      fs.mkdirSync(path.join(art.api, "docs"), { recursive: true });
+      const read = (args) =>
+        places.map(([flags, cwd]) => {
+          const r = runScript("config", [...args, ...flags], { cwd });
+          assert.equal(r.status, 0, r.stdout);
+          return r.stdout.trim();
+        });
+      const same = (args) => {
+        const all = read(args);
+        assert.equal(new Set(all).size, 1, all.join("\n---\n"));
+        return all[0];
       };
-      const fromRoot = show(["--project", "api"], root);
-      assert.equal(fromRoot.agents.baseBranch, BASES.api);
-      assert.equal(fromRoot.agents.commitTrailer, "Local: yes");
-      assert.deepEqual(show([], api), fromRoot);
-      assert.deepEqual(show([], wt), fromRoot);
-      const where = runScript("config", ["where", "agents.baseBranch"], { cwd: wt });
-      assert.equal(where.stdout.trim(), path.join(root, ARTIFACTS, "api", "harness.config.json"));
+      const config = JSON.parse(same([]));
+      assert.deepEqual(config.agents.tracker, { ...tracker, projectKey: "AA", user: "me@x.test" });
+      assert.equal(config.agents.baseBranch, BASES.api);
+      assert.equal(config.agents.statuses.done, "api-done");
+      assert.equal(config.agents.statuses.todo, STATUSES.todo);
+      assert.equal(same(["get", "agents.commitTrailer"]), "Local: yes");
+      for (const [key, file] of [
+        ["agents.contentLanguage", path.join(root, "harness.config.json")],
+        ["agents.baseBranch", path.join(art.api, "harness.config.project.json")],
+        ["agents.commitTrailer", path.join(root, "harness.config.local.json")],
+        ["agents.tracker.user", path.join(art.api, "harness.config.project.local.json")],
+      ]) {
+        assert.equal(same(["where", key]), file, key);
+      }
+
+      // An operation that is only on by default is in no file.
+      assert.equal(config.agents.git.commit, true);
+      const unset = runScript("config", ["where", "agents.git.commit"], { cwd: api });
+      assert.deepEqual([unset.status, unset.stdout], [3, ""]);
+      assert.equal(same(["where", "agents.git.push"]), path.join(root, "harness.config.json"));
+
+      const other = JSON.parse(runScript("config", [], { cwd: web }).stdout);
+      assert.equal(other.agents.baseBranch, BASES.web);
+      assert.equal(other.agents.statuses.done, STATUSES.done);
+      assert.equal(other.agents.tracker, undefined);
+      assert.equal(other.agents.commitTrailer, "Local: yes");
+
+      assertBlocked(runScript("config", [], { cwd: root }), /no project selected/);
+      assertBlocked(runScript("config", ["--project", "web"], { cwd: art.api }), /acting project is api, not web/);
+      const direct = spawnSync(process.execPath, [path.join(__dirname, "config.cjs"), "show", root], { encoding: "utf8" });
+      assert.equal(direct.status, 2);
+      assert.match(direct.stdout, /^no project selected\t/);
+      const home = spawnSync(process.execPath, [path.join(__dirname, "config.cjs"), "home", root], { encoding: "utf8" });
+      assert.equal(home.status, 2);
+      assert.match(home.stdout, /^no project selected\t/);
+    });
+  });
+
+  test("a missing, old or misplaced file blocks its project, or every project from the root", () => {
+    withArtifacts(({ root, api, art }) => {
+      const config = (name) => runScript("config", ["--project", name], { cwd: root });
+      const only = (file, message) => {
+        writeFile(path.dirname(file), path.basename(file), "{}");
+        assertBlocked(config("api"), message);
+        assertOk({ ...config("web"), stdout: "OK\n" });
+        fs.rmSync(file);
+      };
+      only(path.join(art.api, "harness.config.json"), /api\/harness\.config\.json is an old full config.*setit-se in the workspace root/);
+      only(path.join(art.api, "harness.config.local.json"), /a workspace project has no local file.*project\.local\.json/);
+      only(path.join(api, "harness.config.local.json"), /a workspace project has no local file/);
+      only(path.join(api, "harness.config.project.json"), /api\/harness\.config\.project\.json: a project repo holds no seh config/);
+      only(path.join(api, "harness.config.project.local.json"), /a project repo holds no seh config.*project\.local\.json/);
+
+      const project = path.join(art.api, "harness.config.project.json");
+      const kept = fs.readFileSync(project);
+      fs.rmSync(project);
+      assertBlocked(config("api"), new RegExp(`${project} is missing.*setit-se in the workspace root`));
+      assert.equal(config("web").status, 0);
+      fs.writeFileSync(project, kept);
+
+      for (const file of ["harness.config.project.json", "harness.config.project.local.json"]) {
+        writeFile(root, file, "{}");
+        for (const name of ["api", "web"]) assertBlocked(config(name), /the workspace root holds no project file/);
+        fs.rmSync(path.join(root, file));
+      }
+      const wt = assertOk(runScript("start-task", [`api/${TASK}`], { cwd: root })).fields.worktree;
+      for (const file of ["harness.config.project.json", "harness.config.local.json"]) {
+        writeFile(wt, file, "{}");
+        assertBlocked(runScript("config", [], { cwd: wt }), new RegExp(`${path.join(wt, file)}: `));
+        fs.rmSync(path.join(wt, file));
+      }
+      // A broken file blocks: a local one is never skipped.
+      for (const file of [
+        path.join(root, "harness.config.json"),
+        project,
+        path.join(root, "harness.config.local.json"),
+        path.join(art.api, "harness.config.project.local.json"),
+      ]) {
+        const before = fs.existsSync(file) ? fs.readFileSync(file) : null;
+        fs.writeFileSync(file, "{");
+        assertBlocked(config("api"), new RegExp(`${file} is unreadable JSON`));
+        if (before) fs.writeFileSync(file, before);
+        else fs.rmSync(file);
+      }
+
+      const registry = path.join(root, "seh.workspace.json");
+      const registered = fs.readFileSync(registry);
+      fs.writeFileSync(registry, "{");
+      for (const cwd of [root, api]) {
+        assertBlocked(runScript("config", [], { cwd }), /seh\.workspace\.json is unreadable JSON/);
+      }
+      fs.writeFileSync(registry, registered);
+
+      fs.rmSync(path.join(root, "harness.config.json"));
+      for (const name of ["api", "web"]) {
+        assertBlocked(config(name), new RegExp(`${path.join(root, "harness.config.json")} is missing`));
+      }
+    });
+  });
+
+  test("the git scripts read the composed config, once, and ignore one from the environment", () => {
+    withArtifacts(({ root, api, web, art }) => {
+      writeFile(root, "harness.config.local.json", JSON.stringify({ agents: { git: { push: false } } }));
+      writeConfig(root, { commitTrailer: "Team-Trailer: yes", reportChange: false });
+      const env = { SEH_CONFIG_JSON: JSON.stringify({ agents: { baseBranch: "" } }), SEH_CONFIG_LOADED: "1" };
+      const wt = assertOk(runScript("start-task", [`api/${TASK}`], { cwd: root, env })).fields.worktree;
+      writeFile(wt, "src.js", "code\n");
+      assertOk(runScript("commit-task", [TASK, "--", "src.js"], { cwd: wt, env }));
+      assert.match(git(wt, ["log", "-1", "--format=%B"]).stdout, /^Team-Trailer: yes$/m);
+      assertUnchanged(runScript("record-change", [TASK, "--text", "add login"], { cwd: art.api, env }), { report: "disabled" });
+      assert.equal(exists(art.api, "CHANGELOG.md"), false);
+
+      // Counts the compositions one run of push-task starts.
+      const bin = path.join(root, ".bin");
+      countCompositions(bin);
+      const counted = { ...env, PATH: `${bin}${path.delimiter}${process.env.PATH}` };
+      assertUnchanged(composesOnce(bin, () => runScript("push-task", [TASK], { cwd: wt, env: counted })), { git: "push disabled" });
+      writeFile(wt, "src.js", "more\n");
+      assertOk(composesOnce(bin, () => runScript("commit-task", [TASK, "--", "src.js"], { cwd: wt, env: counted })));
+
+      assertOk(runScript("start-task", ["002-y"], { cwd: art.api }));
+      assert.match(git(api, ["branch", "--list", "002-y"]).stdout, /002-y/);
+      const before = [art.api, art.web].map((dir) => tree(dir));
+      const untouched = [repoState(api), repoState(web)];
+      assertBlocked(runScript("start-task", ["--project", "web", "003-z"], { cwd: art.api }), /acting project is api, not web/);
+      assert.deepEqual([repoState(api), repoState(web)], untouched);
+      writeFile(art.api, "harness.config.project.json", JSON.stringify({ agents: { baseBranch: BASES.api, harnesses: [] } }));
+      const state = [repoState(api), repoState(web)];
+      assertBlocked(
+        runScript("start-task", ["api/004-x"], { cwd: root }),
+        /harness\.config\.project\.json: agents\.harnesses belongs in .*harness\.config\.json/
+      );
+      assert.deepEqual([repoState(api), repoState(web)], state);
+      assert.deepEqual([art.api, art.web].map((dir) => tree(dir)), before);
+    });
+  });
+
+  test("a missing base branch names the project file, not the shared one", () => {
+    withArtifacts(({ root, art }) => {
+      writeProjectConfig(art.api, {});
+      assertBlocked(runScript("start-task", [`api/${TASK}`], { cwd: root }), /baseBranch is missing from harness\.config\.project\.json/);
     });
   });
 
@@ -287,11 +489,11 @@ describe("artifacts: other scripts", () => {
   test("record-change writes the artifacts changelog, from the root and from an artifacts dir", () => {
     withArtifacts(({ root, api, art }) => {
       assertOk(runScript("record-change", ["--project", "api", "003-c", "--text", "one"], { cwd: root }));
-      assertOk(runScript("record-change", ["--project", "api", "004-d", "--text", "two"], { cwd: art.web }));
+      assertOk(runScript("record-change", ["004-d", "--text", "two"], { cwd: art.api }));
       assert.match(read(art.api, "CHANGELOG.md"), /two[\s\S]*one/);
       assert.equal(exists(art.web, "CHANGELOG.md"), false);
       assert.equal(read(api, "CHANGELOG.md"), "# api releases\n");
-      assertBlocked(runScript("record-change", ["005-e", "--text", "t"], { cwd: art.api }), /no project selected/);
+      assertBlocked(runScript("record-change", ["005-e", "--text", "t"], { cwd: path.join(root, ARTIFACTS) }), /no project selected/);
     });
   });
 
@@ -314,32 +516,94 @@ describe("artifacts: other scripts", () => {
     }, { web: { git: { worktree: false, commit: true, push: true, pr: true } } });
   });
 
-  test("jira reads config, credentials and the local spec from the artifacts dir", () => {
+  test("jira uses the composed tracker, the user's login and the credentials of the artifacts dir", () => {
     withArtifacts(({ root, api, art }) => {
-      writeConfig(art.api, {
-        baseBranch: BASES.api,
+      writeConfig(root, {
         tracker: {
+          kind: "jira",
           url: "https://jira.example.test",
-          user: "u@example.test",
-          projectKey: "QX",
-          write: { create: true, spec: false, prompt: false, log: false, status: true },
-          fields: { spec: "description", prompt: "description", log: "comment" },
-          fetchFields: [],
-          statuses: {},
+          user: "team@example.test",
+          projectKey: "TEAM",
+          write: { create: true, spec: true, prompt: false, log: false, status: true },
+          issueTypes: { feature: "Story", bug: "Bug" },
+          fields: { spec: "customfield_101", prompt: "description", log: "comment" },
+          fetchFields: ["customfield_707"],
+          statuses: { done: "Done", inReview: "Reviewing" },
         },
       });
+      writeProjectConfig(art.api, { baseBranch: BASES.api, tracker: { projectKey: "QX", statuses: { done: "Shipped" } } });
+      writeFile(art.api, "harness.config.project.local.json", '{"agents":{"tracker":{"user":"me@example.test"}}}');
       writeFile(art.api, "harness.credentials.local.json", '{"jiraToken":"t"}\n');
       writeFile(art.api, SPEC, spec("queued", "tracker: QX-77\n"));
-      // A credentials file in the project must not stand in for the missing one.
       const bin = path.join(root, ".bin");
-      writeFile(bin, "curl", `#!/bin/sh\nfor a in "$@"; do printf '%s\\n' "$a"; done >> ${JSON.stringify(path.join(bin, "argv"))}\nexit 1\n`);
-      fs.chmodSync(path.join(bin, "curl"), 0o755);
-      const env = { PATH: `${bin}${path.delimiter}${process.env.PATH}` };
-      assertBlocked(runScript("jira", ["get", TASK], { cwd: api, env }), /request failed/);
-      assert.match(read(bin, "argv"), /\/issue\/QX-77/);
+      stubCurl(bin);
+      countCompositions(bin);
+      const jira = (args, reply) =>
+        composesOnce(
+          bin,
+          () => runScript("jira", args, { cwd: api, env: { PATH: `${bin}${path.delimiter}${process.env.PATH}`, SEH_REPLY: reply } }),
+          args.join(" ")
+        );
+
+      assertUnchanged(jira(["transition", "QX-77", "done"], '{"fields":{"status":{"name":"Shipped"}}}'), { status: "Shipped" });
+      assert.match(read(bin, "urls"), /^https:\/\/jira\.example\.test\/rest\/api\/3\/issue\/QX-77/);
+      assert.match(read(bin, "config"), /me@example\.test:t/);
+      assertUnchanged(jira(["transition", "QX-77", "inReview"], '{"fields":{"status":{"name":"Reviewing"}}}'), { status: "Reviewing" });
+      assertOk(jira(["create", "--type", "feature", "--title", "T"], '{"key":"QX-9"}'));
+      assert.equal(JSON.parse(read(bin, "body")).fields.project.key, "QX");
+      jira(["get", TASK], "{}");
+      assert.match(read(bin, "urls"), /\/issue\/QX-77\?fields=\S*customfield_101,customfield_707$/m);
+      writeFile(art.api, "body.md", "text\n");
+      assertOk(jira(["set", "QX-77", "spec", "--file", path.join(art.api, "body.md")], "{}"), { location: "customfield_101" });
+      assert.deepEqual(Object.keys(JSON.parse(read(bin, "body")).fields), ["customfield_101"]);
+
+      // A credentials file in the project must not stand in for the missing one.
       fs.rmSync(path.join(art.api, "harness.credentials.local.json"));
       writeFile(api, "harness.credentials.local.json", '{"jiraToken":"t"}\n');
-      assertBlocked(runScript("jira", ["get", TASK], { cwd: api, env }), /token is missing/);
+      assertBlocked(jira(["get", TASK], "{}"), /token is missing/);
+    });
+  });
+
+  test("ado uses the composed tracker", () => {
+    withArtifacts(({ root, api, art }) => {
+      writeConfig(root, {
+        tracker: {
+          kind: "ado",
+          organizationUrl: "https://ado.example.test/org",
+          project: "Team",
+          write: { create: true, spec: true, prompt: true, log: true, status: true },
+          workItemTypes: { feature: "User Story" },
+          fields: { spec: "Custom.Spec", prompt: "Custom.Prompt", log: "comment" },
+          fetchFields: ["Custom.Extra"],
+          statuses: { done: "Done" },
+        },
+      });
+      writeProjectConfig(art.api, { baseBranch: BASES.api, tracker: { project: "Api", statuses: { done: "Shipped" } } });
+      writeFile(art.api, "harness.credentials.local.json", '{"adoPat":"t"}\n');
+      const bin = path.join(root, ".bin");
+      stubCurl(bin);
+      countCompositions(bin);
+      const ado = (args, reply) =>
+        composesOnce(
+          bin,
+          () => runScript("ado", args, { cwd: api, env: { PATH: `${bin}${path.delimiter}${process.env.PATH}`, SEH_REPLY: JSON.stringify(reply) } }),
+          args.join(" ")
+        );
+
+      assertUnchanged(ado(["transition", "12", "done"], { fields: { "System.State": "Shipped" } }), { status: "Shipped" });
+      assert.match(read(bin, "urls"), /^https:\/\/ado\.example\.test\/org\/Api\/_apis\/wit\/workitems\/12\?/);
+
+      const item = { id: 12, fields: { "Custom.Prompt": "do it", "Custom.Extra": "x7" }, comments: [{ text: "noted" }] };
+      const got = ado(["get", "12"], item);
+      assert.match(got.stdout, /^Custom\.Extra: x7$/m, got.stdout);
+      assert.match(got.stdout, /do it[\s\S]*noted/);
+      assert.match(read(bin, "urls"), /\?fields=\S*Custom\.Spec,Custom\.Prompt,Custom\.Extra&/);
+
+      writeFile(art.api, "body.md", "text\n");
+      assertOk(ado(["set", "12", "spec", "--file", path.join(art.api, "body.md")], {}), { location: "Custom.Spec" });
+      assert.equal(JSON.parse(read(bin, "body"))[0].path, "/fields/Custom.Spec");
+      assertOk(ado(["create", "--type", "feature", "--title", "T"], { id: 9 }), { id: "9" });
+      assert.match(read(bin, "urls"), /\/Api\/_apis\/wit\/workitems\/%24User%20Story\?/);
     });
   });
 
@@ -392,7 +656,7 @@ describe("artifacts: the registry", () => {
   test("commit false alone, and a missing dir, are accepted", () => {
     withArtifacts(({ root }) => {
       writeFile(root, "seh.workspace.json", JSON.stringify({ artifacts: { commit: false }, projects: DIRS }));
-      writeConfig(path.join(root, "projects", "api"), { baseBranch: "from-default-dir" });
+      writeProjectConfig(path.join(root, "projects", "api"), { baseBranch: "from-default-dir" });
       const r = runScript("config", ["get", "agents.baseBranch", "--project", "api"], { cwd: root });
       assert.equal(r.stdout.trim(), "from-default-dir", r.stdout);
     });

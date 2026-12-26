@@ -23,6 +23,8 @@ On the **first** member in a project, the skill also asks (once):
 - Consult threshold: `any` (every user-visible change) / `significant` (default — hard to reverse, or changes how the product is used) / `broad` (new module, onboarding, pricing, navigation rebuild). Written as `agents.brainstorm.consult`.
 - One model **per host** for every persona turn **and** the facilitator (suggest that host’s `modelSuggest.brainstorm`). No per-persona model. Written as `agents.brainstorm.model` (a map keyed by host `id`). A legacy string is migrated the same way as role models.
 
+In a [separate seh repo](setup.md#config-files) `members` are in the project's `harness.config.project.json`, the model is in the shared `harness.config.json` (or your root local file), and `consult` goes where you pick.
+
 **App context** is `<brainstormDir>/app-context.md` in every `brainstormDir`, built from the repo (product line, `agents.docs`, README). Gaps: one question at a time; write only after you confirm the file. A consult without a ready app context stops.
 
 ## How a round collects opinions

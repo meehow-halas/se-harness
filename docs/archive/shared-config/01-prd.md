@@ -24,12 +24,12 @@ Q1–Q20, tabela **Podział kluczy** i **Kontrakt dla sehd** z `README.md`.
 
 ## Acceptance criteria
 
-- [ ] PRD opisuje grupy kluczy i wskazuje tabelę w `references/harness.config.md` jako jedyną; sama tabela powstaje w etapie 02.
-- [ ] PRD opisuje kolejność, usuwanie trackera, brak każdego z plików i stary plik.
-- [ ] PRD podaje kolejność wykrywania i to, że root z `artifacts` nigdy nie jest projektem.
-- [ ] Wpis w Deferred dotyczy tylko workspace bez `artifacts`.
-- [ ] Opis pojedynczego projektu i workspace bez `artifacts` nie zmienia znaczenia.
-- [ ] Żadne zdanie PRD nie przeczy nowej podsekcji (przegląd `grep -n 'harness\.config\|generatedFrom\|shared' docs/prd.md`).
+- [x] PRD opisuje grupy kluczy i wskazuje tabelę w `references/harness.config.md` jako jedyną; sama tabela powstaje w etapie 02.
+- [x] PRD opisuje kolejność, usuwanie trackera, brak każdego z plików i stary plik.
+- [x] PRD podaje kolejność wykrywania i to, że root z `artifacts` nigdy nie jest projektem.
+- [x] Wpis w Deferred dotyczy tylko workspace bez `artifacts`.
+- [x] Opis pojedynczego projektu i workspace bez `artifacts` nie zmienia znaczenia.
+- [x] Żadne zdanie PRD nie przeczy nowej podsekcji (przegląd `grep -n 'harness\.config\|generatedFrom\|shared' docs/prd.md`).
 
 ## Verification
 

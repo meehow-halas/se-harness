@@ -11,8 +11,13 @@ const { git, withTempDir, writeFile } = require("./helpers");
 const BASES = { api: "trunk-a", web: "mainline-w" };
 const DIRS = { api: "api", web: "apps/web" };
 
-function writeConfig(dir, agents) {
-  writeFile(dir, "harness.config.json", `${JSON.stringify({ agents }, null, 2)}\n`);
+function writeConfig(dir, agents, file = "harness.config.json") {
+  writeFile(dir, file, `${JSON.stringify({ agents }, null, 2)}\n`);
+}
+
+// The project file of a workspace with artifacts, in the artifacts dir <dir>.
+function writeProjectConfig(dir, agents) {
+  writeConfig(dir, agents, "harness.config.project.json");
 }
 
 function initProject(dir, base, agents = {}) {
@@ -73,9 +78,10 @@ function withArtifacts(run, agents = {}, artifacts = {}) {
       git(dir, ["add", "."]);
       git(dir, ["commit", "-m", "init"]);
       art[name] = path.join(root, ARTIFACTS, name);
-      writeConfig(art[name], { baseBranch: BASES[name], ...agents[name] });
+      writeProjectConfig(art[name], { baseBranch: BASES[name], ...agents[name] });
     }
     writeFile(root, "seh.workspace.json", `${JSON.stringify({ artifacts: { dir: ARTIFACTS, ...artifacts }, projects: DIRS })}\n`);
+    writeConfig(root, {});
     writeFile(root, ".gitignore", Object.values(DIRS).map((d) => `/${d}/\n`).join(""));
     git(root, ["add", "."]);
     git(root, ["commit", "-m", "seh"]);
@@ -104,4 +110,5 @@ module.exports = {
   withArtifacts,
   withWorkspace,
   writeConfig,
+  writeProjectConfig,
 };
