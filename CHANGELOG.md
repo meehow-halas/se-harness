@@ -23,7 +23,7 @@ All notable changes to `se-harness` (`seh`). Format: [Keep a Changelog](https://
 
 ### Changed
 
-- `/<prefix>setit` offers `/<prefix>moveit` for a project that has a `harness.config.json`, also one with its own `.seh/`, with one start screen for `git init`, `commit` / `push` and the move; writes the ignore lines before the registry; switches a workspace with files in the projects to a separate seh repo (formerly refused); finishes a started move first; and, when the old configs answer everything, asks one table question instead of the interview.
+- `/<prefix>setit` offers `/<prefix>moveit` for a project that has a `harness.config.json`, also one with its own `.seh/`, with one start screen for `git init`, `commit` / `push` and the move; writes the ignore lines before the registry, also for a project left out of the move; switches a workspace with files in the projects to a separate seh repo (formerly refused); finishes a started move first; and, when the old configs answer everything, asks one table question instead of the interview.
 - The setup skill `setit-se` is now `setit`: the command `/<prefix>setit-se` is `/<prefix>setit`, with no alias. `seh install` removes the old skill and command file and says so; `seh uninstall` removes both names, and setup drops the old OMP aliases. After the update, run `/<prefix>setit`.
 - `set-status "in progress"` also accepts `implemented` and `in review` when the log has an open change. `implemented` and `done` need evidence later than the newest change row.
 - `/<prefix>planit` takes a correction to an existing task and passes its worktree to the Architect; a finished task is offered as a new one.

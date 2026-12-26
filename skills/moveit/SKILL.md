@@ -80,7 +80,7 @@ Its `next:` says where to go on: `copy` → step 5, `clean` → steps 6–8, `un
 
 ## 5. Copy, without another question
 
-First the root ignore lines of every project being moved (`/{{prefix}}setit` → **Set up**: the tracked check, then the lines). Then per project:
+First the root ignore lines of every project being moved and of every one left out, so that `git add -A` here cannot take its code (`/{{prefix}}setit` → **Set up**: the tracked check, then the lines). Then per project:
 
 ```text
 .seh/scripts/move-artifacts copy <dir> <art> [--closed <task>]...
