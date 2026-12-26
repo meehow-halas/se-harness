@@ -38,14 +38,14 @@ Q2, Q7, Q10–Q13, Q18, Q20.
 
 ## Acceptance criteria
 
-- [ ] Strażnik opisuje jedno porównanie wersji na workspace i brak pliku jednego projektu, który nie zatrzymuje innych.
-- [ ] Każdy skill, który zapisuje config (`grillit`, `learnthelesson`, agenci przy mapowaniu trackera), ma wskazany plik i sposób zapisu w repo seh.
-- [ ] `learnthelesson` mówi, w którym pliku szukać reguły roli przy zmianie i usuwaniu, ostrzega przed zmianą wspólnej i zapisuje wspólny plik raz.
-- [ ] Szablony `AGENTS.*` w wariancie `projects` nie zmieniają treści.
-- [ ] Przewodnik pokazuje oba pliki zespołu i oba lokalne, kolejność, przykład nadpisania i `"tracker": null`.
-- [ ] Żadne trafienie z punktu 9 nie przeczy PRD.
-- [ ] `AGENTS.md` ma regułę `File format:`, a wpis 3.7.0 ją stosuje.
-- [ ] `package.json` i `CHANGELOG.md` mają 3.7.0, jeden wpis.
+- [x] Strażnik opisuje jedno porównanie wersji na workspace i brak pliku jednego projektu, który nie zatrzymuje innych.
+- [x] Każdy skill, który zapisuje config (`grillit`, `learnthelesson`, agenci przy mapowaniu trackera), ma wskazany plik i sposób zapisu w repo seh.
+- [x] `learnthelesson` mówi, w którym pliku szukać reguły roli przy zmianie i usuwaniu, ostrzega przed zmianą wspólnej i zapisuje wspólny plik raz.
+- [x] Szablony `AGENTS.*` w wariancie `projects` nie zmieniają treści.
+- [x] Przewodnik pokazuje oba pliki zespołu i oba lokalne, kolejność, przykład nadpisania i `"tracker": null`.
+- [x] Żadne trafienie z punktu 9 nie przeczy PRD.
+- [x] `AGENTS.md` ma regułę `File format:`, a wpis 3.7.0 ją stosuje.
+- [x] `package.json` i `CHANGELOG.md` mają 3.7.0, jeden wpis.
 
 ## Verification
 

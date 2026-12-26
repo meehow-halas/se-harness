@@ -46,6 +46,8 @@ It is stored where it works best for its purpose:
 | UX | `docs/designs/ux-conventions.md` |
 | One-off decision of a single pull request | Not a lesson: nothing is written |
 
+In a [separate seh repo](setup.md#config-files) a new role rule goes to the project's `harness.config.project.json`, or to the shared `harness.config.json` when it applies to every project. Changing or removing a shared rule affects every project.
+
 ## Files
 
 `docs/lessons/` is the source of truth:

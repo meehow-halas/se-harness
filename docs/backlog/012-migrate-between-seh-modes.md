@@ -7,7 +7,7 @@ tags: [setup, workspace, artifacts, migration]
 ---
 
 ## Context
-Zaparkowane: nowy zakres, poza planem `docs/shared-config/`.
+Zaparkowane: nowy zakres, poza planem `docs/archive/shared-config/`.
 
 ## Problem / goal
 Nie ma automatycznej migracji między seh w projekcie a osobnym repo seh wyżej. Projekt → osobne repo to ręczne przenoszenie (setup tylko wypisuje pliki), powrót nie ma obsługi ani instrukcji.

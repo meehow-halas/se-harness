@@ -8,6 +8,8 @@
 
 Which tracker is active is in `harness.config.json`. If `agents.tracker` is present, its `kind` (`jira` or `ado`) is the active tracker; a config without `kind` is Jira. If it is absent, the files tracker is active.
 
+In a [separate seh repo](setup.md#config-files) the team's tracker is in the shared `harness.config.json`, and a project file says what differs: nothing (`{}`), its own values, another tracker, or `null` for none. Removing it asks: one project (`"tracker": null`) or all (the shared block and every project's entry). A mapping added during work goes to the project file.
+
 Switching trackers does **not** migrate. Connect Jira or Azure DevOps → new work follows the write actions; leftover files of tasks not [bound](#binding) to an item stay as they are. Remove the tracker → new work is files only; existing tickets are not copied into files.
 
 `CHANGELOG.md` (when [on](setup.md#change-record)) and code stay in git with every tracker. Settled brainstorm records stay under `docs/brainstorm/` (not a task tracker).

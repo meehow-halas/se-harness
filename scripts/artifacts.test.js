@@ -343,6 +343,13 @@ describe("artifacts: config", () => {
     });
   });
 
+  test("a missing base branch names the project file, not the shared one", () => {
+    withArtifacts(({ root, art }) => {
+      writeProjectConfig(art.api, {});
+      assertBlocked(runScript("start-task", [`api/${TASK}`], { cwd: root }), /baseBranch is missing from harness\.config\.project\.json/);
+    });
+  });
+
   for (const where of ["project", "artifacts"]) {
     test(`a local file in the ${where} dir is refused`, () => {
       withArtifacts(({ api, art }) => {

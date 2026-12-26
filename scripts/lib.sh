@@ -577,7 +577,7 @@ read_base_branch() {
   _rc=0
   SEH_BASE_BRANCH=$(_extract_base_branch "$_cfg") || _rc=$?
   if [ "$_rc" -ne 0 ]; then
-    blocked "agents.baseBranch is missing from harness.config.json" "run /{{prefix}}setit-se and set the base git branch"
+    blocked "agents.baseBranch is missing from ${_cfg##*/}" "run /{{prefix}}setit-se and set the base git branch"
   fi
   if [ -z "$SEH_BASE_BRANCH" ]; then
     unchanged "git: disabled"

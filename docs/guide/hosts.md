@@ -73,7 +73,7 @@ When the session runs in seh-desktop with orchestration on, the fan-out skills s
 
 ## Models per host
 
-`agents.roles.<role>.model` is a map keyed by host `id`, not one string per role:
+`agents.roles.<role>.model` is a map keyed by host `id`, not one string per role (in a [separate seh repo](setup.md#config-files) it is in the shared config file; your root local file may override it):
 
 ```text
 "architect": { "model": { "claude-code": "opus", "cursor": "cursor-grok-4.6-medium", "opencode": "anthropic/claude-opus-5-5" } }
