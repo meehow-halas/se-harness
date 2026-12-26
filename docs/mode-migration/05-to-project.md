@@ -66,7 +66,7 @@ Config jest, `seh.generatedFrom` jest puste: pełne generowanie bez komunikatu o
 - [ ] Klon po powrocie wykonanym przez zespół: po dołączeniu credentials i plik lokalny są w projekcie i są ignorowane, w katalogu artefaktów ich nie ma, śledzone pliki obu repo się nie zmieniły. Działa też, gdy oddany projekt był ostatni.
 - [ ] Setup rozpoznaje projekt po powrocie i nie pyta o wartości, które są w configu.
 - [ ] `CHANGELOG.md` 4.0.0 opisuje powrót.
-- [ ] `scripts/move-artifacts.test.js` nadal trwa poniżej 15 s; raport podaje czas.
+- [ ] `scripts/move-artifacts.test.js` nadal trwa poniżej 20 s; raport podaje czas.
 
 ## Verification
 

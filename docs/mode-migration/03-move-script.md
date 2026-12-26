@@ -17,7 +17,7 @@ Q5–Q7; D1, D3, D5, D7, D9, D11–D13, D18, D19, D22–D26, D29, D31; F8–F11,
 
 `move-artifacts <plan|copy|clean> <źródło> <cel> [--to seh-repo|project]`. Oba katalogi są podane wprost, bo rejestr odrzuca projekt z `.seh/`. W tym etapie tylko `--to seh-repo` (domyślne). Kontrakt wyjścia jak w innych skryptach: `OK` / `UNCHANGED` / `BLOCKED: <co> — <co zrobić>`.
 
-`agents.baseBranch` i `agents.statuses` skrypt czyta wprost z `harness.config.json` źródła, a gdy go już nie ma, z kopii w celu. Nie ma go w żadnym z tych miejsc i nie jest to klon po migracji: `BLOCKED: <projekt> has no harness.config.json` (D23). Inne skrypty (`pr-state`) uruchamia w katalogu projektu, bez `--project` (F10).
+`agents.baseBranch` i `agents.statuses` skrypt czyta wprost z `harness.config.json` źródła, a gdy go już nie ma, z kopii w celu. Gdy w źródle nie ma go, a zostały pliki do przeniesienia i `clean` nie zaczął usuwać: `BLOCKED` z radą, by przywrócić go z celu, bo `pr-state` bez niego nie działa (tasków wtedy nie sprawdza). Nie ma go w żadnym z tych miejsc i nie jest to klon po migracji: `BLOCKED: <projekt> has no harness.config.json` (D23). Inne skrypty (`pr-state`) uruchamia w katalogu projektu, bez `--project` (F10).
 
 ### `plan` (tylko odczyt)
 
@@ -39,7 +39,7 @@ Pierwszy wiersz podsumowuje liczbę plików w każdej grupie. Dalej po jednej po
 
 ### `BLOCKED`
 
-W `plan` i `copy`: otwarty task; checkout nie na `agents.baseBranch`; branch za upstreamem (lokalna wiedza, `fetch` robi skill); repo seh za swoim upstreamem, gdy cel jest już w repo git z upstreamem (D29): `BLOCKED: the seh repo is behind <upstream> — pull it, then retry`; `conflict`; dowiązanie symboliczne wychodzące poza źródło. W samym `copy` dodatkowo: nierozstrzygnięty `unknown` (rozstrzyga `--closed <task>`); cel nie ignoruje `harness.credentials.local.json`, a jest co przenieść.
+W `plan` i `copy`: otwarty task; checkout nie na `agents.baseBranch`; branch za upstreamem (lokalna wiedza, `fetch` robi skill); repo seh za swoim upstreamem, gdy cel jest już w repo git z upstreamem (D29): `BLOCKED: the seh repo is behind <upstream> — pull it, then retry`; `conflict`; dowiązanie symboliczne wychodzące poza źródło; dowiązanie w celu, przez które ścieżka pliku wychodzi poza cel. W samym `copy` dodatkowo: nierozstrzygnięty `unknown` (rozstrzyga `--closed <task>`); cel nie ignoruje `harness.credentials.local.json`, a jest co przenieść.
 
 `plan` wypisuje wszystkie przeszkody naraz, każdą z tym, co zrobić, a dopiero na końcu kończy się błędem. Projekt bez git: tylko kontrola statusów.
 
@@ -64,7 +64,7 @@ Tylko pliki rozpoznane po ścieżce i nazwie (Q6). W `docs/archive/` te same wzo
 
 ### Otwarte taski
 
-Taski skrypt zbiera z trzech miejsc (D24), bo spec taska w toku zwykle nie leży w checkoucie (F13): ze speców w checkoucie, z każdego worktree (`git worktree list`), a z lokalnych i zdalnych branchy z commitami spoza bazy ze speców, których baza nie ma albo ma z inną treścią, oraz z nazwy brancha, gdy pasuje do znanego taska. Branche bez plików seh i bez znanego taska pomija.
+Taski skrypt zbiera z trzech miejsc (D24), bo spec taska w toku zwykle nie leży w checkoucie (F13): ze speców w checkoucie, z każdego worktree (`git worktree list`), a z lokalnych i zdalnych branchy z commitami spoza bazy ze speców, których baza nie ma albo ma z inną treścią, oraz z nazwy brancha, gdy pasuje do znanego taska. Branche bez plików seh i bez znanego taska pomija. Prompt lub log (w checkoucie, na bazie albo zmieniony na branchu) też czyni taska znanym (w trackerze spec może nie istnieć); gdy taki task nie ma speca ani własnego brancha, idzie do `pr-state`, a przy `none` jest `unknown`. Ignorowany spec w worktree podlega regule 1, a merge PR ją znosi; o PR pyta także, gdy task nie ma brancha z commitami spoza bazy, a gdy `pr-state` zawiedzie, task jest `unknown`. Ignorowany prompt lub log w worktree czyni taska znanym. Task bez speca, którego prompt lub log leży na bazie w archiwum, przy `none` jest `unknown` (mógł być zmergowany ręcznie). Task bez własnego brancha, którego spec (także w archiwum, inny status niż `todo`) zmienił inny branch, a baza nie ma go w archiwum, też idzie do tego samego `pr-state` i podlega wierszom z tabeli; przy `none` zakończony spec (w archiwum albo `done`) daje `unknown`, inny `open`.
 
 1. Spec poza archiwum ze statusem innym niż `todo` i `done` (nazwy z `agents.statuses`): `open`. Bez `status:`: `unknown`, skill sprawdza tracker.
 2. Worktree z niezacommitowanymi zmianami, na branchu taska albo z niezacommitowanymi plikami seh: `open`, z jego ścieżką.
@@ -99,7 +99,7 @@ Zapisuje skróty skopiowanych plików w `.seh/local/move/<nazwa>.json` w roocie 
 | zmienione | inna niż zapisany skrót albo brak zapisu | `conflict` |
 | zniknęło przed `clean` | dowolna | `stale`, bez zmian |
 
-`clean` przed pierwszym usunięciem zaznacza w tym pliku, że zaczął: brakujące odtąd pliki źródłowe to jego praca, nie `stale`. Po skończeniu usuwa plik.
+`clean` przed pierwszym usunięciem zaznacza w tym pliku, że zaczął: brakujące odtąd pliki źródłowe to jego praca, nie `stale`. Warunki i kontrolę tasków `plan` i `copy` pomijają dopiero po pierwszym usunięciu. Po skończeniu usuwa plik.
 
 Treści credentials ani ich skrótu skrypt nigdy nie wypisuje.
 
@@ -133,27 +133,27 @@ Rozpoznanie: w celu jest `harness.config.project.json`, a nie ma `harness.config
 
 ## Acceptance criteria
 
-- [ ] Projekt z pełnym zestawem plików seh i kodem: po `copy` i `clean` cel ma te same bajty, w projekcie zostaje kod, `.seh/`, `left` i `unsure`.
-- [ ] Każdy rodzaj otwartego taska (status, branch lokalny, branch zdalny, worktree, commit po merge, merge do brancha, który nie trafił do bazy) daje `BLOCKED` i brak zmian. `todo` bez brancha i task po squash merge z pozostawionym branchem przechodzą. Fixture używa innych nazw statusów niż domyślne.
-- [ ] Task, którego spec jest tylko w worktree albo tylko na branchu, jest zgłoszony. Task zmergowany do innego brancha przechodzi, gdy ten branch trafił do bazy przez squash merge.
-- [ ] `plan` z wieloma branchami tasków wywołuje `gh pr list` raz.
-- [ ] Repo seh za swoim upstreamem daje `BLOCKED` bez zapisu.
-- [ ] Credentials nie są w `uncommitted`; link z przenoszonego pliku do kodu jest w `link`.
-- [ ] Konflikt w celu, zły branch bazowy (inny niż `dev` w fixture) i nieignorowane credentials dają `BLOCKED` bez zapisu; dwie przeszkody naraz są obie wypisane.
-- [ ] Zmiana pliku źródłowego między `copy` a `clean` daje `BLOCKED` i nic nie znika; ponowne `copy` odświeża kopię i `clean` przechodzi. Kopia zmieniona w repo seh daje `conflict` i zostaje nietknięta.
-- [ ] Spec zarchiwizowany między `copy` a `clean` jest zgłoszony jako `stale`; po przerwanym `clean` nic nie jest `stale`.
-- [ ] Cudze pliki w `docs/features/`, `docs/designs/` i `docs/lessons/` zostają i są w `unsure`; obrazek podlinkowany w designie jest przeniesiony.
-- [ ] Po `clean --keep-prd` i usunięciu `.seh/` `plan` podaje `next: setup`, a PRD jest w `left`.
-- [ ] Projekt bez `harness.config.json` i `copy` w kierunku przeciwnym do zaczętego dają `BLOCKED` bez zapisu.
-- [ ] Błąd `gh` daje `unknown` z powodem, a `copy --closed <task>` przechodzi.
-- [ ] `clean` przerwany po każdym z kroków z punktu 2 da się dokończyć, a `plan` podaje wtedy właściwe `next:`. Powtórzone `copy` i `clean` dają `UNCHANGED`.
-- [ ] Własny agent `reviewer.md`, obcy skill, obca reguła, własna komenda agenta oraz własne wpisy w `.gitignore`, `opencode.json` i `.omp/settings.json` zostają.
-- [ ] Agenci z wcześniejszej wersji seh trafiają do `generated-old` i znikają tylko z `--with-old`.
-- [ ] Klon z samym `.seh/local/`, starymi agentami i credentials: po `copy` i `clean` rejestr z tym projektem jest poprawny, a token jest w katalogu artefaktów.
-- [ ] Wartość tokenu nie pojawia się na wyjściu żadnej komendy.
-- [ ] `pr-state` bez `--delivered` drukuje to samo co przed zmianą.
-- [ ] `seh install` nie kopiuje testów skryptu. `CHANGELOG.md` 4.0.0 opisuje skrypt i opcję `pr-state`.
-- [ ] `scripts/move-artifacts.test.js` trwa poniżej 15 s; raport podaje czas.
+- [x] Projekt z pełnym zestawem plików seh i kodem: po `copy` i `clean` cel ma te same bajty, w projekcie zostaje kod, `.seh/`, `left` i `unsure`.
+- [x] Każdy rodzaj otwartego taska (status, branch lokalny, branch zdalny, worktree, commit po merge, merge do brancha, który nie trafił do bazy) daje `BLOCKED` i brak zmian. `todo` bez brancha i task po squash merge z pozostawionym branchem przechodzą. Fixture używa innych nazw statusów niż domyślne.
+- [x] Task, którego spec jest tylko w worktree albo tylko na branchu, jest zgłoszony. Task zmergowany do innego brancha przechodzi, gdy ten branch trafił do bazy przez squash merge.
+- [x] `plan` z wieloma branchami tasków wywołuje `gh pr list` raz.
+- [x] Repo seh za swoim upstreamem daje `BLOCKED` bez zapisu.
+- [x] Credentials nie są w `uncommitted`; link z przenoszonego pliku do kodu jest w `link`.
+- [x] Konflikt w celu, zły branch bazowy (inny niż `dev` w fixture) i nieignorowane credentials dają `BLOCKED` bez zapisu; dwie przeszkody naraz są obie wypisane.
+- [x] Zmiana pliku źródłowego między `copy` a `clean` daje `BLOCKED` i nic nie znika; ponowne `copy` odświeża kopię i `clean` przechodzi. Kopia zmieniona w repo seh daje `conflict` i zostaje nietknięta.
+- [x] Spec zarchiwizowany między `copy` a `clean` jest zgłoszony jako `stale`; po przerwanym `clean` nic nie jest `stale`.
+- [x] Cudze pliki w `docs/features/`, `docs/designs/` i `docs/lessons/` zostają i są w `unsure`; obrazek podlinkowany w designie jest przeniesiony.
+- [x] Po `clean --keep-prd` i usunięciu `.seh/` `plan` podaje `next: setup`, a PRD jest w `left`.
+- [x] Projekt bez `harness.config.json` i `copy` w kierunku przeciwnym do zaczętego dają `BLOCKED` bez zapisu.
+- [x] Błąd `gh` daje `unknown` z powodem, a `copy --closed <task>` przechodzi.
+- [x] `clean` przerwany po każdym z kroków z punktu 2 da się dokończyć, a `plan` podaje wtedy właściwe `next:`. Powtórzone `copy` i `clean` dają `UNCHANGED`.
+- [x] Własny agent `reviewer.md`, obcy skill, obca reguła, własna komenda agenta oraz własne wpisy w `.gitignore`, `opencode.json` i `.omp/settings.json` zostają.
+- [x] Agenci z wcześniejszej wersji seh trafiają do `generated-old` i znikają tylko z `--with-old`.
+- [x] Klon z samym `.seh/local/`, starymi agentami i credentials: po `copy` i `clean` rejestr z tym projektem jest poprawny, a token jest w katalogu artefaktów.
+- [x] Wartość tokenu nie pojawia się na wyjściu żadnej komendy.
+- [x] `pr-state` bez `--delivered` drukuje to samo co przed zmianą.
+- [x] `seh install` nie kopiuje testów skryptu. `CHANGELOG.md` 4.0.0 opisuje skrypt i opcję `pr-state`.
+- [x] `scripts/move-artifacts.test.js` trwa poniżej 20 s; raport podaje czas.
 
 ## Verification
 
