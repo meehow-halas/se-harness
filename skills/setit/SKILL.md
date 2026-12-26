@@ -39,6 +39,8 @@ These are the only two reasons for that stop. Check each with its own plain comm
 
 Git is optional. A project that is not a git repository is normal (git disabled, `agents.baseBranch` empty), never a `BLOCKED`. When a later step needs to know, probe git alone with `git rev-parse --is-inside-work-tree 2>/dev/null || echo no-git` and treat `no-git` as “git not detected”.
 
+**Started move (before step 3 and everything below).** A move of seh files is started, here in the root, when `.seh/local/move/<name>.json` exists, or when `<artifacts.dir, else projects>/<name>/harness.config.json` exists in a directory that is not a git repository of its own and either the registry has no `artifacts` key (or is missing) or it does not list `<name>`. Offer to finish it with `/{{prefix}}moveit <name>` (read `.seh/skills/moveit/SKILL.md` and follow it in this session) before any registry check and any question about that project. A yes is the consent to move. Then continue here. In a workspace switch, finish it as **Switching to a separate seh repo** says. A `seh.workspace.json` without `artifacts` in a root that is a git repository is a stopped switch even with none of these files: finish it the same way. A name with `.seh/local/move/<name>.excluded` was left out on purpose: say so in one line and go on.
+
 **Workspace check (before step 3).** One seh install can serve several projects. If `seh.workspace.json` exists here → **Workspace** → **Later run**. If it is missing, `harness.config.json` is missing, at least one first-level subdirectory is a git repository that is not a submodule of this one (**Detection** step 1), and this directory is either not in a git repository or the top level of its own one → **Workspace** → **Detection**. Otherwise, and when the user declines the workspace, continue with step 3: nothing in **Workspace** applies.
 
 3. If `harness.config.json` is **missing** → **First run**. If it is **present** → **Later run**.
@@ -443,14 +445,15 @@ Read the prefix from `.seh/PREFIX` (first line, may be empty). Copy these direct
 - `learnthelesson`
 - `testit`
 - `startit`
+- `moveit`
 
 Do **not** overwrite the install-owned `/{{prefix}}setit` skill from this copy step. If a listed template is missing, still copy the others; the copied stub (when present) stops with `BLOCKED:` until a later package fills the body.
 
-Cleanup in **each** `skillsDir`: delete a leftover `seh-feature` directory and the pre-prefix names `seh-setup`, `seh-planit`, `seh-doit`, `seh-checkit`, `seh-shipit`, `seh-brainstorm`. If `seh.generatedPrefix` in `harness.config.json` is set and differs from `.seh/PREFIX`, also delete the live directories made with that old prefix (only `setit`, `setit-se`, `planit`, `designit`, `doit`, `checkit`, `runit`, `shipit`, `scopeit`, `grillit`, `learnthelesson`, `testit`, `startit` with that prefix). Never delete a directory whose name is not on these lists. Do not leave aliases. After generating, set `seh.generatedPrefix` to the `.seh/PREFIX` value (empty string allowed). A prefix change alone (VERSION equal, `seh.generatedPrefix` different) also triggers this regeneration.
+Cleanup in **each** `skillsDir`: delete a leftover `seh-feature` directory and the pre-prefix names `seh-setup`, `seh-planit`, `seh-doit`, `seh-checkit`, `seh-shipit`, `seh-brainstorm`. If `seh.generatedPrefix` in `harness.config.json` is set and differs from `.seh/PREFIX`, also delete the live directories made with that old prefix (only `setit`, `setit-se`, `planit`, `designit`, `doit`, `checkit`, `runit`, `shipit`, `scopeit`, `grillit`, `learnthelesson`, `testit`, `startit`, `moveit` with that prefix). Never delete a directory whose name is not on these lists. Do not leave aliases. After generating, set `seh.generatedPrefix` to the `.seh/PREFIX` value (empty string allowed). A prefix change alone (VERSION equal, `seh.generatedPrefix` different) also triggers this regeneration.
 
 When the row has `skillHide` `frontmatter` (today Cursor, OpenCode, OMP), add frontmatter `disable-model-invocation: true` on each copied work-skill `SKILL.md` (not on `/{{prefix}}setit` and not on `learnthelesson`: it triggers on intent, so it stays model-invocable). The package templates may omit that field.
 
-**`invokePrefix`.** Templates in `.seh/` name what the user types as slash plus prefix plus name. On a row whose `invokePrefix` is set and is not `/` (today Codex: `$`), in every copied work-skill file and every generated agent file for that host, replace each such slash form (names: `setit`, `planit`, `designit`, `doit`, `checkit`, `runit`, `shipit`, `scopeit`, `grillit`, `learnthelesson`, `testit`, `startit`) with `<invokePrefix><prefix><name>`. Do not touch paths such as `.seh/scripts/…`. Rows without `invokePrefix`, or with `/`, get the text as is. In your own messages to the user use the same prefix for this session’s host. The `BLOCKED:` strings printed by `.seh/scripts/` keep `/`: when you relay one on such a host, say it with that host’s prefix.
+**`invokePrefix`.** Templates in `.seh/` name what the user types as slash plus prefix plus name. On a row whose `invokePrefix` is set and is not `/` (today Codex: `$`), in every copied work-skill file and every generated agent file for that host, replace each such slash form (names: `setit`, `planit`, `designit`, `doit`, `checkit`, `runit`, `shipit`, `scopeit`, `grillit`, `learnthelesson`, `testit`, `startit`, `moveit`) with `<invokePrefix><prefix><name>`. Do not touch paths such as `.seh/scripts/…`. Rows without `invokePrefix`, or with `/`, get the text as is. In your own messages to the user use the same prefix for this session’s host. The `BLOCKED:` strings printed by `.seh/scripts/` keep `/`: when you relay one on such a host, say it with that host’s prefix.
 
 **`skillHide` `openai-yaml`** (today Codex, which has no frontmatter switch). For each copied work skill write `<skillsDir>/<prefix><name>/agents/openai.yaml` with the stdout of `node .seh/references/codex-adapters.cjs openai-yaml` (`policy.allow_implicit_invocation: false`; `$<prefix><name>` still works). Not for `<prefix>setit` and not for `<prefix>learnthelesson` (it stays model-invocable). Rows without `skillHide` get nothing.
 
@@ -470,7 +473,7 @@ node .seh/references/omp-adapters.cjs settings .omp/settings.json --prefix <pref
 - Write nothing else into the command. The skill holds the procedure.
 - Rows with `commandsDir` `null` or missing get no command files.
 - Do not write or overwrite `<prefix>setit.md`. Install owns it.
-- Cleanup in **each** `commandsDir` follows the skill cleanup above. When `seh.generatedPrefix` differs from `.seh/PREFIX`, delete `<oldprefix><name>.md` for `planit`, `designit`, `doit`, `checkit`, `runit`, `shipit`, `scopeit`, `grillit`, `learnthelesson`, `testit`, `startit`. Never delete another file.
+- Cleanup in **each** `commandsDir` follows the skill cleanup above. When `seh.generatedPrefix` differs from `.seh/PREFIX`, delete `<oldprefix><name>.md` for `planit`, `designit`, `doit`, `checkit`, `runit`, `shipit`, `scopeit`, `grillit`, `learnthelesson`, `testit`, `startit`, `moveit`. Never delete another file.
 
 **Agent commands.** On a row with `agentCommands` `true` (today OMP: it has no own way to call an agent by name), also write `<commandsDir>/<role>.md` for each of the six roles (`architect`, `designer`, `critic`, `implementer`, `consultant`, `reviewer`; no prefix in the file name). For each role run from the project root:
 
@@ -583,18 +586,18 @@ Two variants, one per workspace:
 - **Files in the projects**: the registry has no `artifacts` key and the root is not a git repository. Each project repository holds its own seh files.
 - **Separate seh repo**: the registry has the `artifacts` key and the root is its own git repository, the **seh repo**. It holds every seh file; project repositories hold only code. **Separate seh repo** below changes the other subsections, and wins where they differ.
 
-Setup does not switch an existing workspace from one variant to the other: when asked, say so and change nothing.
+Asked to switch a workspace with files in the projects to a separate seh repo: **Switching to a separate seh repo**. The opposite switch of a whole workspace is refused: change nothing and say that projects return one by one with `/{{prefix}}moveit <name>`.
 
 **Template variants.** `AGENTS.workspace.md`, `AGENTS.project.md` and `project-pointer.md` in `.seh/references/` hold blocks from `<!-- variant: projects -->` or `<!-- variant: artifacts -->` to `<!-- /variant -->`. Keep the `projects` blocks for files in the projects and the `artifacts` blocks for a separate seh repo. Drop the other blocks and every marker line; text outside the blocks belongs to both.
 
 ### Detection
 
 1. For each first-level subdirectory (skip hidden ones), probe on its own: it is a candidate when `git -C <dir> rev-parse --show-toplevel 2>/dev/null` is that directory. Never `cd <dir> && git`. A git submodule of the root is not a candidate: leave out every path that `git config -f .gitmodules --get-regexp '\.path$'` lists in the root (no output or a failure: no submodules).
-2. Leave a candidate with its own `.seh/` out of the list and warn, one line each: `<dir> has its own seh install — it is not a workspace project`. If no candidate is left, say that no workspace can be made here and continue with the single-project flow.
+2. A candidate with its own `.seh/` and a `harness.config.json` stays on the list, marked `its seh files must move first`: it can only join a separate seh repo, and only after **Moving a project's files**. With files in the projects, leave it out and warn: `<dir> has its own seh install — it is not a workspace project`. Without `harness.config.json`, leave it out with that warning and advise `seh uninstall` there, after listing its seh files (**Leftovers**). If no candidate is left, say that no workspace can be made here and continue with the single-project flow.
 3. One question: show the list as `name → directory` (name = directory name) and offer the workspace. The user may accept, drop entries, rename a project, add a deeper repository by its path, or decline. Declined: go back to **Entry** step 3. What is offered depends on the root:
    - **Not a git repository**: the same question asks which variant: files in the projects, or a separate seh repo (this directory becomes a git repository with all seh files, and the project repositories get none).
    - **A git repository**: offer only the separate seh repo. Say that this repository then holds seh files only and its own code belongs to no project; when it has code of its own, suggest declining.
-4. Check every entry: the name has only letters, digits, `.`, `_`, `-`, starts with a letter or digit and is unique (a directory name that breaks this: ask for a name); the directory is relative to the root without `..`, unique, the top level of its own git repository, not a submodule of the root (step 1) and has no `.seh/`. Refuse an entry that breaks a rule, say which, and ask again.
+4. Check every entry: the name has only letters, digits, `.`, `_`, `-`, starts with a letter or digit and is unique (a directory name that breaks this: ask for a name); the directory is relative to the root without `..`, unique, the top level of its own git repository, not a submodule of the root (step 1) and has no `.seh/` (a candidate marked in step 2 keeps it until its files have moved). Refuse an entry that breaks a rule, say which, and ask again.
    Separate seh repo chosen: continue with **Separate seh repo** → **Set up** instead of step 5.
 5. Write `seh.workspace.json` from `.seh/references/seh.workspace.json`, for example `{ "projects": { "api": "api", "web": "apps/web" } }`. Then run `node .seh/scripts/workspace.cjs projects .`; a failure names the entry: fix it with the user before going on.
 6. Continue with **First run**.
@@ -683,7 +686,18 @@ A project's config is composed from four files. There is no full `harness.config
 
 #### Set up
 
-Replaces **Detection** step 5, for the entries that passed step 4.
+Replaces **Detection** step 5, for the entries that passed step 4. A project **to move** is one with a `harness.config.json` in its directory. First: the artifacts parent `projects/` must overlap no project directory (not equal, inside or containing); when it does, ask for another name for `artifacts.dir` and use it below.
+
+**Start screen.** The root has no registry yet and a project is to move: one question replaces steps 1 and 3 and the consent to move of `/{{prefix}}moveit`:
+
+```text
+New seh repo: <root>
+  git init: yes
+  seh commits and pushes its own files: yes / yes
+  move seh files of: app, web
+```
+
+No `git init` line when the root is already a git repo. Add the reminder that the team has closed and pushed its tasks and that other seh sessions in those projects are closed. It needs an explicit yes, or changes to these lines in the same reply; an empty reply is not a yes: ask again. `git init` runs only after the yes, and after `move-artifacts plan` of every project to move (`/{{prefix}}moveit` step 4).
 
 1. **Root repository.** Not a git repository yet: ask one yes / no question whether to run `git init` here, and run it only after a yes. No: ask again whether to keep the files in the projects (step 5 of **Detection**) or to decline the workspace.
 2. **Tracked project.** For each entry run `git ls-files --stage -- <dir>` in the root. Any output means the seh repo already tracks that directory (mode `160000`: as a gitlink), and an ignore line has no effect on tracked files. Stop:
@@ -694,21 +708,28 @@ Replaces **Detection** step 5, for the entries that passed step 4.
 
    Add that git needs `-f` as well while the entry is staged but not committed yet, and, on a first setup, that the user can instead run setup again and decline the workspace. Never run `git rm` on a project directory yourself, and write nothing before this check has passed for every entry.
 3. **Commit and push of the seh repo.** One question for both, both on by default (`ok`, `skip` or an empty reply keeps them): `commit` = seh commits its own files in the seh repo after each step of its work; `push` = it also pushes those commits. `push` needs `commit`: for a reply that turns off only `commit`, state that `push` goes off too. This is separate from `agents.git`, which is about the project repository. When `push` is on and `git remote get-url origin` fails in the root, say that commits stay local and pushing starts once an `origin` is added; do not add one.
-4. **Registry.** Write `seh.workspace.json` from `.seh/references/seh.workspace.json` plus the `artifacts` key with the answers:
+4. **Ignore files** in the root, for each project: the line `/<dir>/` in `.gitignore` and the line `!/<dir>/` in `.ignore` (without it, search from the root does not see the code). Create a missing file, add only a missing line, change no other line. `.gitignore` must also have `harness.credentials.local.json` (`seh install` writes it) and `harness.config.project.local.json` (add it); one line each covers every artifacts dir.
+5. **Moving a project's files** (below), for every project to move.
+6. **Registry.** Write `seh.workspace.json` from `.seh/references/seh.workspace.json` plus the `artifacts` key with the answers:
 
    ```json
    { "artifacts": { "dir": "projects", "commit": true, "push": true }, "projects": { "api": "api", "web": "apps/web" } }
    ```
 
-   Do not ask about `dir`. Run `node .seh/scripts/workspace.cjs projects .`; its fourth column is the artifacts dir. A failure names the entry: fix it with the user before going on. For `artifacts.dir: overlaps project <name>` ask for another directory name.
-5. **Ignore files** in the root, for each project: the line `/<dir>/` in `.gitignore` and the line `!/<dir>/` in `.ignore` (without it, search from the root does not see the code). Create a missing file, add only a missing line, change no other line. `.gitignore` must also have `harness.credentials.local.json` (`seh install` writes it) and `harness.config.project.local.json` (add it); one line each covers every artifacts dir.
-6. Continue with **First run**.
+   Do not ask about `dir`. Run `node .seh/scripts/workspace.cjs projects .`; its fourth column is the artifacts dir. A failure names the entry: fix it with the user before going on. For `artifacts.dir: overlaps project <name>` ask for another directory name. No project left to register: write no registry, say so and stop.
+7. Continue with **First run**, then give the **End** of `/{{prefix}}moveit` when files moved.
+
+#### Moving a project's files
+
+Setup moves and deletes nothing itself. Read `.seh/skills/moveit/SKILL.md` and run it in this session for all these projects together; do not rely on the host seeing the skill. Without a start screen its step 3 asks the consent.
+
+Declined: a project with its own `.seh/` is not registered, and its two ignore lines are removed; one without `.seh/` is registered, and its seh files are listed with their place (**Leftovers**) without another question. A project the move leaves out or stops before removal (not consented) is not registered; it keeps its copies and ignore lines.
 
 #### First run
 
 Replaces **Workspace** → **First run**: its role model, per-project config, tracker and ordering rules do not apply here. The single-project questions and agents-file rules apply where named below. No first run creates a local config file.
 
-**1. Leftovers, every project, before any question.** Look in each project directory for files of an earlier seh setup: `harness.config.json`, `harness.credentials.local.json`, `harness.config.local.json`, `docs/features/`, `docs/prompt/`, `docs/feature-log/`, `docs/designs/`, `docs/tests/`, `docs/brainstorm/`, `docs/run-reports/`, `docs/lessons/`, `docs/archive/`, and a PRD. `docs/tests/`, `docs/archive/` and the like count only when they hold seh files. When there are some, list each with its place: the same path in the artifacts dir (`harness.config.local.json`: its keys go into the one in the root or, except role and brainstorm models, into `harness.config.project.local.json` in the artifacts dir, and until it is gone every script answers `BLOCKED:` for that project). Never show the content of a credentials file. Move and delete nothing. Then one question: the user moves them now and says when it is done, or goes on without them. A `harness.config.json` that is in an artifacts dir afterwards is an **Old full config**; one left in a project directory is not read.
+**1. Leftovers, every project, before any question.** A project whose files **Set up** or **Add a project** just moved, or whose move was declined there, is done: list and ask nothing for it (a `harness.config.json` in its artifacts dir is an **Old full config**). A project with `harness.config.json` not handled yet: **Moving a project's files**. Otherwise look in the project directory for files of an earlier seh setup: `harness.config.json`, `harness.credentials.local.json`, `harness.config.local.json`, `docs/features/`, `docs/prompt/`, `docs/feature-log/`, `docs/designs/`, `docs/tests/`, `docs/brainstorm/`, `docs/run-reports/`, `docs/lessons/`, `docs/archive/`, and a PRD. `docs/tests/`, `docs/archive/` and the like count only when they hold seh files. When there are some, list each with its place: the same path in the artifacts dir (`harness.config.local.json`: its keys go into the one in the root or, except role and brainstorm models, into `harness.config.project.local.json` in the artifacts dir, and until it is gone every script answers `BLOCKED:` for that project). Never show the content of a credentials file. Move and delete nothing. Then one question: the user moves them now and says when it is done, or goes on without them. A `harness.config.json` that is in an artifacts dir afterwards is an **Old full config**; one left in a project directory is not read.
 
 **2. Shared values, once.** One question at a time, then write the shared file:
 
@@ -754,7 +775,9 @@ A `harness.config.json` in an artifacts dir is the full config of an earlier set
 - **Tracker**, with or without complete mappings, is written now, with the rest, because the old file is removed before the tracker step: into the shared file when that has none (the project file gets `"tracker": {}`), else into the project file (`{}`, only the differences, or the whole block of another tracker). Under a shared tracker of the same kind never write `write: null` into the project file (it is `BLOCKED:`): leave `write` out. A whole other block of that kind gets every key of its skeleton, so that nothing is inherited. An old config without a tracker always gives `"tracker": null`.
 - **A project file that is already there** keeps its values; show in the table where the old file disagrees and take the old value only when picked.
 
-One project at a time, in registry order: one table key → file and **one yes** per project, so the first confirmed tracker becomes the shared one. The yes is for writing the new files and removing the old one. Say when the old file is not tracked (`git ls-files --error-unmatch -- <path>` in the root fails): it cannot be restored from git. After the yes, in this order: write the new files, remove the old one, run `.seh/scripts/config --project <name>`. Fix a `BLOCKED:` in the new files; every value is in them. Without the yes change nothing for that project: it stays `BLOCKED:`, the tracker step and PRD step skip it, and a later run asks again.
+**Fast path.** Every old config answers all the questions of the first run (a missing optional project rule is an answer) and their shared values do not differ: instead of the questions above and the per-project yes, show one table key → value → file for all of them and ask one question: accept, or name the keys to change. Complete model maps are in the table, with no **per-host confirm**. Accepting is the yes that writes the new files and removes the old ones. Otherwise ask only the missing keys and the values that differ between projects. **Nothing is lost** and **Only differences** hold.
+
+Else one project at a time, in registry order: one table key → file and **one yes** per project, so the first confirmed tracker becomes the shared one. The yes is for writing the new files and removing the old one. Say when the old file is not tracked (`git ls-files --error-unmatch -- <path>` in the root fails): it cannot be restored from git. After the yes, in this order: write the new files, remove the old one, run `.seh/scripts/config --project <name>`. Fix a `BLOCKED:` in the new files; every value is in them. Without the yes change nothing for that project: it stays `BLOCKED:`, the tracker step and PRD step skip it, and a later run asks again.
 
 #### Team tracker
 
@@ -793,7 +816,11 @@ Before the registry check of **Later run** above, test every directory in `proje
 BLOCKED: project directory missing: <name> (<dir>) — clone its repository into <dir>, then /{{prefix}}setit again
 ```
 
-Clone nothing, and do not drop the project from the registry unless the user asks to remove it. Then the steps of **Workspace** → **Later run**. Its steps 1, 2, 3, 6 and 7 and its **Local overrides** and **one change at a time** paragraphs are replaced by this:
+Clone nothing, and do not drop the project from the registry unless the user asks to remove it.
+
+Next, still before the registry check: a registered project whose directory holds `.seh/` or `harness.config.local.json` gets the offer of `/{{prefix}}moveit <name>` (**Moving a project's files**) instead of the registry `BLOCKED:`. A clone of a finished move (`move-artifacts plan` says `next: join`): no offer question, the consent of `moveit` is the only one. Declined: say that the workspace stays blocked until it is moved, and stop.
+
+Then the steps of **Workspace** → **Later run**. Its steps 1, 2, 3, 6 and 7 and its **Local overrides** and **one change at a time** paragraphs are replaced by this:
 
 - **Old full config** in an artifacts dir: resume it (**Old full config**), also when the new files are already there. After its new files are written run **Root generation**: its `packsIgnored` may differ.
 - **No shared file**: the shared questions (**First run** step 2). **A project without a project file** (and without an old config): **First run** step 3 for it, then **Root generation**, its `AGENTS.md`, its row in the `## Workspace` table, tracker and PRD. A registered project missing from that table or from the generated rules (an add that stopped, or one made by hand) gets **Root generation** and its row too.
@@ -809,8 +836,21 @@ Also:
 - Repair looks for the pointer rule of every project on every row.
 - The `CLAUDE.md` step is about the root only.
 - **Change `commit` or `push`** of the seh repo, only when the user asks: show the current and the new values, write `seh.workspace.json` after confirmation, validate it. `commit` off turns `push` off. Nothing is regenerated.
-- **Add a project**: **Detection** step 4, the **Tracked project** check, the registry, both ignore lines, then **First run** step 1 (leftovers) and step 3 for it, **Root generation**, its `AGENTS.md`, its row in the `## Workspace` table of the root `AGENTS.md` (show the changed section, write after acceptance), **Team tracker** and its PRD step. No answered shared question is asked again.
+- **Add a project**: **Detection** step 4, the **Tracked project** check, both ignore lines, **Moving a project's files** when it has a `harness.config.json` (or its artifacts dir has one and it still has `.seh/`), the registry (not for a project that stays out), then **First run** step 1 (leftovers) and step 3 for it, **Root generation**, its `AGENTS.md`, its row in the `## Workspace` table of the root `AGENTS.md` (show the changed section, write after acceptance), **Team tracker** and its PRD step. No answered shared question is asked again.
 - **Remove a project**: the shared file stays as it is. Also delete exactly its two ignore lines. Keep its artifacts dir and its repository, and say where both are. Warn that the project directory is no longer ignored: `git add -A` in the root would add it as a gitlink, so the user moves it out or keeps the `.gitignore` line.
+
+#### Switching to a separate seh repo
+
+A workspace with files in the projects, all projects at once. The other sections of **Separate seh repo** apply. In this order:
+
+1. `move-artifacts plan` of every project (`/{{prefix}}moveit` steps 3 and 4). Any obstacle stops everything; nothing is written.
+2. `git init` in the root, after a yes (**Set up** step 1). Ask `commit` / `push` (step 3).
+3. The tracked check and ignore lines (steps 2 and 4).
+4. `/{{prefix}}moveit` steps 5–8 for all projects: copy, one consent, clean.
+5. Add the `artifacts` key to `seh.workspace.json` and validate it (step 6).
+6. **First run** of **Separate seh repo**; the moved configs are **Old full config**.
+
+Until step 5 is done the workspace commands are `BLOCKED:` (the root is a git repo without `artifacts`): when stopping anywhere after `git init`, say that `/{{prefix}}setit` finishes the switch. **Resume:** a registry without `artifacts` in a root that is a git repository (or with a `harness.config.json` in `projects/<name>/`, or a record in `.seh/local/move/`) is a stopped switch: continue at the first step not done; the `git init` and `commit` / `push` answers already visible in the root are not asked again.
 
 #### Changing a value
 
@@ -837,7 +877,7 @@ A key that the table gives to the project file only, or to the shared file only,
 ## Do not
 
 - Commit.
-- In a workspace with a separate seh repo, write anything in a project repository, run `git rm` on a project directory, or run `git clone`. Removing tracked agent files from the index after a yes (**Agent files in git**) stays allowed.
+- In a workspace with a separate seh repo, write anything in a project repository (only `/{{prefix}}moveit` removes seh files there), run `git rm` on a project directory, or run `git clone`. Removing tracked agent files from the index after a yes (**Agent files in git**) stays allowed.
 - Create or change `harness.config.local.json` or `harness.config.project.local.json` on a first run.
 - Write credentials, tokens, or secrets into chat, git, or `harness.config.json`.
 - Generate live agents, work skills, or rule packs via `seh install` (install already did its job).

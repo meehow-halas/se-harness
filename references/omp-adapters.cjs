@@ -44,6 +44,7 @@ const SKILL_NAMES = [
   "learnthelesson",
   "testit",
   "startit",
+  "moveit",
 ];
 
 // Aliases OMP creates for the same skill when it also reads `.claude/skills`

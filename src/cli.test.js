@@ -1176,6 +1176,24 @@ describe("seh uninstall", () => {
       });
     });
 
+    test("moveit is an invoke skill: its slash form gets the row's invokePrefix", () => {
+      withTempDir((root) => {
+        const { pkg, project } = setup(root);
+        fs.writeFileSync(
+          path.join(pkg, "skills", "setit", "SKILL.md"),
+          "---\nname: setit\ndescription: x\n---\nRun /{{prefix}}moveit; not /{{prefix}}moveitx.\n"
+        );
+        const hostsFile = path.join(pkg, "references", "hosts.json");
+        const table = JSON.parse(read(hostsFile));
+        for (const h of table.hosts) if (h.id === "codex") h.invokePrefix = "$";
+        fs.writeFileSync(hostsFile, JSON.stringify(table));
+        const result = runCli(["install", "--prefix", "q_"], { cwd: project, packageRoot: pkg });
+        assert.equal(result.status, 0, result.stderr);
+        assert.match(read(path.join(project, ".agents", "skills", "q_setit", "SKILL.md")), /Run \$q_moveit; not \/q_moveitx\./);
+        assert.match(read(path.join(project, ".claude", "skills", "q_setit", "SKILL.md")), /Run \/q_moveit;/);
+      });
+    });
+
     test("learnthelesson is an invoke skill: its slash form gets the row's invokePrefix", () => {
       withTempDir((root) => {
         const { pkg, project } = setup(root);
@@ -1753,7 +1771,7 @@ describe("seh install --prefix", () => {
       for (const f of walk(path.join(project, ".seh"))) {
         assert.equal(read(f).includes("{{prefix}}"), false, f);
       }
-      for (const name of ["planit", "designit", "doit", "checkit", "runit", "shipit", "scopeit", "grillit", "learnthelesson", "testit", "startit", "setit"]) {
+      for (const name of ["planit", "designit", "doit", "checkit", "runit", "shipit", "scopeit", "grillit", "learnthelesson", "testit", "startit", "moveit", "setit"]) {
         assert.equal(exists(path.join(project, ".seh", "skills", name, "SKILL.md")), true, name);
       }
       const testit = read(path.join(project, ".seh", "skills", "testit", "SKILL.md"));

@@ -236,7 +236,7 @@ function renderTokens(tree, prefix) {
   }
 }
 
-const INVOKE_SKILLS = ["setit", "planit", "designit", "doit", "checkit", "runit", "shipit", "scopeit", "grillit", "learnthelesson", "testit", "startit"];
+const INVOKE_SKILLS = ["setit", "planit", "designit", "doit", "checkit", "runit", "shipit", "scopeit", "grillit", "learnthelesson", "testit", "startit", "moveit"];
 
 // Skills and messages name what the user types as `/<prefix><skill>`. A host
 // whose row has another `invokePrefix` (Codex: `$`) gets that character instead.
