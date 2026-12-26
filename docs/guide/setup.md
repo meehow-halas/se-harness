@@ -275,7 +275,8 @@ What differs from the steps above:
 
 **Before you start**
 
-- Finish every open task: in progress, or with a branch, worktree or PR. Any of those stops the move with the list. A `todo` task without a branch moves as it is.
+- Finish every open task. A task is open when its status is neither `todo` nor `done`, when its branch has work that has not reached the base branch, or when its worktree has uncommitted changes on a task branch or in seh files. Any of those stops the move with the list. A closed task whose branch or clean worktree is still there, and a `todo` task without a branch or worktree, do not.
+- Have every project checkout on its base branch (`agents.baseBranch`), and neither a project nor the seh repo behind its upstream: pull first.
 - Agree with the team: they push their work and close their tasks. SE Harness cannot see other people's unpushed branches or worktrees. Close your other seh sessions in those projects.
 - Only a project with a `harness.config.json` can be moved. Seh files without it are listed by setup with their new place, for you to move by hand.
 
@@ -311,7 +312,7 @@ With a protected base branch, commit the project change on a branch and open a P
 
 **The rest of the team**
 
-- After a move into a seh repo: pull the seh repo, pull the project, put it in the directory the registry names, and run `/_setit` in the root. It offers to finish their clone: ignored files (credentials, local settings) move and leftovers are removed after one yes. A branch from before the move brings `.seh/` back; merge the base branch into it first.
+- After a move into a seh repo: clone the seh repo (later: pull it), pull the project, put it in the directory the registry names, and run `/_moveit <name>` in the root, then `/_setit`. `/_moveit` finishes their clone: after one yes the ignored files (credentials, local settings) move and leftovers are removed. Agent files it does not recognise, for example from an earlier seh version, are listed and stay. A branch from before the move brings `.seh/` back; merge the base branch into it first.
 - After a move back: pull the seh repo **first**, then the project (the other order leaves `.seh/` in a registered project, which blocks the workspace). Then run `/_moveit <name>` in the root of the seh repo and `/_setit` in the project.
 
 **Stopped half way.** Run `/_moveit` again, in the same place. It resumes at the next step, keeps the copies and refreshes one whose source changed. A new session asks again before removing anything.

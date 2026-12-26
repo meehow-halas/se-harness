@@ -38,7 +38,7 @@ Klon `app` ze scenariusza 1 sprzed migracji, z ignorowanymi plikami; klon repo s
 | Krok | Oczekiwane |
 |------|------------|
 | przed `git pull` w `app` | `BLOCKED: app still has tracked seh files`, `next: pull` |
-| po pull, dołączenie (1 pytanie) | `next: join`; credentials w `projects/app/`, lokalne klucze w roocie; znikają agenci (także po wypadnięciu ich wierszy z `.gitignore`) i `.seh/local/`; zostaje `my-helper.md`; rejestr przechodzi |
+| po pull, dołączenie (1 pytanie) | `next: join`; credentials w `projects/app/`, lokalne klucze w roocie; znikają agenci zgodni z szablonami roota (także po wypadnięciu ich wierszy z `.gitignore`) i `.seh/local/`; zostaje `my-helper.md`; rejestr przechodzi |
 | po powrocie: pull repo seh, potem `app`, `/_moveit app` (1 pytanie) | credentials i `harness.config.local.json` w `app`, `next: setup`, `git status` czysty w obu repo |
 
 ## Czego próba nie sprawdza

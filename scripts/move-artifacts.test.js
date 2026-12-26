@@ -767,11 +767,23 @@ describe("move-artifacts", { concurrency: true }, () => {
     writeFile(f.app, ".gitignore", ".seh/local/\nharness.credentials.local.json\n");
     writeFile(f.app, "src/main.js", "code\n");
     writeFile(f.app, "docs/features/001-login.feature.md", spec("building"));
-    // Committed, so it is the project's own and not a leftover.
-    writeFile(f.app, ".claude/agents/critic.md", "mine, about .seh/\n");
+    // What the install in the root generates, with the user's own model.
+    const template = (role) => read(REPO_ROOT, `agents/${role}.md`).split("{{prefix}}").join("_");
+    // Committed, so it is the project's own although seh could have written it.
+    writeFile(f.app, ".claude/agents/architect.md", template("architect"));
     commit(f.app, "before the move");
     writeFile(f.app, ".seh/local/agents-version", "1.0.0\n");
-    writeFile(f.app, ".claude/agents/reviewer.md", "read .seh/references\n");
+    const generated = {
+      ".claude/agents/reviewer.md": template("reviewer").replace(/^model:.*$/m, "model: mine"),
+      ".codex/agents/critic.toml": agentToToml(template("critic"), { model: "m-1", readOnly: true })
+        .split("/_")
+        .join("$_"),
+      ".omp/agents/implementer.md": agentToMd(template("implementer"), { model: "m-2" }),
+    };
+    for (const [rel, body] of Object.entries(generated)) writeFile(f.app, rel, body);
+    // Untracked and about .seh/, but the user's: git could not give it back.
+    const own = "my own critic, never read .seh/ here\n";
+    writeFile(f.app, ".claude/agents/critic.md", own);
     writeFile(f.app, "harness.credentials.local.json", `{"token":"${TOKEN}"}\n`);
     writeFile(f.dest, "harness.config.project.json", JSON.stringify({ agents: { baseBranch: BASE } }));
     writeFile(
@@ -799,10 +811,11 @@ describe("move-artifacts", { concurrency: true }, () => {
     assert.equal((await ok(f, ["clean"])).next, "setup");
     assert.equal(has(f.root, ".seh/local/move/app.json"), false);
     assert.equal(read(f.dest, "harness.credentials.local.json"), `{"token":"${TOKEN}"}\n`);
-    for (const rel of [".seh", ".claude/agents/reviewer.md", "harness.credentials.local.json"]) {
+    for (const rel of [".seh", ...Object.keys(generated), "harness.credentials.local.json"]) {
       assert.equal(has(f.app, rel), false, rel);
     }
-    assert.equal(read(f.app, ".claude/agents/critic.md"), "mine, about .seh/\n");
+    assert.equal(read(f.app, ".claude/agents/critic.md"), own);
+    assert.equal(read(f.app, ".claude/agents/architect.md"), template("architect"));
     const registry = spawnSync(process.execPath, [path.join(REPO_ROOT, "scripts", "workspace.cjs"), "projects", f.root], {
       encoding: "utf8",
     });

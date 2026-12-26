@@ -316,24 +316,25 @@ function sharedEdits(hosts, prefixes, skills) {
 const agentExt = (host) => (host.agentFormat === "codex-toml" ? "toml" : "md");
 const roleNames = (dir) => list(dir).filter((n) => n.endsWith(".md")).map((n) => n.slice(0, -3));
 
-function adapter(source, file, args) {
-  const r = spawnSync(process.execPath, [path.join(source, ".seh", "references", file), ...args], { encoding: "utf8" });
+function adapter(seh, file, args) {
+  const r = spawnSync(process.execPath, [path.join(seh, "references", file), ...args], { encoding: "utf8" });
   return r.status === 0 ? r.stdout : null;
 }
 
 // True when <file> is what seh generates for <role> on <host>, whatever model.
-function sameAgent(source, host, role, text, prefix) {
-  const template = path.join(source, ".seh", "agents", `${role}.md`);
+function sameAgent(seh, host, role, text, prefix) {
+  const template = path.join(seh, "agents", `${role}.md`);
   const invoke = host.invokePrefix && host.invokePrefix !== "/" ? host.invokePrefix : "";
   // A host with another invoke prefix has it in place of the slash.
   const norm = (s) => {
-    const out = s.replace(/\r\n/g, "\n");
+    // Installed templates have the prefix already.
+    const out = s.replace(/\r\n/g, "\n").split("{{prefix}}").join(prefix);
     return invoke ? out.split(`${invoke}${prefix}`).join(`/${prefix}`) : out;
   };
   if (host.agentFormat === "codex-toml") {
     const model = /^model = "(.*)"$/m.exec(text);
     const readOnly = role === "consultant" || role === "critic";
-    const made = adapter(source, "codex-adapters.cjs", [
+    const made = adapter(seh, "codex-adapters.cjs", [
       "agent",
       template,
       ...(model ? ["--model", model[1]] : []),
@@ -344,7 +345,7 @@ function sameAgent(source, host, role, text, prefix) {
   if (host.agentFormat === "omp-md") {
     const model = /^model: (".*")$/m.exec(text);
     if (!model) return false;
-    const made = adapter(source, "omp-adapters.cjs", ["agent", template, "--model", JSON.parse(model[1])]);
+    const made = adapter(seh, "omp-adapters.cjs", ["agent", template, "--model", JSON.parse(model[1])]);
     return made !== null && norm(made) === norm(text);
   }
   const body = (s) => norm(s).replace(/^\uFEFF?---\n[\s\S]*?\n---\n?/, "").trim();
@@ -384,7 +385,7 @@ function scanGenerated(source, config) {
         out.ignoreLines.push(rel);
         const text = readText(path.join(source, rel));
         if (text === null) continue;
-        if (sameAgent(source, host, role, text, prefix)) add(rel);
+        if (sameAgent(seh, host, role, text, prefix)) add(rel);
         else if (outdated && text.includes(".seh/")) add(rel, out.old);
         else out.unsure.set(rel, "changed by hand or not from seh");
       }
@@ -405,7 +406,7 @@ function scanGenerated(source, config) {
         const rel = `${host.commandsDir}/${role}.md`;
         if (!has(rel)) continue;
         const template = path.join(seh, "agents", `${role}.md`);
-        const made = adapter(source, "omp-adapters.cjs", ["agent-command", template, "--target", path.join(source, rel)]);
+        const made = adapter(seh, "omp-adapters.cjs", ["agent-command", template, "--target", path.join(source, rel)]);
         if (made !== null) add(rel);
         else out.unsure.set(rel, "not a seh agent command");
       }
@@ -1223,17 +1224,21 @@ function surveyClone(m, s, keepPrd) {
     if (rel !== CREDENTIALS) s.unsure.set(rel, "not tracked by git: move it by hand");
   }
   // The install in the root says where the agents are: the project has none left.
-  const hosts = readJson(path.join(__dirname, "..", "references", "hosts.json")).hosts;
-  const roles = roleNames(path.join(__dirname, "..", "agents"));
+  const seh = path.join(__dirname, "..");
+  const hosts = readJson(path.join(seh, "references", "hosts.json")).hosts;
+  const roles = roleNames(path.join(seh, "agents"));
+  const installed = readText(path.join(seh, "PREFIX"));
+  const prefix = installed === null ? "_" : installed.split(/\r?\n/)[0].trim();
   for (const host of hosts.filter((h) => h.agentsDir)) {
     for (const role of roles) {
       const rel = `${host.agentsDir}/${role}.${agentExt(host)}`;
       const text = readText(path.join(m.source, rel));
       if (text === null) continue;
-      // Not "ignored": the move takes the agent lines out of .gitignore.
+      // Not "ignored": the move takes the agent lines out of .gitignore. So only
+      // the text tells a generated agent from the user's own.
       const inside = within(physical(path.dirname(path.join(m.source, rel))), m.source);
-      if (inside && !committed(rel) && text.includes(".seh/")) s.generated.push(rel);
-      else s.unsure.set(rel, "not a seh agent");
+      if (inside && !committed(rel) && sameAgent(seh, host, role, text, prefix)) s.generated.push(rel);
+      else s.unsure.set(rel, "changed by hand, from another seh version or not from seh");
     }
   }
   for (const name of list(path.join(m.source, ".seh"))) {
