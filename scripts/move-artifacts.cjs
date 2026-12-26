@@ -9,13 +9,17 @@ const path = require("path");
 const crypto = require("crypto");
 const { spawnSync } = require("child_process");
 const { upsertRulesSection } = require("../references/codex-adapters.cjs");
+const { compose, merge } = require("./config.cjs");
 
 const USAGE =
-  "usage: move-artifacts <plan|copy|clean> <source> <destination> [--to seh-repo|project] [--keep-prd] [--with-old] [--closed <task>]";
+  "usage: move-artifacts <plan|copy|clean|finish> <source> <destination> [--to seh-repo|project] [--keep-prd] [--with-old] [--closed <task>]";
 
 const CONFIG = "harness.config.json";
 const PROJECT_CONFIG = "harness.config.project.json";
 const LOCAL_CONFIG = "harness.config.local.json";
+const PROJECT_LOCAL = "harness.config.project.local.json";
+const CHANGELOG = "CHANGELOG.md";
+const REGISTRY = "seh.workspace.json";
 const CREDENTIALS = "harness.credentials.local.json";
 const PRD = "docs/prd.md";
 
@@ -536,8 +540,9 @@ function prStates(source, tasks) {
   return { states };
 }
 
+// <files> holds the specs, <source> the branches and worktrees.
 // { task: { kind: "open"|"unknown", why } } for every task that stands in the way.
-function findTasks(source, config, useGit) {
+function findTasks(files, source, config, useGit) {
   const agents = (config && config.agents) || {};
   const statuses = agents.statuses || {};
   const settled = [statuses.todo || "todo", statuses.done || "done"];
@@ -554,9 +559,9 @@ function findTasks(source, config, useGit) {
   const known = new Set();
   const here = new Map();
   for (const folder of ["docs/features", "docs/archive/features"]) {
-    for (const file of list(path.join(source, folder))) {
+    for (const file of list(path.join(files, folder))) {
       const spec = specName(`${folder}/${file}`);
-      const text = spec && readText(path.join(source, folder, file));
+      const text = spec && readText(path.join(files, folder, file));
       if (!spec || text === null) continue;
       known.add(spec.name);
       here.set(spec.name, frontmatter(text, "status"));
@@ -567,7 +572,7 @@ function findTasks(source, config, useGit) {
 
   // A tracker task may have no spec: its prompt or log names it too.
   for (const folder of TASK_DIRS.filter((d) => !d.endsWith("features"))) {
-    for (const file of list(path.join(source, folder))) {
+    for (const file of list(path.join(files, folder))) {
       const written = taskFileName(`${folder}/${file}`);
       if (written) known.add(written.name);
     }
@@ -648,7 +653,7 @@ function findTasks(source, config, useGit) {
       if (!spec || spec.archived || lstat(path.join(tree.dir, rel)).isSymbolicLink()) continue;
       known.add(spec.name);
       const status = frontmatter(readText(path.join(tree.dir, rel)), "status");
-      const done = archived.has(spec.name) || lstat(path.join(source, `docs/archive/features/${spec.name}.feature.md`));
+      const done = archived.has(spec.name) || lstat(path.join(files, `docs/archive/features/${spec.name}.feature.md`));
       if (!done && judge(status)) {
         later.push([spec.name, ...judge(status)]);
         hidden.add(spec.name);
@@ -773,38 +778,48 @@ function parse(argv) {
     } else if (arg.startsWith("-")) throw new Blocked(`unknown option ${arg}`, USAGE);
     else dirs.push(arg);
   }
-  if (!["plan", "copy", "clean"].includes(command) || dirs.length !== 2) throw new Blocked("bad arguments", USAGE);
+  if (!["plan", "copy", "clean", "finish"].includes(command) || dirs.length !== 2) throw new Blocked("bad arguments", USAGE);
   if (!["seh-repo", "project"].includes(opts.to)) throw new Blocked(`unknown direction ${opts.to}`, USAGE);
+  if (command === "finish" && opts.to !== "project") throw new Blocked("finish is for a move back", "pass --to project");
   return { ...opts, dirs };
 }
 
+// The source is the project dir, on a move back (--to project) the artifacts
+// dir. The name of the move is the name of the artifacts dir.
 function open(argv) {
   const opts = parse(argv);
+  const back = opts.to === "project";
   const [from, to] = opts.dirs.map((d) => path.resolve(d));
-  if (!fs.existsSync(from) || !fs.statSync(from).isDirectory()) throw new Blocked(`${from} is not a directory`, USAGE);
-  const source = fs.realpathSync(from);
+  // The artifacts dir of a returned project may be gone in another clone.
+  for (const dir of back ? [to] : [from]) {
+    if (!fs.existsSync(dir) || !fs.statSync(dir).isDirectory()) throw new Blocked(`${dir} is not a directory`, USAGE);
+  }
+  const source = physical(from);
   const dest = physical(to);
-  const name = path.basename(dest);
+  const artifacts = back ? source : dest;
+  const projectDir = back ? dest : source;
+  const name = path.basename(artifacts);
   if (within(dest, source) || within(source, dest)) {
     throw new Blocked("the source and the destination overlap", "pass the project dir and its artifacts dir");
   }
-  let root = path.dirname(dest);
+  let root = path.dirname(artifacts);
   while (!fs.existsSync(path.join(root, ".seh"))) {
     if (path.dirname(root) === root) {
-      throw new Blocked(`no seh install above ${dest}`, "run seh install in the root of the seh repo first");
+      throw new Blocked(`no seh install above ${artifacts}`, "run seh install in the root of the seh repo first");
     }
     root = path.dirname(root);
   }
   const recordFile = path.join(root, ".seh", "local", "move", `${name}.json`);
   const record = readJson(recordFile);
-  const project = posix(path.relative(root, source));
-  if (record && (record.to !== opts.to || record.source !== project)) {
+  const project = posix(path.relative(root, projectDir));
+  if (record && (record.to !== opts.to || record.project !== project)) {
     throw new Blocked(
-      `a move of ${name} to ${record.to} from ${record.source} is started`,
+      `a move of ${name} to ${record.to} with the project in ${record.project} is started`,
       "finish it with the same direction and project dir"
     );
   }
-  if (opts.to !== "seh-repo") throw new Blocked(`--to ${opts.to} is not supported`, "use --to seh-repo");
+  const common = { ...opts, source, dest, name, root, recordFile, record, project };
+  if (back) return openReturn(common);
 
   const config = readJson(path.join(source, CONFIG));
   const clone = !lstat(path.join(dest, CONFIG)) && lstat(path.join(dest, PROJECT_CONFIG)) !== null;
@@ -813,7 +828,261 @@ function open(argv) {
     throw new Blocked(`${name} has no ${CONFIG}`, "only a set up project can be moved");
   }
   const keepPrd = opts.keepPrd || Boolean(record && record.keepPrd);
-  return { ...opts, source, dest, name, root, recordFile, record, project, config, copyOfConfig, clone, keepPrd };
+  return { ...common, config, copyOfConfig, clone, keepPrd };
+}
+
+// ---- a move back to the project ----
+
+function openReturn(m) {
+  const registry = readJson(path.join(m.root, REGISTRY));
+  const listed = isObject(registry) && isObject(registry.projects) ? registry.projects[m.name] : undefined;
+  const registered = listed !== undefined;
+  if (registered && physical(path.resolve(m.root, String(listed))) !== m.dest) {
+    throw new Blocked(`${REGISTRY} has ${m.name} in ${listed}, not ${m.dest}`, "pass that directory");
+  }
+  // Unregistered without a project file and without a record of this clone:
+  // someone else returned the project.
+  const clone = m.record ? Boolean(m.record.clone) : !registered && !lstat(path.join(m.source, PROJECT_CONFIG));
+  return { ...m, registered, clone, keepPrd: false };
+}
+
+const asJson = (data) => `${JSON.stringify(data, null, 2)}\n`;
+const sha = (body) => `sha256:${crypto.createHash("sha256").update(body).digest("hex")}`;
+
+// The project's config without the user's values, as load() composes it.
+function composed(m) {
+  const files = {
+    shared: path.join(m.root, CONFIG),
+    project: path.join(m.source, PROJECT_CONFIG),
+    local: path.join(m.root, LOCAL_CONFIG),
+    projectLocal: path.join(m.source, PROJECT_LOCAL),
+  };
+  const data = {};
+  for (const [layer, file] of Object.entries(files)) {
+    const read = readJson(file);
+    if (read !== null) data[layer] = read;
+  }
+  if (!data.shared) throw new Blocked(`${files.shared} is missing`, "run /{{prefix}}setit in the workspace root");
+  try {
+    // All four once: a wrong key of a local file stops here, not in the project.
+    compose(data, files);
+    const { config } = compose({ shared: data.shared, project: data.project }, files);
+    config.seh = { ...config.seh, generatedFrom: "", generatedPrefix: "" };
+    return config;
+  } catch (err) {
+    if (!err.hint) throw err;
+    throw new Blocked(err.message, err.hint);
+  }
+}
+
+// The text of the project's local file, or null when the user has none.
+function localText(m, config) {
+  const layers = [path.join(m.root, LOCAL_CONFIG), path.join(m.source, PROJECT_LOCAL)]
+    .map(readJson)
+    .filter((data) => data !== null);
+  if (!layers.length) return null;
+  const data = structuredClone(layers.reduce(merge));
+  // A login without a tracker connects nothing.
+  if (data.agents && data.agents.tracker && !(config && config.agents && config.agents.tracker)) delete data.agents.tracker;
+  return asJson(data);
+}
+
+// True when the project has a local file that finish would have to overwrite.
+function localConflict(m, config) {
+  const have = signature(path.join(m.dest, LOCAL_CONFIG));
+  if (have === null || (m.record && m.record.local === have)) return false;
+  const text = localText(m, config);
+  return text !== null && sha(text) !== have;
+}
+
+function surveyReturn(m, s) {
+  const projectFile = lstat(path.join(m.source, PROJECT_CONFIG)) !== null;
+  const files = scanFiles(m.source, false);
+  s.unsure = files.unsure;
+  if (m.clone) {
+    if (lstat(path.join(m.source, CREDENTIALS))) s.move.push(CREDENTIALS);
+    for (const rel of files.move) {
+      if (rel !== CREDENTIALS) s.unsure.set(rel, "not tracked by git: move it by hand");
+    }
+  } else {
+    s.move = files.move.filter((rel) => rel !== CONFIG);
+    s.links = files.links;
+    s.obstacles.push(...files.obstacles);
+    // The project's own change record wins; ours is moved only into a gap.
+    const own = m.record ? !m.record.changelog : lstat(path.join(m.dest, CHANGELOG)) !== null;
+    if (!own && lstat(path.join(m.source, CHANGELOG))) s.move.push(CHANGELOG);
+    s.move.sort();
+    if (projectFile) {
+      s.config = composed(m);
+      s.texts.set(CONFIG, asJson(s.config));
+    }
+  }
+  s.remove = [...s.move];
+  if (projectFile && !m.clone) {
+    // The composed config is written, not moved; its source goes last.
+    s.move.push(CONFIG);
+    s.remove.push(PROJECT_CONFIG);
+  }
+  const needle = `${posix(path.relative(m.root, m.source))}/`;
+  s.mentions = s.move.filter(
+    (rel) => rel !== CREDENTIALS && (s.texts.get(rel) || readText(path.join(m.source, rel)) || "").includes(needle)
+  );
+  s.local = [path.join(m.root, LOCAL_CONFIG), path.join(m.source, PROJECT_LOCAL)].filter((f) => lstat(f));
+  return s;
+}
+
+// The names the project's .gitignore must get before a local file is written.
+function missingIgnores(m) {
+  const lines = (readText(path.join(m.dest, ".gitignore")) || "").split(/\r?\n/).map((l) => l.trim());
+  return [CREDENTIALS, LOCAL_CONFIG].filter((name) => !lines.includes(name) || !ignored(m.dest, name));
+}
+
+const ignored = (dir, rel) => gitRun(dir, ["check-ignore", "-q", "--", rel]).status === 0;
+
+// Uncommitted files of the project in the seh repo: after clean git is the only
+// way back. The skill removes AGENTS.md just before clean.
+function dirtyArtifacts(m, rels) {
+  const prefix = posix(path.relative(m.root, m.source));
+  const fields = (git(m.root, "status", "--porcelain", "-z", "--untracked-files=all", "--", ...rels.map((r) => `${prefix}${r && `/${r}`}`)) || "")
+    .split("\0");
+  const out = [];
+  for (let i = 0; i < fields.length; i += 1) {
+    if (fields[i] === "") continue;
+    const state = fields[i].slice(0, 2);
+    const rel = fields[i].slice(3).slice(prefix.length + 1);
+    if (/[RC]/.test(state)) i += 1;
+    if (!(rel === "AGENTS.md" && state.includes("D"))) out.push(rel);
+  }
+  return out;
+}
+
+const uncommittedBlock = (m, rels) =>
+  new Blocked(
+    `${posix(path.relative(m.root, m.source))} has uncommitted changes: ${rels.join(", ")}`,
+    "commit them in the seh repo, then retry"
+  );
+
+// Branch, upstream and open tasks of the project repo at <repo>.
+function projectConditions(m, s, out, repo, files, config) {
+  const agents = ((config || {}).agents) || {};
+  const base = typeof agents.baseBranch === "string" ? agents.baseBranch.trim() : "";
+  const useGit = isRepo(repo) && base !== "";
+  if (useGit) {
+    const branch = git(repo, "symbolic-ref", "--quiet", "--short", "HEAD");
+    if (branch !== base) {
+      out.push(new Blocked(`${m.name} is on ${branch || "a detached HEAD"}, not ${base}`, `check out ${base} there`));
+    }
+    if (behind(repo)) out.push(new Blocked(`${m.name} is behind ${upstreamName(repo)}`, "pull it, then retry"));
+  }
+  // Without its own config the project cannot be asked about PRs.
+  if (config && (m.to === "project" || m.config)) s.tasks = findTasks(files, repo, config, useGit);
+  return out;
+}
+
+function openTasks(s, out) {
+  for (const [task, { kind, why }] of s.tasks) {
+    if (kind === "open") out.push(new Blocked(`open task ${task} (${why})`, "finish or close it, then retry"));
+  }
+}
+
+function returnConditions(m, s) {
+  const out = [...s.obstacles];
+  if (m.clone) {
+    if (nextStep(m, s) === "pull") out.push(new Blocked(`${m.name} has no seh files yet`, "pull its base branch"));
+    if ((lstat(path.join(m.source, PROJECT_LOCAL)) || m.record) && localConflict(m, readJson(path.join(m.dest, CONFIG)))) {
+      out.push(new Blocked(`conflict: ${LOCAL_CONFIG} differs in ${m.dest}`, "keep one of the two versions, then retry"));
+    }
+  } else {
+    if (lstat(path.join(m.source, CONFIG))) {
+      out.push(new Blocked(`${m.name} has an old full ${CONFIG}`, "run /{{prefix}}setit in the workspace root first"));
+    }
+    if (s.config && !(m.record && m.record.removed)) {
+      projectConditions(m, s, out, m.dest, m.source, s.config);
+      openTasks(s, out);
+      const dirty = dirtyArtifacts(m, [""]);
+      if (dirty.length) out.push(uncommittedBlock(m, dirty));
+    } else if (!s.config && !(m.record && m.record.cleaning)) {
+      out.push(new Blocked(`${m.name} has no ${PROJECT_CONFIG}`, "run /{{prefix}}setit in the workspace root"));
+    }
+    if (upstreamName(m.root) && behind(m.root)) {
+      out.push(new Blocked(`the seh repo is behind ${upstreamName(m.root)}`, "pull it, then retry"));
+    }
+    if (s.config && localConflict(m, s.config)) {
+      out.push(new Blocked(`conflict: ${LOCAL_CONFIG} differs in ${m.dest}`, "keep one of the two versions, then retry"));
+    }
+    const at = lstat(path.join(m.dest, ".gitignore"));
+    if (at && at.isSymbolicLink()) out.push(new Blocked(`${m.name}/.gitignore is a symlink`, "replace it with the file"));
+  }
+  for (const [rel, { state }] of s.states) {
+    if (state === "conflict") {
+      out.push(new Blocked(`conflict: ${rel} differs in ${m.dest}`, "keep one of the two versions, then retry"));
+    }
+  }
+  return out;
+}
+
+function returnStep(m, s) {
+  const installed = lstat(path.join(m.dest, ".seh", "VERSION")) !== null;
+  if (m.clone) {
+    if (!lstat(path.join(m.dest, CONFIG))) return "pull";
+    // A composed config that setup has not seen: this clone made the return and
+    // stopped before seh install.
+    if (!installed) return (readJson(path.join(m.dest, CONFIG)).seh || {}).generatedFrom === "" ? "install" : "pull";
+    const unset = lstat(path.join(m.root, LOCAL_CONFIG)) && !lstat(path.join(m.dest, LOCAL_CONFIG));
+    return s.move.length || lstat(path.join(m.source, PROJECT_LOCAL)) || unset || m.record ? "join" : "setup";
+  }
+  if (pending(s).length) return "copy";
+  if (s.remove.length) return "clean";
+  if (m.registered) return "registry";
+  if (m.record) return "finish";
+  return installed ? "setup" : "install";
+}
+
+// The user's values go into the project once it has left the registry: before,
+// the file would block the project's scripts.
+function finish(m) {
+  if (m.registered) {
+    return {
+      status: 1,
+      lines: [new Blocked(`${m.name} is still in ${REGISTRY}`, "remove the project from the workspace, then finish").message],
+    };
+  }
+  const s = survey(m);
+  const config = readJson(path.join(m.dest, CONFIG));
+  const obstacles = [];
+  if (!config) obstacles.push(new Blocked(`${m.name} has no ${CONFIG}`, m.clone ? "pull its base branch" : "run copy again"));
+  if (s.remove.length) obstacles.push(new Blocked(`${m.name} still has files in ${m.source}`, "run clean first"));
+  const text = obstacles.length ? null : localText(m, config);
+  if (!obstacles.length && localConflict(m, config)) {
+    obstacles.push(new Blocked(`conflict: ${LOCAL_CONFIG} differs in ${m.dest}`, "keep one of the two versions, then retry"));
+  }
+  if (text !== null && isRepo(m.dest) && !ignored(m.dest, LOCAL_CONFIG)) {
+    obstacles.push(new Blocked(`${LOCAL_CONFIG} is not ignored in ${m.dest}`, "add it to .gitignore of the project"));
+  }
+  if (obstacles.length) return { status: 1, lines: obstacles.map((o) => o.message) };
+
+  const lines = [];
+  const file = path.join(m.dest, LOCAL_CONFIG);
+  const own = path.join(m.source, PROJECT_LOCAL);
+  // A stopped run has written the file and may have removed a layer since.
+  const written = m.record && m.record.local === signature(file) && signature(file) !== null;
+  if (text !== null && !written && signature(file) !== sha(text)) {
+    saveRecord(m, { ...(m.record || newRecord(m)), local: sha(text) });
+    writeAtomic(file, text, undefined, path.join(path.dirname(m.recordFile), `${m.name}.tmp`));
+    lines.push(`wrote: ${LOCAL_CONFIG}`);
+  }
+  if (lstat(own)) {
+    // Keep what was written known even when nothing had to be written now.
+    if (text !== null && !written) saveRecord(m, { ...(m.record || newRecord(m)), local: sha(text) });
+    fs.unlinkSync(own);
+    prune(m.source, path.dirname(own));
+    lines.push(`removed: ${PROJECT_LOCAL}`);
+  }
+  const had = Boolean(m.record);
+  fs.rmSync(m.recordFile, { force: true });
+  const done = { ...m, record: null };
+  const next = `next: ${returnStep(done, survey(done))}`;
+  return { status: 0, lines: [lines.length || had ? "OK" : "UNCHANGED", ...lines, next] };
 }
 
 // What a copy of <file> looks like: a link target or the hash of the bytes.
@@ -831,9 +1100,10 @@ function linkText(file) {
   return path.isAbsolute(target) ? path.relative(path.dirname(file), physical(target)) : target;
 }
 
-function compare(m, rel) {
+// <text> is the content of a file that is composed, not copied.
+function compare(m, rel, text) {
   const from = path.join(m.source, rel);
-  const own = lstat(from).isSymbolicLink() ? `link:${linkText(from)}` : signature(from);
+  const own = text !== undefined ? sha(text) : lstat(from).isSymbolicLink() ? `link:${linkText(from)}` : signature(from);
   const to = signature(path.join(m.dest, rel));
   if (to === null) return { own, state: "new" };
   if (to === own) return { own, state: "same" };
@@ -864,7 +1134,8 @@ const isRepo = (dir) => {
 
 // Everything known about the move, read-only.
 function survey(m) {
-  const repo = isRepo(m.source);
+  const back = m.to === "project";
+  const repo = !back && isRepo(m.source);
   const config = m.config || m.copyOfConfig;
   const cleaning = Boolean(m.record && m.record.cleaning);
   // PRD left in the project on purpose.
@@ -884,9 +1155,13 @@ function survey(m) {
     tasks: new Map(),
     obstacles: [],
     tracked: false,
+    texts: new Map(),
+    mentions: [],
+    remove: [],
   };
   if (lstat(path.join(m.source, LOCAL_CONFIG))) s.configLocal = true;
-  if (m.clone) surveyClone(m, s, keepPrd);
+  if (back) surveyReturn(m, s);
+  else if (m.clone) surveyClone(m, s, keepPrd);
   else {
     const files = scanFiles(m.source, keepPrd);
     const made = scanGenerated(m.source, config);
@@ -899,7 +1174,7 @@ function survey(m) {
     s.unsure = new Map([...files.unsure, ...made.unsure]);
     s.obstacles.push(...files.obstacles);
   }
-  for (const rel of s.move) s.states.set(rel, compare(m, rel));
+  for (const rel of s.move) s.states.set(rel, compare(m, rel, s.texts.get(rel)));
   // A link in the destination could make a "copy" the source file itself, which
   // clean would then delete.
   const escaped = new Set();
@@ -910,8 +1185,10 @@ function survey(m) {
   for (const dir of escaped) {
     s.obstacles.push(new Blocked(`${dir} leads out of ${m.dest} through a symlink`, "replace the symlink, then retry"));
   }
-  if (m.record && !cleaning) s.stale = Object.keys(m.record.files).filter((rel) => !lstat(path.join(m.source, rel)));
-  s.ignore = withoutAgentLines(m.source, s.ignoreLines);
+  if (m.record && !cleaning) {
+    s.stale = Object.keys(m.record.files).filter((rel) => !(back && rel === CONFIG) && !lstat(path.join(m.source, rel)));
+  }
+  s.ignore = back ? null : withoutAgentLines(m.source, s.ignoreLines);
   return s;
 }
 
@@ -953,6 +1230,7 @@ const pending = (s) => s.move.filter((rel) => s.states.get(rel).state !== "same"
 const removable = (s) => s.move.length + s.generated.length + s.edits.length + s.local.length + (s.ignore === null ? 0 : 1);
 
 function nextStep(m, s) {
+  if (m.to === "project") return returnStep(m, s);
   if (m.clone) {
     if (s.tracked) return "pull";
     return removable(s) || s.configLocal || (m.record && m.record.cleaning) ? "join" : "setup";
@@ -965,6 +1243,7 @@ function nextStep(m, s) {
 
 // The conditions of plan and copy, and the tasks behind them.
 function conditions(m, s) {
+  if (m.to === "project") return returnConditions(m, s);
   const out = [...s.obstacles];
   const agents = ((m.config || m.copyOfConfig || {}).agents) || {};
   if (m.clone) {
@@ -979,25 +1258,12 @@ function conditions(m, s) {
     }
   } else if ((m.config || s.move.length) && !(m.record && m.record.removed)) {
     // Past the first removal, or once the project is clean, nothing is asked.
-    const base = typeof agents.baseBranch === "string" ? agents.baseBranch.trim() : "";
-    const useGit = s.repo && base !== "";
-    if (useGit) {
-      const branch = git(m.source, "symbolic-ref", "--quiet", "--short", "HEAD");
-      if (branch !== base) {
-        out.push(new Blocked(`${m.name} is on ${branch || "a detached HEAD"}, not ${base}`, `check out ${base} there`));
-      }
-      if (behind(m.source)) {
-        out.push(new Blocked(`${m.name} is behind ${upstreamName(m.source)}`, "pull it, then retry"));
-      }
-    }
     // pr-state reads the config of the project: without it no PR can be asked.
-    if (m.config) s.tasks = findTasks(m.source, m.config, useGit);
-    else {
+    projectConditions(m, s, out, m.source, m.source, m.config || m.copyOfConfig);
+    if (!m.config) {
       out.push(new Blocked(`${m.name} has no ${CONFIG}`, `restore it from ${path.join(m.dest, CONFIG)}`));
     }
-    for (const [task, { kind, why }] of s.tasks) {
-      if (kind === "open") out.push(new Blocked(`open task ${task} (${why})`, "finish or close it, then retry"));
-    }
+    openTasks(s, out);
   }
   const holder = lstat(m.dest) ? m.dest : m.root;
   if (git(holder, "rev-parse", "--git-dir") !== null && upstreamName(holder) && behind(holder)) {
@@ -1014,10 +1280,10 @@ function conditions(m, s) {
 function report(m, s) {
   const move = s.move.filter((rel) => rel !== CREDENTIALS);
   const creds = s.move.filter((rel) => rel === CREDENTIALS);
-  const generated = [...s.generated, ...s.local, ...s.edits.map(([rel]) => rel), ...(s.ignore === null ? [] : [".gitignore"])];
+  const generated = [...s.generated, ...(m.to === "project" ? [] : s.local), ...s.edits.map(([rel]) => rel), ...(s.ignore === null ? [] : [".gitignore"])];
   const taskLines = (kind) =>
     [...s.tasks].filter(([, t]) => t.kind === kind).map(([task, t]) => `${task} ${t.why}`);
-  const left = ["CHANGELOG.md", "AGENTS.md", "CLAUDE.md", PRD].filter(
+  const left = [CHANGELOG, "AGENTS.md", "CLAUDE.md", PRD].filter(
     (rel) => !s.move.includes(rel) && lstat(path.join(m.source, rel))
   );
   const state = (name) => s.move.filter((rel) => s.states.get(rel).state === name);
@@ -1035,13 +1301,16 @@ function report(m, s) {
     ["same", state("same")],
     ["changed", state("changed")],
     ["stale", s.stale],
-    ["uncommitted", !m.clone ? (s.repo ? uncommitted(m.source, move) : move) : []],
+    ["uncommitted", !m.clone && m.to !== "project" ? (s.repo ? uncommitted(m.source, move) : move) : []],
     ["link", s.links.map(([file, to]) => `${file} ${to}`)],
   ];
+  if (m.to === "project") {
+    groups.push(["mentions", s.mentions], ["local", s.local.map((f) => posix(path.relative(m.root, f)))]);
+  }
   const summary = groups.map(([name, items]) => `${name} ${items.length}`).join(", ");
   const lines = [`summary: ${summary}`];
   for (const [name, items] of groups) lines.push(...items.map((item) => `${name}: ${item}`));
-  const commit = s.repo ? git(m.source, "rev-parse", "HEAD") : null;
+  const commit = m.to === "project" ? git(m.root, "rev-parse", "HEAD") : s.repo ? git(m.source, "rev-parse", "HEAD") : null;
   if (commit) lines.push(`source: ${commit}`);
   lines.push(`next: ${nextStep(m, s)}`);
   return lines;
@@ -1060,7 +1329,7 @@ function saveRecord(m, record) {
   writeAtomic(m.recordFile, `${JSON.stringify(record, null, 2)}\n`);
 }
 
-const newRecord = (m) => ({ to: m.to, source: m.project, cleaning: false, files: {} });
+const newRecord = (m) => ({ to: m.to, project: m.project, clone: m.clone, cleaning: false, files: {} });
 
 function copy(m) {
   const s = survey(m);
@@ -1070,24 +1339,33 @@ function copy(m) {
       obstacles.push(new Blocked(`unknown task ${task} (${why})`, `check it, then pass --closed ${task}`));
     }
   }
-  if (s.move.includes(CREDENTIALS)) {
-    const ignored = gitRun(m.root, ["check-ignore", "-q", "--", path.join(m.dest, CREDENTIALS)]).status === 0;
-    if (!ignored) {
-      obstacles.push(new Blocked(`${CREDENTIALS} is not ignored in ${m.dest}`, "add it to .gitignore of the seh repo"));
-    }
+  // A move back adds its ignore lines itself; a clone changes no tracked file.
+  const back = m.to === "project";
+  const holder = back ? m.dest : m.root;
+  if (s.move.includes(CREDENTIALS) && (!back || m.clone) && !ignored(holder, path.join(m.dest, CREDENTIALS))) {
+    const where = back ? "the project" : "the seh repo";
+    obstacles.push(new Blocked(`${CREDENTIALS} is not ignored in ${m.dest}`, `add it to .gitignore of ${where}`));
   }
   if (obstacles.length) return { status: 1, lines: obstacles.map((o) => o.message) };
 
   const copied = [];
+  let lines = [];
   if (s.move.length) {
-    saveRecord(m, m.record || newRecord(m));
+    saveRecord(m, m.record || { ...newRecord(m), ...(back ? { changelog: s.move.includes(CHANGELOG) } : {}) });
+    if (back && !m.clone) lines = missingIgnores(m);
+    if (lines.length) {
+      const file = path.join(m.dest, ".gitignore");
+      const before = readText(file) || "";
+      fs.appendFileSync(file, `${before && !before.endsWith("\n") ? "\n" : ""}${lines.join("\n")}\n`);
+    }
     for (const rel of s.move) {
       const { own, state } = s.states.get(rel);
       if (state !== "same") {
         const from = path.join(m.source, rel);
         const to = path.join(m.dest, rel);
-        const at = lstat(from);
-        if (at.isSymbolicLink()) {
+        const text = s.texts.get(rel);
+        const at = text === undefined ? lstat(from) : null;
+        if (at && at.isSymbolicLink()) {
           fs.mkdirSync(path.dirname(to), { recursive: true });
           fs.rmSync(to, { force: true });
           fs.symlinkSync(linkText(from), to);
@@ -1095,7 +1373,7 @@ function copy(m) {
           // Under .seh/local/, which git ignores: a killed run must not leave
           // credentials in a file that could be committed.
           const tmp = path.join(path.dirname(m.recordFile), `${m.name}.tmp`);
-          writeAtomic(to, fs.readFileSync(from), at.mode & 0o777, tmp);
+          writeAtomic(to, at ? fs.readFileSync(from) : text, at ? at.mode & 0o777 : undefined, tmp);
         }
         if (signature(to) !== own) throw new Blocked(`${rel} changed while it was copied`, "run copy again");
         copied.push(rel);
@@ -1109,8 +1387,8 @@ function copy(m) {
   const extra = s.stale.map((rel) => `stale: ${rel}`);
   const after = { ...s, states: new Map(s.move.map((rel) => [rel, { state: "same" }])) };
   const next = `next: ${nextStep(m, after)}`;
-  if (!copied.length) return { status: 0, lines: ["UNCHANGED", ...extra, next] };
-  return { status: 0, lines: ["OK", ...copied.map((rel) => `copied: ${rel}`), ...extra, next] };
+  const done = [...lines.map((l) => `ignored: ${l}`), ...copied.map((rel) => `copied: ${rel}`)];
+  return { status: 0, lines: [done.length ? "OK" : "UNCHANGED", ...done, ...extra, next] };
 }
 
 // Directories left empty by a removal, up to the project root.
@@ -1125,8 +1403,43 @@ function prune(source, dir) {
   }
 }
 
+// On a move back the record stays until finish.
+function cleanReturn(m, s) {
+  const obstacles = [...s.obstacles];
+  if (s.configLocal) {
+    obstacles.push(new Blocked(`${m.name} has ${LOCAL_CONFIG}`, "move its keys to the seh repo and remove the file"));
+  }
+  for (const rel of pending(s)) {
+    obstacles.push(new Blocked(`${rel} is not the same in ${m.dest}`, "run copy again, then clean"));
+  }
+  if (!m.clone && s.remove.length) {
+    const dirty = dirtyArtifacts(m, s.remove);
+    // A stopped run leaves its removals uncommitted.
+    const left = dirty.filter((rel) => lstat(path.join(m.source, rel)));
+    if (left.length) obstacles.push(uncommittedBlock(m, left));
+  }
+  if (obstacles.length) return { status: 1, lines: obstacles.map((o) => o.message) };
+  if (!s.remove.length) return { status: 0, lines: ["UNCHANGED", `next: ${nextStep(m, s)}`] };
+
+  saveRecord(m, { ...(m.record || newRecord(m)), cleaning: true });
+  const removed = [];
+  // The project file is last: the config is composed from it until the end.
+  for (const rel of s.remove) {
+    const file = path.join(m.source, rel);
+    if (!lstat(file)) continue;
+    fs.unlinkSync(file);
+    removed.push(rel);
+    if (!m.record.removed) saveRecord(m, { ...m.record, removed: true });
+    prune(m.source, path.dirname(file));
+  }
+  const extra = s.stale.map((rel) => `stale: ${rel}`);
+  const next = `next: ${nextStep(m, survey(m))}`;
+  return { status: 0, lines: ["OK", ...removed.map((rel) => `removed: ${rel}`), ...extra, next] };
+}
+
 function clean(m) {
   const s = survey(m);
+  if (m.to === "project") return cleanReturn(m, s);
   if (m.clone && s.tracked) return { status: 1, lines: conditions(m, s).map((o) => o.message) };
   const obstacles = [...s.obstacles];
   if (s.configLocal) {
@@ -1200,7 +1513,7 @@ function clean(m) {
 
 function main(argv) {
   const m = open(argv);
-  return { plan, copy, clean }[m.command](m);
+  return { plan, copy, clean, finish }[m.command](m);
 }
 
 try {

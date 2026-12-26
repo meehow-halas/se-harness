@@ -466,7 +466,7 @@ function main([command, root, key]) {
   return 0;
 }
 
-module.exports = { compose, composedFor, home, load, placeOf };
+module.exports = { compose, composedFor, home, load, merge, placeOf };
 
 if (require.main === module) {
   try {

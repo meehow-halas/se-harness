@@ -41,6 +41,8 @@ Git is optional. A project that is not a git repository is normal (git disabled,
 
 **Started move (before step 3 and everything below).** A move of seh files is started, here in the root, when `.seh/local/move/<name>.json` exists, or when `<artifacts.dir, else projects>/<name>/harness.config.json` exists in a directory that is not a git repository of its own and either the registry has no `artifacts` key (or is missing) or it does not list `<name>`. Offer to finish it with `/{{prefix}}moveit <name>` (read `.seh/skills/moveit/SKILL.md` and follow it in this session) before any registry check and any question about that project. A yes is the consent to move. Then continue here. In a workspace switch, finish it as **Switching to a separate seh repo** says. A `seh.workspace.json` without `artifacts` in a root that is a git repository is a stopped switch even with none of these files: finish it the same way. A name with `.seh/local/move/<name>.excluded` was left out on purpose: say so in one line and go on.
 
+**Stopped move back.** A record with `"to": "project"` is a project on its way out of the seh repo. Offer `/{{prefix}}moveit <name>` in the same way, and ask nothing else about that project, its config included, even when it has no project file. Declined: say that `/{{prefix}}moveit <name>` finishes it, write nothing for that project and go on with the others. Finished with no `seh.workspace.json` left (it was the last project): stop.
+
 **Workspace check (before step 3).** One seh install can serve several projects. If `seh.workspace.json` exists here → **Workspace** → **Later run**. If it is missing, `harness.config.json` is missing, at least one first-level subdirectory is a git repository that is not a submodule of this one (**Detection** step 1), and this directory is either not in a git repository or the top level of its own one → **Workspace** → **Detection**. Otherwise, and when the user declines the workspace, continue with step 3: nothing in **Workspace** applies.
 
 3. If `harness.config.json` is **missing** → **First run**. If it is **present** → **Later run**.
@@ -245,6 +247,8 @@ Only when step 2 found no PRD. Read `.seh/skills/scopeit/SKILL.md` and run its *
 
 `harness.config.json` is present.
 
+**Empty `seh.generatedFrom`** (a project returned by `/{{prefix}}moveit`, or an interrupted setup), outside a workspace: after the `.seh/VERSION` check below, run **Generation** completely and set `seh.generatedFrom` and `seh.generatedPrefix`; no rename message. Run **First run** step 5 only when `AGENTS.md` is missing. With `agents.tracker`, run its `meta` once and check the mappings against it (`BLOCKED:` → show the line and go on). Then continue with the rest of this section. Ask nothing the config already answers; an absent optional key keeps its default.
+
 If `.seh/VERSION` is missing:
 
 ```text
@@ -253,7 +257,7 @@ BLOCKED: seh install has not been run here — run seh install (npx se-harness i
 
 If any role `model` is still a string, a map is missing a `hosts.json` `id`, or `agents.roles.designer` is missing, finish **Role model maps** first (a missing `designer` role uses **Missing role**). Do not regenerate live agents until every role has a complete map.
 
-If `.seh/VERSION` (trimmed) does not equal `seh.generatedFrom`: regenerate live agents, work skills, host commands, agent commands, and rule packs from `.seh/` (same copy rules as first run), set `seh.generatedFrom` to `.seh/VERSION`, and tell the user the installed package templates changed and that the diff of `.seh/` and the generated files goes into one PR. That message must name the work-skill renames: `/seh-feature` and `/seh-shipit` are now `/{{prefix}}runit`; `/seh-setup` and `/{{prefix}}setit-se` are `/{{prefix}}setit`, `/seh-planit` is `/{{prefix}}planit`, `/seh-doit` is `/{{prefix}}doit`, `/seh-checkit` is `/{{prefix}}checkit`, `/seh-brainstorm` is `/{{prefix}}grillit`; leftover live `seh-*` skill directories were removed from every `skillsDir`. Do not rewrite `AGENTS.md` or `CLAUDE.md`; mention they may still contain the old name. Then continue below.
+If `.seh/VERSION` (trimmed) does not equal a non-empty `seh.generatedFrom`: regenerate live agents, work skills, host commands, agent commands, and rule packs from `.seh/` (same copy rules as first run), set `seh.generatedFrom` to `.seh/VERSION`, and tell the user the installed package templates changed and that the diff of `.seh/` and the generated files goes into one PR. That message must name the work-skill renames: `/seh-feature` and `/seh-shipit` are now `/{{prefix}}runit`; `/seh-setup` and `/{{prefix}}setit-se` are `/{{prefix}}setit`, `/seh-planit` is `/{{prefix}}planit`, `/seh-doit` is `/{{prefix}}doit`, `/seh-checkit` is `/{{prefix}}checkit`, `/seh-brainstorm` is `/{{prefix}}grillit`; leftover live `seh-*` skill directories were removed from every `skillsDir`. Do not rewrite `AGENTS.md` or `CLAUDE.md`; mention they may still contain the old name. Then continue below.
 
 **Missing generated files (repair).** VERSION and prefix may be equal while a host tree is still incomplete, for example after a package added a host row or `commandsDir` without a version change, or after someone deleted a file. Check every row in `.seh/references/hosts.json`:
 
@@ -659,7 +663,7 @@ First run `node .seh/scripts/workspace.cjs projects .`. On failure: say what it 
 Then **one change at a time**, as in **Later run**. With files in the projects: `agents.testCommand` is per project: ask it for each project (detected from that project) and write it to that project's config. A parameter change first asks which project (skip the question when the user named it). Shared values are not per project: role models and `agents.brainstorm.model` are written to every config. A tracker change runs `meta` with `--project <name>`. A change of `packsIgnored` or of a project's frameworks reruns **Root generation** for rules.
 
 - **Add a project**: when the user asks. If the root holds git repositories that the registry does not list, name them in one line; do not nag. Check the entry (**Detection** step 4), write the registry, then step 1 above, and update the project table in the root `AGENTS.md`.
-- **Remove a project**: confirm, drop it from `seh.workspace.json`, run **Root generation** (its rules, pointer rules and lessons go away) and update the project table. Leave every file in its repository. The last project cannot be removed; to end the workspace use `seh uninstall`.
+- **Remove a project**: confirm, drop it from `seh.workspace.json`, run **Root generation** (its rules, pointer rules and lessons go away) and update the project table. Leave every file in its repository. The last project cannot be removed; to end the workspace use `seh uninstall` (only `/{{prefix}}moveit`, returning it to the project, removes it).
 - Besides the seh-managed rules section and completing an **Interrupted setup** (step 7), updating the project table is the only edit of an existing `AGENTS.md`: show the changed `## Workspace` section and write it after acceptance.
 
 ### Separate seh repo
@@ -823,7 +827,7 @@ Next, still before the registry check: a registered project whose directory hold
 Then the steps of **Workspace** → **Later run**. Its steps 1, 2, 3, 6 and 7 and its **Local overrides** and **one change at a time** paragraphs are replaced by this:
 
 - **Old full config** in an artifacts dir: resume it (**Old full config**), also when the new files are already there. After its new files are written run **Root generation**: its `packsIgnored` may differ.
-- **No shared file**: the shared questions (**First run** step 2). **A project without a project file** (and without an old config): **First run** step 3 for it, then **Root generation**, its `AGENTS.md`, its row in the `## Workspace` table, tracker and PRD. A registered project missing from that table or from the generated rules (an add that stopped, or one made by hand) gets **Root generation** and its row too.
+- **No shared file**: the shared questions (**First run** step 2). **A project without a project file** (and without an old config or a stopped move back): **First run** step 3 for it, then **Root generation**, its `AGENTS.md`, its row in the `## Workspace` table, tracker and PRD. A registered project missing from that table or from the generated rules (an add that stopped, or one made by hand) gets **Root generation** and its row too.
 - **Models, version, prefix** are compared once, in the shared file; projects cannot disagree. Finish incomplete role maps there. When its `seh.generatedFrom` ≠ `.seh/VERSION` or its `seh.generatedPrefix` ≠ `.seh/PREFIX`: **Root generation**, then update the shared file. For a version change give the rename message of **Later run**, mention that no `AGENTS.md` was rewritten, and do not speak of a PR: the user commits the diff in the seh repo. An empty `seh.generatedFrom` is an interrupted setup: generate, with no rename message.
 - **Tracker**: no tracker in the shared file and `jiraOffer: null` → **Team tracker** step 1. Shared `write: null` → resume at step 3. A shared tracker and a project without an `agents.tracker` entry → step 4. Then **Unfinished project entry**.
 - **Migrations and missing keys**: once for a shared value, per project for its own (naming it).
@@ -877,7 +881,7 @@ A key that the table gives to the project file only, or to the shared file only,
 ## Do not
 
 - Commit.
-- In a workspace with a separate seh repo, write anything in a project repository (only `/{{prefix}}moveit` removes seh files there), run `git rm` on a project directory, or run `git clone`. Removing tracked agent files from the index after a yes (**Agent files in git**) stays allowed.
+- In a workspace with a separate seh repo, write anything in a project repository (only `/{{prefix}}moveit` writes or removes seh files there), run `git rm` on a project directory, or run `git clone`. Removing tracked agent files from the index after a yes (**Agent files in git**) stays allowed.
 - Create or change `harness.config.local.json` or `harness.config.project.local.json` on a first run.
 - Write credentials, tokens, or secrets into chat, git, or `harness.config.json`.
 - Generate live agents, work skills, or rule packs via `seh install` (install already did its job).

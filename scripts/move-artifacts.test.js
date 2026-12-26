@@ -5,7 +5,8 @@
 
 const { describe, test, before, after } = require("node:test");
 const assert = require("node:assert/strict");
-const { spawn, spawnSync } = require("child_process");
+const { execFile, spawn, spawnSync } = require("child_process");
+const { promisify } = require("util");
 const fs = require("fs");
 const os = require("os");
 const path = require("path");
@@ -110,6 +111,7 @@ const GENERATED = [
 
 let tmp;
 let template;
+let backTemplate;
 let crash;
 
 function buildTemplate(root) {
@@ -165,7 +167,8 @@ function fixture() {
 function move(f, args, env = {}) {
   return new Promise((resolve) => {
     const [command, ...rest] = args;
-    const child = spawn("sh", [SCRIPT, command, f.app, f.dest, ...rest], {
+    const dirs = f.back ? [f.dest, f.app, "--to", "project"] : [f.app, f.dest];
+    const child = spawn("sh", [SCRIPT, command, ...dirs, ...rest], {
       cwd: f.root,
       env: { ...process.env, ...GIT_ENV, ...env },
     });
@@ -179,6 +182,73 @@ function move(f, args, env = {}) {
       resolve({ status, signal, stdout, stderr, lines, all, next: all("next")[0] });
     });
   });
+}
+
+// A seh repo with two projects, its files committed, the user's own ignored.
+function buildReturnTemplate(root) {
+  init(root, "seh-s");
+  fs.mkdirSync(path.join(root, ".seh"));
+  writeFile(
+    root,
+    ".gitignore",
+    "/app/\n/web/\n.seh/local/\nharness.credentials.local.json\nharness.config.local.json\nharness.config.project.local.json\n"
+  );
+  const json = (value) => `${JSON.stringify(value)}\n`;
+  writeFile(root, "seh.workspace.json", json({ artifacts: {}, projects: { app: "app", web: "web" } }));
+  writeFile(
+    root,
+    "harness.config.json",
+    json({
+      jiraOffer: "declined",
+      seh: { generatedFrom: "1.0.0", generatedPrefix: "_" },
+      agents: { statuses: STATUSES, contentLanguage: "pl", roles: { reviewer: { rules: ["shared rule"] } } },
+    })
+  );
+  writeFile(root, "harness.config.local.json", json({ agents: { commitTrailer: "me", git: { push: false } } }));
+  for (const name of ["app", "web"]) {
+    const dir = path.join(root, name);
+    init(dir, BASE);
+    writeFile(dir, "src/main.js", "code\n");
+    if (name === "app") writeFile(dir, "CHANGELOG.md", "# app's own\n");
+    commit(dir);
+    writeFile(
+      root,
+      `projects/${name}/harness.config.project.json`,
+      json({
+        product: name,
+        agents: { baseBranch: BASE, contentLanguage: "en", roles: { reviewer: { rules: [`${name} rule`] } } },
+      })
+    );
+  }
+  const dest = path.join(root, "projects", "app");
+  for (const [rel, body] of Object.entries(DOCS)) writeFile(dest, rel, body);
+  writeFile(dest, "docs/features/001-login.feature.md", spec("shipped", "see projects/app/docs/prd.md\n"));
+  writeFile(dest, "CHANGELOG.md", "# from the seh repo\n");
+  writeFile(dest, "AGENTS.md", "# seh\n");
+  writeFile(dest, "harness.credentials.local.json", `{"token":"${TOKEN}"}\n`);
+  writeFile(dest, "harness.config.project.local.json", json({ agents: { lessons: { enabled: false } } }));
+  commit(root);
+}
+
+function returnFixture() {
+  const root = fs.realpathSync(fs.mkdtempSync(path.join(tmp, "back-")));
+  fs.cpSync(backTemplate, root, { recursive: true, verbatimSymlinks: true });
+  return { root, app: path.join(root, "app"), dest: path.join(root, "projects", "app"), back: true };
+}
+
+// What "Remove a project" of setup does to the registry.
+function unregister(f, name) {
+  const file = path.join(f.root, "seh.workspace.json");
+  const data = JSON.parse(fs.readFileSync(file, "utf8"));
+  delete data.projects[name];
+  fs.writeFileSync(file, `${JSON.stringify(data)}\n`);
+}
+
+// The config the scripts of the project in <dir> work with.
+// Not spawnSync: the other tests go on meanwhile.
+async function configOf(dir) {
+  const r = await promisify(execFile)("sh", [path.join(REPO_ROOT, "scripts", "config")], { cwd: dir });
+  return JSON.parse(r.stdout);
 }
 
 async function ok(f, args, env) {
@@ -215,6 +285,8 @@ before(() => {
   tmp = fs.mkdtempSync(path.join(os.tmpdir(), "seh-move-"));
   template = path.join(tmp, "template");
   buildTemplate(template);
+  backTemplate = path.join(tmp, "back-template");
+  buildReturnTemplate(backTemplate);
     // Kills the process when it is about to remove or replace <file>.
     crash = path.join(tmp, "crash.js");
     fs.writeFileSync(
@@ -789,5 +861,174 @@ fs.renameSync = (from, to) => {
     await ok(f, ["clean"]);
     assert.equal(has(f.dest, spec1), true, "the stale copy is left to the user");
     assert.equal(has(f.dest, archived), true);
+  });
+
+  test("a move back gives the project the config it had, split as before", async () => {
+    const f = returnFixture();
+    const before = await configOf(f.app);
+    const plan = await ok(f, ["plan"]);
+    assert.equal(plan.next, "copy");
+    assert.deepEqual(plan.all("mentions"), ["docs/features/001-login.feature.md"]);
+    assert.deepEqual(plan.all("left").sort(), ["AGENTS.md", "CHANGELOG.md"]);
+    assert.equal(plan.all("source")[0], revParse(f.root, "HEAD"));
+
+    assert.equal((await ok(f, ["copy"])).next, "clean");
+    for (const name of ["harness.credentials.local.json", "harness.config.local.json"]) {
+      assert.equal(git(f.app, ["check-ignore", "-q", "--", name]).status, 0, name);
+    }
+    assert.equal(has(f.app, "harness.config.local.json"), false, "not while the project is registered");
+    assert.equal(read(f.app, "CHANGELOG.md"), "# app's own\n");
+    assert.equal(read(f.app, "docs/prd.md"), "prd\n");
+
+    assert.equal((await ok(f, ["clean"])).next, "registry");
+    assert.deepEqual(Object.keys(snapshot(f.dest)).sort(), [
+      "AGENTS.md",
+      "CHANGELOG.md",
+      "harness.config.project.local.json",
+    ]);
+    unregister(f, "app");
+    assert.equal((await ok(f, ["plan"])).next, "finish");
+    assert.equal((await ok(f, ["finish"])).next, "install");
+    assert.equal(has(f.dest, "harness.config.project.local.json"), false);
+    assert.equal(has(f.root, ".seh/local/move/app.json"), false);
+    assert.equal(has(f.root, "harness.config.local.json"), true);
+
+    const team = JSON.parse(read(f.app, "harness.config.json"));
+    assert.deepEqual(team.seh, { generatedFrom: "", generatedPrefix: "" });
+    assert.equal(team.jiraOffer, "declined");
+    assert.equal(team.agents.commitTrailer, undefined);
+    assert.equal(team.agents.lessons, undefined);
+    assert.equal(team.agents.git, undefined);
+    assert.equal((await ok(f, ["plan"])).next, "install", "stopped before seh install");
+    writeFile(f.app, ".seh/VERSION", "1.0.0\n");
+    const after = await configOf(f.app);
+    assert.deepEqual({ ...after, seh: 0 }, { ...before, seh: 0 });
+    assert.equal((await ok(f, ["plan"])).next, "setup");
+  });
+
+  test("a move back is blocked with nothing written", async () => {
+    const spec9 = "docs/features/009-open.feature.md";
+    const rows = [
+      {
+        name: "uncommitted seh files",
+        make: (f) => writeFile(f.dest, "docs/prd.md", "newer\n"),
+        expected: [/projects\/app has uncommitted changes: docs\/prd\.md/],
+      },
+      {
+        name: "seh repo behind its upstream",
+        make: (f) => {
+          addBareOrigin(f.root);
+          git(f.root, ["push", "-q", "-u", "origin", "seh-s"]);
+          advanceOrigin(f.root, "seh-s", "newer.txt");
+          git(f.root, ["fetch", "-q", "origin"]);
+        },
+        expected: [/the seh repo is behind origin\/seh-s/],
+      },
+      {
+        name: "open task",
+        make: (f) => {
+          writeFile(f.dest, spec9, spec("building"));
+          commit(f.root);
+        },
+        expected: [/open task 009-open \(status building\)/],
+      },
+      {
+        name: "conflicts in the project",
+        make: (f) => {
+          writeFile(f.app, "docs/prd.md", "theirs\n");
+          writeFile(f.app, "harness.config.json", "{}\n");
+          writeFile(f.app, "harness.config.local.json", "{}\n");
+        },
+        expected: [/conflict: docs\/prd\.md/, /conflict: harness\.config\.json/, /conflict: harness\.config\.local\.json/],
+      },
+    ];
+    await Promise.all(rows.map(async (row) => {
+      const f = returnFixture();
+      row.make(f);
+      const before = [snapshot(f.root), has(f.root, ".seh/local")];
+      await blocked(f, ["copy"], ...row.expected);
+      assert.deepEqual([snapshot(f.root), has(f.root, ".seh/local")], before, row.name);
+    }));
+
+    const f = returnFixture();
+    await ok(f, ["copy"]);
+    const before = snapshot(f.root);
+    await blocked(f, ["finish"], /app is still in seh\.workspace\.json/);
+    assert.deepEqual(snapshot(f.root), before);
+    unregister(f, "app");
+    await blocked(f, ["finish"], /run clean first/);
+    assert.equal(has(f.app, "harness.config.local.json"), false);
+  });
+
+  test("returning one project and then the last keeps every other one working", async () => {
+    const f = returnFixture();
+    const web = { ...f, app: path.join(f.root, "web"), dest: path.join(f.root, "projects", "web") };
+    const wanted = await configOf(web.app);
+    const works = async () => assert.deepEqual(await configOf(web.app), wanted);
+    for (const step of ["copy", "clean"]) {
+      await ok(f, [step]);
+      await works();
+    }
+    unregister(f, "app");
+    await works();
+    await ok(f, ["finish"]);
+    await works();
+    assert.equal(runCli(["install"], { cwd: f.app }).status, 0);
+    await works();
+    assert.equal((await configOf(f.app)).agents.baseBranch, BASE);
+
+    await ok(web, ["copy"]);
+    await works();
+    await ok(web, ["clean"]);
+    fs.rmSync(path.join(f.root, "seh.workspace.json"));
+    await ok(web, ["finish"]);
+    assert.deepEqual({ ...(await configOf(web.app)), seh: 0 }, { ...wanted, seh: 0 });
+  });
+
+  test("a clone of a returned project gets its local files and changes no tracked file", async () => {
+    // The team returned app, the last project; this clone kept its ignored files.
+    const clone = () => {
+      const f = returnFixture();
+      fs.rmSync(path.join(f.root, "seh.workspace.json"));
+      for (const rel of ["harness.config.project.json", "docs", "AGENTS.md", "CHANGELOG.md"]) {
+        fs.rmSync(path.join(f.dest, rel), { recursive: true });
+      }
+      commit(f.root, "returned");
+      return f;
+    };
+    const pulled = (f) => {
+      writeFile(f.app, ".gitignore", "harness.credentials.local.json\nharness.config.local.json\n.seh/local/\n");
+      writeFile(f.app, "harness.config.json", config());
+      writeFile(f.app, ".seh/VERSION", "1.0.0\n");
+      commit(f.app, "seh returned");
+    };
+    const tracked = (f) => [f.root, f.app].map((dir) => [revParse(dir, "HEAD"), git(dir, ["status", "--porcelain"]).stdout]);
+
+    const f = clone();
+    const stale = await blocked(f, ["plan"], /app has no seh files yet — pull its base branch/);
+    assert.equal(stale.next, "pull");
+    pulled(f);
+    const before = tracked(f);
+    assert.equal((await ok(f, ["plan"])).next, "join");
+    await ok(f, ["copy"]);
+    await ok(f, ["clean"]);
+    assert.equal((await ok(f, ["finish"])).next, "setup");
+    assert.equal(read(f.app, "harness.credentials.local.json"), `{"token":"${TOKEN}"}\n`);
+    assert.deepEqual(JSON.parse(read(f.app, "harness.config.local.json")), {
+      agents: { commitTrailer: "me", git: { push: false }, lessons: { enabled: false } },
+    });
+    for (const name of ["harness.credentials.local.json", "harness.config.project.local.json"]) {
+      assert.equal(has(f.dest, name), false, name);
+    }
+    assert.deepEqual(tracked(f), before);
+    assert.equal((await ok(f, ["plan"])).next, "setup");
+
+    // Only the root local file is left.
+    const only = clone();
+    fs.rmSync(only.dest, { recursive: true });
+    pulled(only);
+    assert.equal((await ok(only, ["plan"])).next, "join");
+    await ok(only, ["finish"]);
+    assert.equal(JSON.parse(read(only.app, "harness.config.local.json")).agents.commitTrailer, "me");
   });
 });
