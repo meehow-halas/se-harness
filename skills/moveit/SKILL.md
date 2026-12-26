@@ -15,7 +15,7 @@ BLOCKED: <what stopped> — <what the user or another skill must do>
 
 `/{{prefix}}setit` calls this skill; it also runs on its own: `/{{prefix}}moveit [<name>]`.
 
-In the commands below: `<root>` = the root of the existing or future seh repo (the current directory, with `.seh/`); `<dir>` = a project directory; `<art>` = its artifacts dir, `<artifacts.dir>/<name>` from `seh.workspace.json`, else `projects/<name>` (moving back with no registry and no such directory: ask). Quote paths that have spaces.
+In the commands below: `<root>` = the root of the existing or future seh repo (the current directory, with `.seh/`); `<dir>` = a project directory; `<art>` = its artifacts dir, `<artifacts.dir>/<name>` from `seh.workspace.json`, else `<the line in .seh/local/move/artifacts-dir, else projects>/<name>` (moving back with no registry and no such directory: ask). Quote paths that have spaces.
 
 ---
 
@@ -49,11 +49,11 @@ Never ask which direction: it follows from the state. First match:
 |-------|----|
 | `.seh/local/move/<name>.json` exists | resume that move, in its recorded direction (`to`), with its `project` as `<dir>`; `to: project` → **Moving a project back**, with `clone: true` → **Returned project** |
 | `plan` (step 4) prints `next: join` or `next: pull` | **Clone of a finished move** |
-| not registered (or no registry), `<art>` has no `harness.config.project.json`, and `git -C <root> log -1 --format=%h -- <art>/harness.config.project.json` prints a commit (also with nothing left in `<art>`) | **Returned project**. Never a move to the seh repo, unless setup's **Add a project** calls or the user asks for that in words. In a former seh repo not even then: say that moving a project in again needs a new seh repo in another directory, and stop |
+| not registered (or no registry), `<art>` has neither `harness.config.project.json` nor `harness.config.json` (that one is a move in, below), and `git -C <root> log -1 --format=%h -- <art>/harness.config.project.json` prints a commit (also with nothing left in `<art>`) | **Returned project**. Never a move to the seh repo, unless setup's **Add a project** calls or the user asks for that in words. In a former seh repo not even then: say that moving a project in again needs a new seh repo in another directory, and stop |
 | registered in a separate seh repo, and `<dir>` has no `.seh/` | **Moving a project back** |
-| not registered, with `harness.config.json` in `<dir>` or in `<art>` | a move to the seh repo |
+| not registered, with `harness.config.json` in `<dir>` or in `<art>`; or registered, and `<dir>` still holds `.seh/` | a move to the seh repo |
 
-**A move to the seh repo of a project the registry does not list**, new or resumed: it ends only when setup has registered it. Called from setup: go to step 3. Not called from setup: run it as **Add a project** of `/{{prefix}}setit` (`.seh/skills/setit/SKILL.md`), which continues this move and registers the project; without a registry, `BLOCKED: no seh workspace yet — run /{{prefix}}setit`.
+**A move to the seh repo of a project the registry does not list**, new or resumed: it ends only when setup has registered it. Called from setup: go to step 3; after the move setup registers it (**Add a project**, from the registry on). Not called from setup: run it as **Add a project** of `/{{prefix}}setit` (`.seh/skills/setit/SKILL.md`), which continues this move and registers the project; without a registry, `BLOCKED: no seh workspace yet — run /{{prefix}}setit`.
 
 Without a name: one started move → resume it; several or none → ask which project, and name the unregistered directories under `projects/` that hold leftovers of a returned project. No record and the directory of `<name>` is not obvious: ask for it. A project left out earlier has `.seh/local/move/<name>.excluded`: delete that file when its move is resumed. To abandon a started move, list its copies and its record under `.seh/local/move/` for the user to delete; delete nothing.
 
@@ -125,7 +125,7 @@ No consent: the copies stay, the registry is unchanged, and `/{{prefix}}moveit` 
 1. Delete `<dir>/harness.config.local.json` once its keys are placed.
 2. `.seh/scripts/move-artifacts clean <dir> <art> [--keep-prd] [--with-old]`: `--keep-prd` when the PRD stays, `--with-old` unless the user keeps those files.
 3. Write the accepted `AGENTS.md` / `CLAUDE.md`. Do this also on a resume where `plan` has nothing left to remove but the file still holds the seh part.
-4. `<dir>/.seh/` exists: run the uninstall command of the screen in `<dir>`. It fails: show its output and the command to run by hand, and stop.
+4. `<dir>/.seh/` exists: run the uninstall command of the screen in `<dir>`. It fails: show its output and the command to run by hand, and stop. `<dir>/.seh/` still there after it (`unsure: .seh/…`): list what is in it; the user removes it, else the workspace stays blocked.
 
 ## Clone of a finished move
 

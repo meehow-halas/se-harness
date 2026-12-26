@@ -39,13 +39,13 @@ These are the only two reasons for that stop. Check each with its own plain comm
 
 Git is optional. A project that is not a git repository is normal (git disabled, `agents.baseBranch` empty), never a `BLOCKED`. When a later step needs to know, probe git alone with `git rev-parse --is-inside-work-tree 2>/dev/null || echo no-git` and treat `no-git` as “git not detected”.
 
-**Started move (before step 3 and everything below).** A move of seh files is started, here in the root, when `.seh/local/move/<name>.json` exists, or when `<artifacts.dir, else projects>/<name>/harness.config.json` exists in a directory that is not a git repository of its own and either the registry has no `artifacts` key (or is missing) or it does not list `<name>`. Offer to finish it with `/{{prefix}}moveit <name>` (read `.seh/skills/moveit/SKILL.md` and follow it in this session) before any registry check and any question about that project. A yes is the consent to move. Then continue here. In a workspace switch, finish it as **Switching to a separate seh repo** says. A `seh.workspace.json` without `artifacts` in a root that is a git repository is a stopped switch even with none of these files: finish it the same way. A name with `.seh/local/move/<name>.excluded` was left out on purpose: say so in one line and go on.
+**Started move (before step 3 and everything below).** A move of seh files is started, here in the root, when `.seh/local/move/<name>.json` exists, or when `<artifacts dir>/<name>/harness.config.json` (the artifacts dir is `artifacts.dir` of the registry, else the line in `.seh/local/move/artifacts-dir`, else `projects`) exists in a directory that is not a git repository of its own and either the registry has no `artifacts` key (or is missing) or it does not list `<name>`. Offer to finish it with `/{{prefix}}moveit <name>` (read `.seh/skills/moveit/SKILL.md` and follow it in this session) before any registry check and any question about that project. A yes is the consent to move. Then continue here. With a registry that has `artifacts`, a finished move of a project it does not list is not done: run the rest of **Add a project** for it, from the registry on, without asking whether to add it. In a workspace switch, finish it as **Switching to a separate seh repo** says. A `seh.workspace.json` without `artifacts` in a root that is a git repository is a stopped switch even with none of these files: finish it the same way. A name with `.seh/local/move/<name>.excluded` was left out on purpose: say so in one line and go on.
 
 **Stopped move back.** A record with `"to": "project"` is a project on its way out of the seh repo. Offer `/{{prefix}}moveit <name>` in the same way, and ask nothing else about that project, its config included, even when it has no project file. Declined: say that `/{{prefix}}moveit <name>` finishes it, write nothing for that project and go on with the others. Finished with no `seh.workspace.json` left (it was the last project): stop.
 
 **Returned projects (after the two checks above, before any other).** A move back leaves no record once the project has its local file. `git log --format= --name-only -- '*/harness.config.project.json'` in the root lists the project files the seh repo had; a **returned** name is one whose file is no longer on disk and which the registry does not list. None: skip this.
 
-- A directory named by a `/<dir>/` line of the root `.gitignore`, not in the registry, with a `harness.config.json` and no `.seh/`: its return stopped before `seh install`. Offer `/{{prefix}}moveit <name>`; declined: say that it finishes the return.
+- The directory of a returned name (its `dir` in `git log -p -- seh.workspace.json`, else the name), named by a `/<dir>/` line of the root `.gitignore`, not in the registry, with a `harness.config.json` and no `.seh/`: its return stopped before `seh install`. Offer `/{{prefix}}moveit <name>`; declined: say that it finishes the return.
 - No `seh.workspace.json`: this was a seh repo and every project has left it. After that offer, say so and stop: no first or later run here, no question, nothing generated. A directory under `projects/` that still holds files is what a clone has left of a return: name it and say that `/{{prefix}}moveit <name>` moves those files.
 
 **Workspace check (before step 3).** One seh install can serve several projects. If `seh.workspace.json` exists here → **Workspace** → **Later run**. If it is missing, `harness.config.json` is missing, at least one first-level subdirectory is a git repository that is not a submodule of this one (**Detection** step 1), and this directory is either not in a git repository or the top level of its own one → **Workspace** → **Detection**. Otherwise, and when the user declines the workspace, continue with step 3: nothing in **Workspace** applies.
@@ -695,7 +695,7 @@ A project's config is composed from four files. There is no full `harness.config
 
 #### Set up
 
-Replaces **Detection** step 5, for the entries that passed step 4. A project **to move** is one with a `harness.config.json` in its directory. First: the artifacts parent `projects/` must overlap no project directory (not equal, inside or containing); when it does, ask for another name for `artifacts.dir` and use it below.
+Replaces **Detection** step 5, for the entries that passed step 4. A project **to move** is one with a `harness.config.json` in its directory. First: the artifacts parent `projects/` must overlap no project directory (not equal, inside or containing); when it does, ask for another name for `artifacts.dir` and use it below. Write the chosen name at once into `.seh/local/move/artifacts-dir` (one line): until the registry holds it, a resume reads it there. Delete that file once the registry is written.
 
 **Start screen.** The root has no registry yet and a project is to move: one question replaces steps 1 and 3 and the consent to move of `/{{prefix}}moveit`:
 
@@ -839,6 +839,8 @@ Then the steps of **Workspace** → **Later run**. Its steps 1, 2, 3, 6 and 7 an
 - **Interrupted setup**: complete a missing root `AGENTS.md` section or project `AGENTS.md` (in its artifacts dir) as in **First run** step 4, and the PRD step when it has none. The tracker follows the bullet above.
 - **One change at a time**, as in **Later run**; do not first ask for a project. **Changing a value** decides the file. A change of `packsIgnored` or of a project's frameworks reruns **Root generation** for rules.
 
+- **End of a move:** this run finished a stopped setup or switch of moved projects (an old full config resumed, or an empty `seh.generatedFrom`), or `git -C <dir> status --porcelain -- harness.config.json` of a registered project shows it deleted: finish with the **End** of `/{{prefix}}moveit` for those projects.
+
 Also:
 
 - Both ignore lines of every project are there, and `.gitignore` has `harness.config.project.local.json`; add a missing one and say so. Run the **Tracked project** check first.
@@ -852,14 +854,14 @@ Also:
 
 A workspace with files in the projects, all projects at once. The other sections of **Separate seh repo** apply. In this order:
 
-1. `move-artifacts plan` of every project (`/{{prefix}}moveit` steps 3 and 4). Any obstacle stops everything; nothing is written.
+1. First the overlap check of **Set up** (its opening paragraph, over every registry entry, a chosen name included): the artifacts dir is settled before any `plan`. Then `move-artifacts plan` of every project (`/{{prefix}}moveit` steps 3 and 4). Any obstacle stops everything; no project file is written.
 2. `git init` in the root, after a yes (**Set up** step 1). Ask `commit` / `push` (step 3).
 3. The tracked check and ignore lines (steps 2 and 4).
 4. `/{{prefix}}moveit` steps 5–8 for all projects: copy, one consent, clean.
-5. Add the `artifacts` key to `seh.workspace.json` and validate it (step 6).
-6. **First run** of **Separate seh repo**; the moved configs are **Old full config**.
+5. Add the `artifacts` key to `seh.workspace.json`, its `dir` the name used so far, and validate it (step 6); then delete `.seh/local/move/artifacts-dir`.
+6. **First run** of **Separate seh repo**; the moved configs are **Old full config**. Then give the **End** of `/{{prefix}}moveit`.
 
-Until step 5 is done the workspace commands are `BLOCKED:` (the root is a git repo without `artifacts`): when stopping anywhere after `git init`, say that `/{{prefix}}setit` finishes the switch. **Resume:** a registry without `artifacts` in a root that is a git repository (or with a `harness.config.json` in `projects/<name>/`, or a record in `.seh/local/move/`) is a stopped switch: continue at the first step not done; the `git init` and `commit` / `push` answers already visible in the root are not asked again.
+Until step 5 is done the workspace commands are `BLOCKED:` (the root is a git repo without `artifacts`): when stopping anywhere after `git init`, say that `/{{prefix}}setit` finishes the switch. **Resume:** a registry without `artifacts` in a root that is a git repository (or with a `harness.config.json` in the artifacts dir of a project, as **Started move** finds it, or a record in `.seh/local/move/`) is a stopped switch: continue at the first step not done; the `git init` and `commit` / `push` answers already visible in the root are not asked again.
 
 #### Changing a value
 
