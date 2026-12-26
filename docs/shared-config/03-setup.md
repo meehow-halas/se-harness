@@ -35,17 +35,17 @@ Q3, Q4, Q7, Q10, Q12, Q13, Q15, Q21–Q25; podział kluczy.
 
 ## Acceptance criteria
 
-- [ ] Dla każdego klucza ze szkieletu skill mówi (wprost albo przez tabelę w `references/harness.config.md`), do którego pliku trafia.
-- [ ] Żadne zdanie dla trybu `artifacts` nie każe pisać modeli ani `seh.*` do configu projektu.
-- [ ] Opisane są: brak pliku wspólnego, brak pliku projektu, stary plik, przerwany setup.
-- [ ] Żadne pytanie o statusy, pola lub akcje trackera nie pada przed `meta` `OK`, a token zawsze trafia do katalogu artefaktów projektu, dla którego działa `meta`.
-- [ ] Stary plik jest usuwany dopiero po zgodzie i po zapisie nowych.
-- [ ] Migracja przenosi każdy klucz poza `seh.*`; klucz, o który setup nie pyta, nie trafia do wspólnego, chyba że jest „tylko wspólny” albo to tracker; stary config bez trackera daje `null`.
-- [ ] Po wyborze „pliki” pytanie o tracker nie wraca; przerwanie przed nim, a także przerwana lub odrzucona migracja, są podejmowane w **Later run**.
-- [ ] Migracja nie zapisuje w projekcie wartości równych wspólnym ani reguł ról, które są we wspólnym.
-- [ ] Przy wspólnym trackerze „ten sam” zostawia `{}` (albo różnice), a projekt bez wpisu jest pytany w **Later run**.
-- [ ] Przejście `/_setit-se` na atrapach (dwa projekty, wspólna Jira, ADO w drugim, bez prawdziwych tokenów) daje oczekiwane pliki; `config --project` działa dla obu, a repo projektów pozostają bez zmian. Krok wymagający tokenu (`meta`) kończy się oczekiwanym `BLOCKED` i jest tak zapisany w raporcie; mapowania i trackery kolejnych projektów sprawdza przegląd tekstu.
-- [ ] Teksty dla pojedynczego projektu i workspace bez `artifacts` mają to samo znaczenie (przegląd diffu).
+- [x] Dla każdego klucza ze szkieletu skill mówi (wprost albo przez tabelę w `references/harness.config.md`), do którego pliku trafia.
+- [x] Żadne zdanie dla trybu `artifacts` nie każe pisać modeli ani `seh.*` do configu projektu.
+- [x] Opisane są: brak pliku wspólnego, brak pliku projektu, stary plik, przerwany setup.
+- [x] Żadne pytanie o statusy, pola lub akcje trackera nie pada przed `meta` `OK`, a token zawsze trafia do katalogu artefaktów projektu, dla którego działa `meta`.
+- [x] Stary plik jest usuwany dopiero po zgodzie i po zapisie nowych.
+- [x] Migracja przenosi każdy klucz poza `seh.*`; klucz, o który setup nie pyta, nie trafia do wspólnego, chyba że jest „tylko wspólny” albo to tracker; stary config bez trackera daje `null`.
+- [x] Po wyborze „pliki” pytanie o tracker nie wraca; przerwanie przed nim, a także przerwana lub odrzucona migracja, są podejmowane w **Later run**.
+- [x] Migracja nie zapisuje w projekcie wartości równych wspólnym ani reguł ról, które są we wspólnym.
+- [x] Przy wspólnym trackerze „ten sam” zostawia `{}` (albo różnice), a projekt bez wpisu jest pytany w **Later run**.
+- [x] Przejście `/_setit-se` na atrapach (dwa projekty, wspólna Jira, ADO w drugim, bez prawdziwych tokenów) daje oczekiwane pliki; `config --project` działa dla obu, a repo projektów pozostają bez zmian. Krok wymagający tokenu (`meta`) kończy się oczekiwanym `BLOCKED` i jest tak zapisany w raporcie; mapowania i trackery kolejnych projektów sprawdza przegląd tekstu.
+- [x] Teksty dla pojedynczego projektu i workspace bez `artifacts` mają to samo znaczenie (przegląd diffu).
 
 ## Verification
 

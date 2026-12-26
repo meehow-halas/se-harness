@@ -74,7 +74,7 @@ Pliki lokalne mają zamknięte listy; każdy inny klucz to `BLOCKED`:
 |----|-------|----------|--------|--------------|
 | 01 | [PRD](01-prd.md) | agent | done | przegląd diffu `docs/prd.md` |
 | 02 | [Skrypty](02-scripts.md) | agent | done | testy zmienionych skryptów |
-| 03 | [Setup](03-setup.md) | agent | planned | próbny setup; przegląd `setit-se` ze świeżym kontekstem |
+| 03 | [Setup](03-setup.md) | agent | done | próbny setup; przegląd `setit-se` ze świeżym kontekstem |
 | 04 | [Skille, agenci, przewodnik](04-skills-docs.md) | agent | planned | `npm test`; przegląd odwołań do `harness.config.json` |
 
 ## Decisions
