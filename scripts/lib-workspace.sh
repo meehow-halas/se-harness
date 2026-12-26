@@ -15,7 +15,7 @@ seh_load_workspace() {
   _rc=0
   SEH_PROJECTS=$(node "$SEH_SCRIPTS/workspace.cjs" projects "$1") || _rc=$?
   if [ "$_rc" -ne 0 ]; then
-    blocked "$SEH_PROJECTS" "run /{{prefix}}setit-se in the workspace root"
+    blocked "$SEH_PROJECTS" "run /{{prefix}}setit in the workspace root"
   fi
   SEH_NAMES=$(printf '%s\n' "$SEH_PROJECTS" | cut -f1 | paste -sd, - | sed 's/,/, /g')
 }

@@ -6,7 +6,7 @@
 
 Behaviour is defined in `docs/prd.md`. That file wins over old agent files and chat history. Feature plans in `docs/<slug>/` (`Planning: complete`) cover new scope. Finished plans live in `docs/archive/<slug>/` (history, not a source of norms; their stage prompts were removed and stay in git history). `docs/archive/implementation-plan/README.md` is the v1 build log and does not outrank any other plan. Manual end-to-end scenarios live with their plan in `docs/archive/<slug>/manual-test.md`. Other `docs/` folders are not plans: `docs/guide/` (user guide linked from `README.md`; not a source of norms, the PRD wins), `docs/backlog/` (parked ideas, `/_parkit`). Finished decision records live in `docs/archive/` too (`docs/archive/fanout-decisions/`). Index: `docs/README.md`.
 
-CLI in v1: `seh install [--prefix P]` and `seh uninstall` only. Skill names in `skills/` have no prefix; install adds it (default `_`) and renders `{{prefix}}` in copied text. Never `npm install -g`. Never write to `~/.claude/` or another machine-wide path. Setup is `/<prefix>setit-se`. Git allowlist helpers and Jira Cloud REST (`jira`) are POSIX scripts under `scripts/` (installed as `.seh/scripts/`), not CLI subcommands.
+CLI in v1: `seh install [--prefix P]` and `seh uninstall` only. Skill names in `skills/` have no prefix; install adds it (default `_`) and renders `{{prefix}}` in copied text. Never `npm install -g`. Never write to `~/.claude/` or another machine-wide path. Setup is `/<prefix>setit`. Git allowlist helpers and Jira Cloud REST (`jira`) are POSIX scripts under `scripts/` (installed as `.seh/scripts/`), not CLI subcommands.
 
 ## Package directories
 
@@ -31,7 +31,7 @@ Run with `npm test`. Keep `*.test.js` next to the unit. `seh install` must not c
 
 ## Versioning
 
-`seh install` writes the version to `.seh/VERSION`, and `/<prefix>setit-se` regenerates installed agents, skills, and packs only when that value changes.
+`seh install` writes the version to `.seh/VERSION`, and `/<prefix>setit` regenerates installed agents, skills, and packs only when that value changes.
 
 1. The version is `version` in `package.json` (SemVer). Every change in a shipped directory (`agents/`, `packs/`, `skills/`, `brainstorm/`, `references/`, `scripts/`, `src/`) needs a version bump in the same change. Changes outside them (for example documentation only) need no bump.
 2. **Patch** (fix, wording, no new or removed behaviour or config key): bump without asking.

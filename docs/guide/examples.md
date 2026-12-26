@@ -50,7 +50,7 @@ design the UX of a login screen with "remember me"
 
 *Answered by `/_designit`.*
 
-1. The Designer is enabled (`agents.designer.enabled` in `/_setit-se`). Otherwise: `BLOCKED: the Designer is disabled — enable it in /_setit-se`.
+1. The Designer is enabled (`agents.designer.enabled` in `/_setit`). Otherwise: `BLOCKED: the Designer is disabled — enable it in /_setit`.
 2. The Designer reads the project's UI code and design system and asks you one question at a time: flows, screens, states (loading, empty, error), copy, accessibility, components to reuse.
 3. It shows the whole file and writes `docs/designs/login-screen.design.md` (`status: draft`). The Critic then reviews it without the Designer's context and you see its report with the draft. After you accept it, the Designer applies or rejects the critique and sets `ready` (an open `must` keeps it `draft`). The tracker, the spec and code git are not touched.
 4. It suggests the next step without starting it:
@@ -424,14 +424,14 @@ Every stop is one line, `BLOCKED: <what> — <what to do>`. Common ones:
 | `task is already done — the PR is opened` | Nothing left to do for this task | Merge the PR (resolve its conflict first if it has one) |
 | `MT-01 is done but its PR is not merged` (`/_shipit`) | `/_shipit` does not merge PRs it did not open in this run | Merge it, then ask to ship again |
 | `project checks fail after merging …` | Auto-merge found red tests after a conflict | Fix the branch in its worktree, merge the PR |
-| `/_shipit needs worktree, commit, push and pr enabled — …` | A [git operation](setup.md#git-operations) is off | Turn all four on in setup (`/_setit-se`), or use `/_runit` |
-| `tracker config predates 2.0 — run /_setit-se` | A 1.x tracker config | Run setup; it [migrates](trackers.md#upgrading-from-1x) the config |
-| `the Designer is disabled — enable it in /_setit-se` | `/_designit` needs the Designer | Turn the Designer on in setup (`/_setit-se`) |
+| `/_shipit needs worktree, commit, push and pr enabled — …` | A [git operation](setup.md#git-operations) is off | Turn all four on in setup (`/_setit`), or use `/_runit` |
+| `tracker config predates 2.0 — run /_setit` | A 1.x tracker config | Run setup; it [migrates](trackers.md#upgrading-from-1x) the config |
+| `the Designer is disabled — enable it in /_setit` | `/_designit` needs the Designer | Turn the Designer on in setup (`/_setit`) |
 | `design … is draft — finish it in /_designit or rerun interactive` | Critical mode got a design file still in `draft` | Finish the design, or ask again in interactive mode |
 | `MT-01 already has a spec — run /_planit MT-01 <design path> …` | `/_runit` got a design file for a task whose spec was not built from it | Ask for the spec to be rebuilt from the design, then ask for the run again |
 | `conventions file write did not persist for docs/designs/ux-conventions.md` | `/_designit` "learn conventions" could not save the file (checked after a retry) | Check the folder is writable, ask again |
 | `<KEY> has no spec (the task description with acceptance criteria) here — …` | `/_testit` has nothing to build tests from | Write the spec (`/_planit`), or ask a developer for the version of the project that contains it |
 | `project is ambiguous — name it as <project>/<key> or by name (…)` | In a workspace, `autonomous` could not tell which project you mean | Name the project |
-| `generated files do not match the installed templates` | The SE Harness package was updated but the project was not | Ask for setup again (`/_setit-se`) |
+| `generated files do not match the installed templates` | The SE Harness package was updated but the project was not | Ask for setup again (`/_setit`) |
 
 A question (`Q<n>`) pauses its own task, not the others: answer it in that session and that task continues.

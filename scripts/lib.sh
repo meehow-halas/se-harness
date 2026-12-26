@@ -571,13 +571,13 @@ read_base_branch() {
   require_local_config
   _cfg=$(config_path)
   if [ ! -f "$_cfg" ]; then
-    blocked "harness.config.json is missing" "run /{{prefix}}setit-se in this project"
+    blocked "harness.config.json is missing" "run /{{prefix}}setit in this project"
   fi
   SEH_BASE_BRANCH=
   _rc=0
   SEH_BASE_BRANCH=$(_extract_base_branch "$_cfg") || _rc=$?
   if [ "$_rc" -ne 0 ]; then
-    blocked "agents.baseBranch is missing from ${_cfg##*/}" "run /{{prefix}}setit-se and set the base git branch"
+    blocked "agents.baseBranch is missing from ${_cfg##*/}" "run /{{prefix}}setit and set the base git branch"
   fi
   if [ -z "$SEH_BASE_BRANCH" ]; then
     unchanged "git: disabled"
@@ -758,6 +758,6 @@ resolve_base_ref() {
     fi
   fi
   if [ "$SEH_REF" = "$1" ] && ! local_branch_exists "$1"; then
-    blocked "base branch $1 does not exist locally" "check out or fetch that branch, or set agents.baseBranch in /{{prefix}}setit-se"
+    blocked "base branch $1 does not exist locally" "check out or fetch that branch, or set agents.baseBranch in /{{prefix}}setit"
   fi
 }

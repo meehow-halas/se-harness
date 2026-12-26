@@ -13,7 +13,9 @@ const PAYLOAD_DIRS = [
   "references",
   "scripts",
 ];
-const SETUP_SKILL = "setit-se";
+const SETUP_SKILL = "setit";
+// Earlier names of the setup skill; install and uninstall remove them.
+const PREVIOUS_SETUP_SKILLS = ["setit-se"];
 const DEFAULT_PREFIX = "_";
 const PREFIX_FILE = "PREFIX";
 const PREFIX_TOKEN = "{{prefix}}";
@@ -44,7 +46,7 @@ const GITIGNORE_ENTRIES = [
 function usage() {
   return [
     "Usage: seh <install|uninstall> [--prefix P]",
-    "  --prefix P   (install) prefix for installed skill names, default: .seh/PREFIX if present, else _ (/_setit-se). \"\" for none",
+    "  --prefix P   (install) prefix for installed skill names, default: .seh/PREFIX if present, else _ (/_setit). \"\" for none",
   ].join("\n");
 }
 
@@ -158,17 +160,32 @@ function loadHosts(packageRoot) {
   return data.hosts;
 }
 
-function setupSkillDir(cwd, host, prefix) {
-  return path.join(cwd, posixJoin(host.skillsDir), `${prefix}${SETUP_SKILL}`);
+function setupSkillDir(cwd, host, prefix, name = SETUP_SKILL) {
+  return path.join(cwd, posixJoin(host.skillsDir), `${prefix}${name}`);
 }
 
 // Hosts whose slash commands are not skills (OpenCode) get a command file
 // that loads the skill. Null when the row has no commandsDir.
-function setupCommandFile(cwd, host, prefix) {
+function setupCommandFile(cwd, host, prefix, name = SETUP_SKILL) {
   if (!host.commandsDir) {
     return null;
   }
-  return path.join(cwd, posixJoin(host.commandsDir), `${prefix}${SETUP_SKILL}.md`);
+  return path.join(cwd, posixJoin(host.commandsDir), `${prefix}${name}.md`);
+}
+
+// Removes the setup skill and its command file under one name. True when
+// something was there.
+function removeSetupSkill(cwd, host, prefix, name) {
+  let removed = false;
+  for (const target of [setupSkillDir(cwd, host, prefix, name), setupCommandFile(cwd, host, prefix, name)]) {
+    if (!target) {
+      continue;
+    }
+    removed = fs.existsSync(target) || removed;
+    fs.rmSync(target, { recursive: true, force: true });
+    pruneEmptyAncestors(path.dirname(target), cwd);
+  }
+  return removed;
 }
 
 function frontmatterField(text, field) {
@@ -219,7 +236,7 @@ function renderTokens(tree, prefix) {
   }
 }
 
-const INVOKE_SKILLS = ["setit-se", "planit", "designit", "doit", "checkit", "runit", "shipit", "scopeit", "grillit", "learnthelesson", "testit", "startit"];
+const INVOKE_SKILLS = ["setit", "planit", "designit", "doit", "checkit", "runit", "shipit", "scopeit", "grillit", "learnthelesson", "testit", "startit"];
 
 // Skills and messages name what the user types as `/<prefix><skill>`. A host
 // whose row has another `invokePrefix` (Codex: `$`) gets that character instead.
@@ -753,15 +770,22 @@ function install(ctx, prefixArg) {
   fs.mkdirSync(sehDir, { recursive: true });
   // The update-check cache moved to .seh/local/ (per clone); drop the old file.
   fs.rmSync(path.join(sehDir, "update-check.json"), { force: true });
-  if (previousPrefix !== undefined && PREFIX_PATTERN.test(previousPrefix) && previousPrefix !== prefix) {
+  const oldPrefix =
+    previousPrefix !== undefined && PREFIX_PATTERN.test(previousPrefix) && previousPrefix !== prefix
+      ? previousPrefix
+      : undefined;
+  if (oldPrefix !== undefined) {
     for (const host of hosts) {
-      const old = setupSkillDir(cwd, host, previousPrefix);
-      fs.rmSync(old, { recursive: true, force: true });
-      pruneEmptyAncestors(path.dirname(old), cwd);
-      const oldCommand = setupCommandFile(cwd, host, previousPrefix);
-      if (oldCommand) {
-        fs.rmSync(oldCommand, { force: true });
-        pruneEmptyAncestors(path.dirname(oldCommand), cwd);
+      removeSetupSkill(cwd, host, oldPrefix, SETUP_SKILL);
+    }
+  }
+  let renamedFrom;
+  for (const p of oldPrefix !== undefined ? [oldPrefix, prefix] : [prefix]) {
+    for (const host of hosts) {
+      for (const name of PREVIOUS_SETUP_SKILLS) {
+        if (removeSetupSkill(cwd, host, p, name) && renamedFrom === undefined) {
+          renamedFrom = `${p}${name}`;
+        }
       }
     }
   }
@@ -812,6 +836,9 @@ function install(ctx, prefixArg) {
   ensureGitignore(cwd, agentIgnoreEntries(packageRoot, hosts));
 
   console.log(`seh install: OK ${version} in ${cwd}`);
+  if (renamedFrom !== undefined) {
+    console.log(`seh install: /${renamedFrom} is now /${prefix}${SETUP_SKILL}`);
+  }
   const invokeOf = (host) => host.invokePrefix || "/";
   const slashHosts = hosts.filter((host) => invokeOf(host) === "/");
   const otherPrefixes = [...new Set(hosts.map(invokeOf).filter((p) => p !== "/"))];
@@ -836,13 +863,8 @@ function uninstall(ctx) {
   const prefix = readPrefix(path.join(cwd, ".seh"));
   fs.rmSync(path.join(cwd, ".seh"), { recursive: true, force: true });
   for (const host of hosts) {
-    const skillDir = setupSkillDir(cwd, host, prefix);
-    fs.rmSync(skillDir, { recursive: true, force: true });
-    pruneEmptyAncestors(path.dirname(skillDir), cwd);
-    const commandFile = setupCommandFile(cwd, host, prefix);
-    if (commandFile) {
-      fs.rmSync(commandFile, { force: true });
-      pruneEmptyAncestors(path.dirname(commandFile), cwd);
+    for (const name of [SETUP_SKILL, ...PREVIOUS_SETUP_SKILLS]) {
+      removeSetupSkill(cwd, host, prefix, name);
     }
     removeHostHook(cwd, host, packageRoot);
     removeGateFile(cwd, host, packageRoot);

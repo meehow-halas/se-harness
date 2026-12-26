@@ -85,7 +85,7 @@ Taski skrypt zbiera z trzech miejsc (D24), bo spec taska w toku zwykle nie leży
 
 `todo` bez brancha i worktree przechodzi. Status `done` nie wystarcza sam: przy osobnym repo seh jest widoczny przed merge PR.
 
-`pr-state --delivered` drukuje `delivered:` dla zmergowanego PR także poza workspace z `artifacts`, według tej samej reguły. Z opcją przyjmuje wiele tasków: jedno `OK`, potem blok na task zaczynający się od `task:`. Listę PR pobiera raz; osobno pyta o branch tylko wtedy, gdy lista doszła do limitu, a taska w niej nie ma. Task zmergowany do innego brancha dostaje też `base_merged: yes|no` według reguły z D25, z tej samej listy. Bez opcji: jeden task, wyjście bez zmian.
+`pr-state --delivered` drukuje `delivered:` dla zmergowanego PR także poza workspace z `artifacts`, według tej samej reguły. Z opcją przyjmuje wiele tasków: jedno `OK`, potem blok na task zaczynający się od `task:`. Brak lub błąd `gh` to z opcją `BLOCKED:` także przy wyłączonym `pr` (D9). Listę PR pobiera raz; osobno pyta o branch tylko wtedy, gdy lista doszła do limitu, a taska w niej nie ma. Task zmergowany do innego brancha dostaje też `base_merged: yes|no` według reguły z D25, z tej samej listy. Bez opcji: jeden task, wyjście bez zmian.
 
 ### `copy`
 

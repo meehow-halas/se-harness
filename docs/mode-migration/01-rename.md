@@ -25,14 +25,14 @@ Q2, Q9, Q10; D21.
 
 ## Acceptance criteria
 
-- [ ] `seh install` w pustym projekcie tworzy `<prefix>setit` na każdym hoście i nie tworzy `<prefix>setit-se`.
-- [ ] `seh install` na projekcie ze starym `<prefix>setit-se` (skill i plik komendy) usuwa go, także przy jednoczesnej zmianie prefiksu; obcy skill obok zostaje. Wyjście ma wtedy wiersz ze starą i nową komendą, z właściwymi prefiksami; przy czystej instalacji i przy kolejnym `install` go nie ma.
-- [ ] `seh uninstall` usuwa oba warianty nazwy.
-- [ ] Codex dostaje `$<prefix>setit` w treści skilla.
-- [ ] Scalanie `.omp/settings.json` usuwa stare aliasy setupu i zachowuje wpis użytkownika.
-- [ ] `git grep -n "setit-se"` poza `docs/archive/`, `docs/mode-migration/` i starymi wpisami `CHANGELOG.md` zwraca tylko miejsca, które świadomie opisują starą nazwę; raport wymienia każde.
-- [ ] `package.json` i `CHANGELOG.md` mają 4.0.0, bez drugiego wpisu.
-- [ ] `README.md` w katalogu głównym ma nową nazwę we wszystkich 7 wierszach, a jego diff nie ma innych zmian; link do sekcji setupu działa.
+- [x] `seh install` w pustym projekcie tworzy `<prefix>setit` na każdym hoście i nie tworzy `<prefix>setit-se`.
+- [x] `seh install` na projekcie ze starym `<prefix>setit-se` (skill i plik komendy) usuwa go, także przy jednoczesnej zmianie prefiksu; obcy skill obok zostaje. Wyjście ma wtedy wiersz ze starą i nową komendą, z właściwymi prefiksami; przy czystej instalacji i przy kolejnym `install` go nie ma.
+- [x] `seh uninstall` usuwa oba warianty nazwy.
+- [x] Codex dostaje `$<prefix>setit` w treści skilla.
+- [x] Scalanie `.omp/settings.json` usuwa stare aliasy setupu i zachowuje wpis użytkownika.
+- [x] `git grep -n "setit-se"` poza `docs/archive/`, `docs/mode-migration/` i starymi wpisami `CHANGELOG.md` zwraca tylko miejsca, które świadomie opisują starą nazwę; raport wymienia każde.
+- [x] `package.json` i `CHANGELOG.md` mają 4.0.0, bez drugiego wpisu.
+- [x] `README.md` w katalogu głównym ma nową nazwę we wszystkich 7 wierszach, a jego diff nie ma innych zmian; link do sekcji setupu działa.
 
 ## Verification
 

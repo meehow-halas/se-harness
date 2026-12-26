@@ -24,21 +24,21 @@ npx https://github.com/meehow-halas/se-harness install
 
 npm and GitHub are equivalent. `#<ref>` is an optional tag, branch, or commit.
 
-Commit `.seh/` with the repo: it is pinned to this version, so a fresh clone runs `/_setit-se` without `seh install`. Only per-clone state (`.seh/local/`) and per-user files stay out of git.
+Commit `.seh/` with the repo: it is pinned to this version, so a fresh clone runs `/_setit` without `seh install`. Only per-clone state (`.seh/local/`) and per-user files stay out of git.
 
-**Result:** `.seh/` and the project skill `/_setit-se` in every host `skillsDir` (today `.claude/skills/_setit-se`, `.cursor/skills/_setit-se`, `.opencode/skills/_setit-se`, `.omp/skills/_setit-se` for OMP, and `.agents/skills/_setit-se` for Codex), plus the command files `.opencode/commands/_setit-se.md` (OpenCode) and `.omp/commands/_setit-se.md` (OMP). Setup is **not** done. Work skills (`/_planit`, `/_designit`, `/_doit`, `/_checkit`, `/_runit`, `/_shipit`, `/_scopeit`, `/_grillit`, `/_learnthelesson`, `/_testit`, `/_startit`) do not exist yet.
+**Result:** `.seh/` and the project skill `/_setit` in every host `skillsDir` (today `.claude/skills/_setit`, `.cursor/skills/_setit`, `.opencode/skills/_setit`, `.omp/skills/_setit` for OMP, and `.agents/skills/_setit` for Codex), plus the command files `.opencode/commands/_setit.md` (OpenCode) and `.omp/commands/_setit.md` (OMP). Setup is **not** done. Work skills (`/_planit`, `/_designit`, `/_doit`, `/_checkit`, `/_runit`, `/_shipit`, `/_scopeit`, `/_grillit`, `/_learnthelesson`, `/_testit`, `/_startit`) do not exist yet.
 
 ## Skill names and `--prefix`
 
-Skills are installed with a name prefix. `seh install --prefix P` sets it; the default is `_`, so the skills are `/_setit-se`, `/_planit`, `/_designit`, `/_doit`, `/_checkit`, `/_runit`, `/_shipit`, `/_scopeit`, `/_grillit`, `/_learnthelesson`, `/_testit` and `/_startit`. `--prefix my-` gives `/my-doit`, `--prefix ""` gives `/doit`. Allowed characters: letters, digits, `_`, `-`. These docs show the default `_` names.
+Skills are installed with a name prefix. `seh install --prefix P` sets it; the default is `_`, so the skills are `/_setit`, `/_planit`, `/_designit`, `/_doit`, `/_checkit`, `/_runit`, `/_shipit`, `/_scopeit`, `/_grillit`, `/_learnthelesson`, `/_testit` and `/_startit`. `--prefix my-` gives `/my-doit`, `--prefix ""` gives `/doit`. Allowed characters: letters, digits, `_`, `-`. These docs show the default `_` names.
 
 ```text
 npx se-harness install --prefix my-
 ```
 
-Install stores the prefix in `.seh/PREFIX`, so `seh uninstall` needs no flag, and a later `seh install` without `--prefix` keeps it. Installing again with another prefix removes the old `/_setit-se` skill; the next `/_setit-se` run regenerates the work skills under the new prefix and removes the old ones.
+Install stores the prefix in `.seh/PREFIX`, so `seh uninstall` needs no flag, and a later `seh install` without `--prefix` keeps it. Installing again with another prefix removes the old `/_setit` skill; the next `/_setit` run regenerates the work skills under the new prefix and removes the old ones.
 
-## /_setit-se
+## /_setit
 
 The only way to configure this project. The CLI does not write config. Questions are **one at a time**. The skill does not commit.
 
@@ -108,9 +108,9 @@ Your own settings never need a change in the project repo. `harness.config.local
 
 Every other key belongs to the team and stays in `harness.config.json`; in the local file it is `BLOCKED:` by name, and so is unreadable JSON or a wrongly shaped value. Objects merge key by key, so you may set only part of `agents.git` or one host's model.
 
-- **How to set it.** The first `/_setit-se` run creates no local file. On a later run (a fresh clone with a committed config included) every change of one of these keys asks: project or local.
+- **How to set it.** The first `/_setit` run creates no local file. On a later run (a fresh clone with a committed config included) every change of one of these keys asks: project or local.
 - **See what applies.** `.seh/scripts/config get <key>` prints the effective value, `.seh/scripts/config where <key>` the file it comes from.
-- **Agent files.** Live agent files carry your models, so they are not committed: `seh install` adds them and `harness.config.local.json` to `.gitignore`, and each developer generates them with `/_setit-se`. When some are already tracked, setup asks once to remove them from the git index; you commit that.
+- **Agent files.** Live agent files carry your models, so they are not committed: `seh install` adds them and `harness.config.local.json` to `.gitignore`, and each developer generates them with `/_setit`. When some are already tracked, setup asks once to remove them from the git index; you commit that.
 - **Worktrees and workspaces.** Task worktrees use your file from the main checkout. In a [workspace](#workspace-several-projects) the only local file is in the root and applies to every project; one inside a project is `BLOCKED:`.
 
 In a [separate seh repo](#config-files) the team config is two files and there is a second local file per project, so the question above differs: all projects, this project, only me, or only me in this project ([Later runs](#later-runs)).
@@ -119,25 +119,25 @@ Credentials do not go here; they stay in `harness.credentials.local.json` ([trac
 
 ## After a package update
 
-Run install again from the same source, then ask for setup (`/_setit-se`), so generated files match the installed templates (`.seh/VERSION` vs `seh.generatedFrom`). That regeneration copies the work skills and deletes leftover live `seh-feature` and the old `seh-*` skills. It does not rewrite project `AGENTS.md`.
+Run install again from the same source, then ask for setup (`/_setit`), so generated files match the installed templates (`.seh/VERSION` vs `seh.generatedFrom`). That regeneration copies the work skills and deletes leftover live `seh-feature` and the old `seh-*` skills. It does not rewrite project `AGENTS.md`.
 
 ```text
 npx se-harness@latest install
 ```
 
-Then ask the assistant, in the project, to set it up (`/_setit-se`). This one skill has to be named explicitly, because the other skills do not exist until setup has run.
+Then ask the assistant, in the project, to set it up (`/_setit`). This one skill has to be named explicitly, because the other skills do not exist until setup has run.
 
 - **Pin the version you want.** `npx` may reuse a cached copy of an unpinned package. Use `se-harness@latest` or `se-harness@<version>` for npm, and `github:meehow-halas/se-harness#<tag>` for GitHub. Check the printed `seh install: OK <version>` line.
 - **No need to repeat `--prefix`.** A reinstall without the flag keeps the prefix from `.seh/PREFIX`. Pass `--prefix` only to change it.
-- `.seh/` (including `.seh/scripts/`) is replaced right away. Live agents, work skills, and rules change only when `/_setit-se` regenerates them.
+- `.seh/` (including `.seh/scripts/`) is replaced right away. Live agents, work skills, and rules change only when `/_setit` regenerates them.
 
 ### Force a reinstall when the version did not change
 
-`seh install` always overwrites `.seh/` and the `/_setit-se` skill. It does not compare versions. `/_setit-se` regenerates live files only when `.seh/VERSION` differs from `seh.generatedFrom` (or the prefix changed). To regenerate everything anyway, for example after a hand edit to a live agent or when installing from a branch whose version was not bumped:
+`seh install` always overwrites `.seh/` and the `/_setit` skill. It does not compare versions. `/_setit` regenerates live files only when `.seh/VERSION` differs from `seh.generatedFrom` (or the prefix changed). To regenerate everything anyway, for example after a hand edit to a live agent or when installing from a branch whose version was not bumped:
 
 1. Run `seh install` as above.
 2. In `harness.config.json`, set `seh.generatedFrom` to `""` (in a [separate seh repo](#separate-seh-repo): the shared file in the root).
-3. Ask for setup again (`/_setit-se`). It sees the mismatch and regenerates live agents, work skills, and rule packs in every host tree. Your config values, including role models, are kept.
+3. Ask for setup again (`/_setit`). It sees the mismatch and regenerates live agents, work skills, and rule packs in every host tree. Your config values, including role models, are kept.
 
 ## Workspace: several projects
 
@@ -156,7 +156,7 @@ shop/                      workspace root: .seh/, host files, seh.workspace.json
 └── apps/web/              git repo: harness.config.json, docs/, CHANGELOG.md
 ```
 
-Run `seh install` in the root, open the assistant on the root, and run `/_setit-se`:
+Run `seh install` in the root, open the assistant on the root, and run `/_setit`:
 
 1. It lists the first-level git repos and offers the workspace. You accept, drop entries, rename a project or add a deeper repo. A subdirectory with its own `.seh/` is left out: seh is installed only in the root. If you decline, the normal single-project setup runs.
 2. It writes the registry:
@@ -168,7 +168,7 @@ Run `seh install` in the root, open the assistant on the root, and run `/_setit-
 3. Role models are asked once. The other questions are asked per project, with the previous project's answer offered. Each project gets its own `harness.config.json`, tracker connection and credentials file. Nothing is inherited.
 4. Agents, skills, rule packs and lessons are generated once, in the root. Rules are scoped to the projects that use them. Each `AGENTS.md` (root and projects) is shown before it is written. Nothing is committed in any repo.
 
-Later runs of `/_setit-se` in the root: a change asks which project; add a project when you want it; removing one drops it from the registry and the generated rules and leaves its files. After a package update, one run regenerates the root files for all projects.
+Later runs of `/_setit` in the root: a change asks which project; add a project when you want it; removing one drops it from the registry and the generated rules and leaves its files. After a package update, one run regenerates the root files for all projects.
 
 How to work in it: [Workspace](workflow.md#workspace). `seh uninstall` runs in the root and removes nothing inside projects.
 
@@ -250,7 +250,7 @@ and `projects/docs-site/harness.config.project.json`:
 
 ### Set up
 
-Create the root, put the project repos in subdirectories, run `seh install` there and `/_setit-se`. If the root is already a git repo, setup offers the seh repo. If it is not, setup asks which variant and runs `git init` only after your yes.
+Create the root, put the project repos in subdirectories, run `seh install` there and `/_setit`. If the root is already a git repo, setup offers the seh repo. If it is not, setup asks which variant and runs `git init` only after your yes.
 
 What differs from the steps above:
 
@@ -278,7 +278,7 @@ Setup moves and deletes nothing. When a project already holds SE Harness files, 
 4. Put the keys of `app/harness.config.local.json` into the root `harness.config.local.json` (or, except models, into `projects/app/harness.config.project.local.json`) and delete the project file. While it is there, every script stops with `BLOCKED:` for that project.
 5. Commit the removal in the project repo yourself.
 
-An old full `harness.config.json` moved to `projects/<name>/` is not read. Run `/_setit-se`: its values are suggested as answers, and after one yes per project it writes the new files and removes the old one.
+An old full `harness.config.json` moved to `projects/<name>/` is not read. Run `/_setit`: its values are suggested as answers, and after one yes per project it writes the new files and removes the old one.
 
 A project with its own `.seh/` is not offered as a project; run `seh uninstall` there first. That does not remove the agents, skills and rules an earlier setup generated in the project; delete them yourself. An existing workspace with files in the projects cannot be switched by setup.
 
@@ -289,7 +289,7 @@ The clone of the seh repo holds no project code, no credentials and no live agen
 1. Clone the seh repo.
 2. Clone each project into the directory `seh.workspace.json` names.
 3. Recreate `harness.credentials.local.json` in `projects/<name>/` for projects with a tracker.
-4. Run `/_setit-se` in the root. A missing project directory stops it: `BLOCKED: project directory missing: …`.
+4. Run `/_setit` in the root. A missing project directory stops it: `BLOCKED: project directory missing: …`.
 
 ### Later runs
 
@@ -314,11 +314,11 @@ npx se-harness uninstall
 npx github:meehow-halas/se-harness uninstall
 ```
 
-Removes `.seh/` and the install-owned `/_setit-se` skill from every `skillsDir`. Leaves `harness.config.json` and files `/_setit-se` already generated (live agents, work skills, rules).
+Removes `.seh/` and the install-owned `/_setit` skill from every `skillsDir`. Leaves `harness.config.json` and files `/_setit` already generated (live agents, work skills, rules).
 
 ## Rule packs
 
-`/_setit-se` generates short, path-scoped coding rules from detected frameworks. They are not always-on essay markdown. Ignore packs with `packsIgnored`. First setup may also record **one** optional project rule (a standing instruction beyond packs).
+`/_setit` generates short, path-scoped coding rules from detected frameworks. They are not always-on essay markdown. Ignore packs with `packsIgnored`. First setup may also record **one** optional project rule (a standing instruction beyond packs).
 
 | Pack | Typical detection |
 |------|-------------------|
@@ -352,7 +352,7 @@ With git enabled, Implementer and Reviewer always work in a git worktree: `$(git
 
 Allowlisted git/`gh` goes through `.seh/scripts/` only: `start-task`, `commit-task`, `push-task`, `open-pr`, `update-from-base`, `return-to-base`, plus `pr-state` (read-only), `next-task` (new task number; changes no refs, writes only a counter in `.git/`) and `merge-pr` (used only by `/_shipit` sessions). Jira Cloud REST goes through `.seh/scripts/jira`; Azure DevOps REST through `.seh/scripts/ado`. No rebase, reset, or force in project repos. In a [separate seh repo](#separate-seh-repo), `commit-artifacts` also commits and pushes; when the remote is ahead it rebases its waiting commits in a temporary worktree, and it never forces. SE Harness merges a PR only in `/_shipit`.
 
-**Git disabled.** Set `agents.baseBranch` to an empty value (in `/_setit-se`) for a project without git. Agents then skip branch, worktree, commit, push, PR, and merge steps and work in your checkout. Statuses run the same way, and the Reviewer sets `done` after acceptance. Several keys run one after another in the current session, in dependency order. `/_shipit` needs git and stops. To switch off only some git steps, use [git operations](#git-operations).
+**Git disabled.** Set `agents.baseBranch` to an empty value (in `/_setit`) for a project without git. Agents then skip branch, worktree, commit, push, PR, and merge steps and work in your checkout. Statuses run the same way, and the Reviewer sets `done` after acceptance. Several keys run one after another in the current session, in dependency order. `/_shipit` needs git and stops. To switch off only some git steps, use [git operations](#git-operations).
 
 ## What SE Harness may do
 
@@ -360,13 +360,13 @@ Three setup questions decide what SE Harness does on your behalf: [the change re
 
 ### Change record
 
-`agents.reportChange`: whether SE Harness writes a line to the project-root `CHANGELOG.md` (in a [separate seh repo](#separate-seh-repo): the one in `projects/<name>/`) after acceptance. Yes / no. Setup proposes yes when that file exists, otherwise no, and waits for your answer. A config without the key behaves as yes until a later `/_setit-se` asks.
+`agents.reportChange`: whether SE Harness writes a line to the project-root `CHANGELOG.md` (in a [separate seh repo](#separate-seh-repo): the one in `projects/<name>/`) after acceptance. Yes / no. Setup proposes yes when that file exists, otherwise no, and waits for your answer. A config without the key behaves as yes until a later `/_setit` asks.
 
 ### Git operations
 
 `agents.git`: asked in one question, only when git is connected and `agents.baseBranch` is set. Nothing is preselected. Reply for example `all`, `none`, or `worktree, commit`.
 
-Each operation needs every one above it in the table. If your reply breaks that chain, setup shows the corrected set and asks you to confirm. A config with a base branch and no `agents.git` has all four on until a later `/_setit-se` asks.
+Each operation needs every one above it in the table. If your reply breaks that chain, setup shows the corrected set and asks you to confirm. A config with a base branch and no `agents.git` has all four on until a later `/_setit` asks.
 
 | Operation | On: SE Harness | Off |
 |-----------|----------------|-----|
@@ -375,7 +375,7 @@ Each operation needs every one above it in the table. If your reply breaks that 
 | `push` | pushes the task branch | The commit stays local. |
 | `pr` | opens the pull request, and merges it in `/_shipit` | The branch is pushed; there is no PR. |
 
-The Reviewer runs the operations that are on and tells you what is left to you. SE Harness does not do a skipped step some other way. `done` means accepted and every operation that is on has finished. `/_shipit` needs all four, otherwise: `BLOCKED: /_shipit needs worktree, commit, push and pr enabled — change them in /_setit-se`.
+The Reviewer runs the operations that are on and tells you what is left to you. SE Harness does not do a skipped step some other way. `done` means accepted and every operation that is on has finished. `/_shipit` needs all four, otherwise: `BLOCKED: /_shipit needs worktree, commit, push and pr enabled — change them in /_setit`.
 
 ### On your request
 

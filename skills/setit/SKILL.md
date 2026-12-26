@@ -1,9 +1,9 @@
 ---
-name: setit-se
-description: First-time seh setup and later parameter changes. Use when the user wants the harness installed or set up, or a project setting changed (models, base branch, packs, AGENTS.md, Jira / Azure DevOps tracker), even without naming the skill; also when the user runs /{{prefix}}setit-se.
+name: setit
+description: First-time seh setup and later parameter changes. Use when the user wants the harness installed or set up, or a project setting changed (models, base branch, packs, AGENTS.md, Jira / Azure DevOps tracker), even without naming the skill; also when the user runs /{{prefix}}setit.
 ---
 
-# /{{prefix}}setit-se
+# /{{prefix}}setit
 
 Finish first-time setup, or later change the same config. The CLI does not configure the project.
 
@@ -12,7 +12,7 @@ Generate from `.seh/` only. Do not invent CLI commands. Do not `npm install -g`.
 Read `.seh/references/hosts.json`. Install and this skill **always write every row**. This skill asks only which harnesses are selected (**Harness selection**, `agents.harnesses`); it asks model questions for selected rows only. If that file is missing, stop:
 
 ```text
-BLOCKED: seh install has not been run here — run seh install (npx se-harness install or npx github:meehow-halas/se-harness install), then /{{prefix}}setit-se again
+BLOCKED: seh install has not been run here — run seh install (npx se-harness install or npx github:meehow-halas/se-harness install), then /{{prefix}}setit again
 ```
 
 Ask **one question at a time**. Wait. Do not dump a questionnaire. Stops (not questions) are one line:
@@ -25,17 +25,17 @@ BLOCKED: <what stopped> — <what the user or another skill must do>
 
 ## Entry
 
-1. If `.seh/` is missing, or `/{{prefix}}setit-se` is absent from **every** `skillsDir` in `.seh/references/hosts.json` (present in **any** listed `skillsDir` is enough):
+1. If `.seh/` is missing, or `/{{prefix}}setit` is absent from **every** `skillsDir` in `.seh/references/hosts.json` (present in **any** listed `skillsDir` is enough):
 
 ```text
-BLOCKED: seh install has not been run here — run seh install (npx se-harness install or npx github:meehow-halas/se-harness install), then /{{prefix}}setit-se again
+BLOCKED: seh install has not been run here — run seh install (npx se-harness install or npx github:meehow-halas/se-harness install), then /{{prefix}}setit again
 ```
 
 2. If `.seh/VERSION` is missing: same stop.
 
 These are the only two reasons for that stop. Check each with its own plain command; never chain checks with `&&` / `||`, and never fold a git probe into them: a failing command is not “seh install has not been run”.
 
-**Setup skill check.** The skill lives in the directory `{{prefix}}setit-se` (the skill name, not what the user types). Test the literal path in single quotes, for example `test -e '<skillsDir>/{{prefix}}setit-se/SKILL.md'`. Never write the typed invocation (`$`, `/` plus the name) inside a shell command: with the default prefix `_`, a shell reads `$_setit-se` as the special parameter `$_` followed by `setit-se`, the path comes out wrong, and a good install looks missing.
+**Setup skill check.** The skill lives in the directory `{{prefix}}setit` (the skill name, not what the user types). Test the literal path in single quotes, for example `test -e '<skillsDir>/{{prefix}}setit/SKILL.md'`. Never write the typed invocation (`$`, `/` plus the name) inside a shell command: with the default prefix `_`, a shell reads `$_setit` as a shell variable named `_setit`, the path comes out wrong, and a good install looks missing.
 
 Git is optional. A project that is not a git repository is normal (git disabled, `agents.baseBranch` empty), never a `BLOCKED`. When a later step needs to know, probe git alone with `git rev-parse --is-inside-work-tree 2>/dev/null || echo no-git` and treat `no-git` as “git not detected”.
 
@@ -70,7 +70,7 @@ Interview defaults come from that host row’s `modelSuggest` (`architect` / `de
 If generation needs a model and `agents.roles.<key>.model[<host.id>]` is missing (or empty on a row that is not `codex-toml`):
 
 ```text
-BLOCKED: role model missing for host <id> — run /{{prefix}}setit-se
+BLOCKED: role model missing for host <id> — run /{{prefix}}setit
 ```
 
 On a `codex-toml` row the helper text adds: a model name is passed through as given and its availability depends on the account; reply `none` (or `no change`) for a role to omit `model` and inherit the session model. Store `""` for it. Tell the user once that the suggested ids come from the docs and are unverified for their account.
@@ -178,7 +178,7 @@ Do not write `harness.config.json` or generate live files until these are confir
 
 **`agents.contentLanguage`.** Language of files and tracker text. Ask once. Suggest the conversation language.
 
-**`agents.baseBranch`.** The git branch `.seh/scripts/` cut task branches from, open PRs against, merge into a task branch on an auto-merge conflict, and return to after the PR is opened. Ask once. Suggested default is `dev`. If the repo already names a default branch, state that inference so the user can object. **Detect git first.** Git counts as connected only when both hold: `git rev-parse --is-inside-work-tree` succeeds and `git remote get-url origin` succeeds. Not connected: do not ask; leave `agents.baseBranch` empty, say what is missing (no repo, or no `origin`) and that adding it and running `/{{prefix}}setit-se` again enables git. Never accept a branch name the user types while git is not detected. Connected: ask as above; the user may answer “no git” (or decline to name a branch), which leaves it empty. Empty is the only switch for git-disabled mode (git disabled: no worktrees, branches, commits, PRs; tasks run sequentially); the scripts do not guess a base. Do not write this value into generated agent markdown.
+**`agents.baseBranch`.** The git branch `.seh/scripts/` cut task branches from, open PRs against, merge into a task branch on an auto-merge conflict, and return to after the PR is opened. Ask once. Suggested default is `dev`. If the repo already names a default branch, state that inference so the user can object. **Detect git first.** Git counts as connected only when both hold: `git rev-parse --is-inside-work-tree` succeeds and `git remote get-url origin` succeeds. Not connected: do not ask; leave `agents.baseBranch` empty, say what is missing (no repo, or no `origin`) and that adding it and running `/{{prefix}}setit` again enables git. Never accept a branch name the user types while git is not detected. Connected: ask as above; the user may answer “no git” (or decline to name a branch), which leaves it empty. Empty is the only switch for git-disabled mode (git disabled: no worktrees, branches, commits, PRs; tasks run sequentially); the scripts do not guess a base. Do not write this value into generated agent markdown.
 
 **Git operations.** Right after the base branch, only when git is connected and `agents.baseBranch` is set: ask the **Git operations question**. Otherwise do not ask.
 
@@ -246,12 +246,12 @@ Only when step 2 found no PRD. Read `.seh/skills/scopeit/SKILL.md` and run its *
 If `.seh/VERSION` is missing:
 
 ```text
-BLOCKED: seh install has not been run here — run seh install (npx se-harness install or npx github:meehow-halas/se-harness install), then /{{prefix}}setit-se again
+BLOCKED: seh install has not been run here — run seh install (npx se-harness install or npx github:meehow-halas/se-harness install), then /{{prefix}}setit again
 ```
 
 If any role `model` is still a string, a map is missing a `hosts.json` `id`, or `agents.roles.designer` is missing, finish **Role model maps** first (a missing `designer` role uses **Missing role**). Do not regenerate live agents until every role has a complete map.
 
-If `.seh/VERSION` (trimmed) does not equal `seh.generatedFrom`: regenerate live agents, work skills, host commands, agent commands, and rule packs from `.seh/` (same copy rules as first run), set `seh.generatedFrom` to `.seh/VERSION`, and tell the user the installed package templates changed and that the diff of `.seh/` and the generated files goes into one PR. That message must name the work-skill renames: `/seh-feature` and `/seh-shipit` are now `/{{prefix}}runit`; `/seh-setup` is `/{{prefix}}setit-se`, `/seh-planit` is `/{{prefix}}planit`, `/seh-doit` is `/{{prefix}}doit`, `/seh-checkit` is `/{{prefix}}checkit`, `/seh-brainstorm` is `/{{prefix}}grillit`; leftover live `seh-*` skill directories were removed from every `skillsDir`. Do not rewrite `AGENTS.md` or `CLAUDE.md`; mention they may still contain the old name. Then continue below.
+If `.seh/VERSION` (trimmed) does not equal `seh.generatedFrom`: regenerate live agents, work skills, host commands, agent commands, and rule packs from `.seh/` (same copy rules as first run), set `seh.generatedFrom` to `.seh/VERSION`, and tell the user the installed package templates changed and that the diff of `.seh/` and the generated files goes into one PR. That message must name the work-skill renames: `/seh-feature` and `/seh-shipit` are now `/{{prefix}}runit`; `/seh-setup` and `/{{prefix}}setit-se` are `/{{prefix}}setit`, `/seh-planit` is `/{{prefix}}planit`, `/seh-doit` is `/{{prefix}}doit`, `/seh-checkit` is `/{{prefix}}checkit`, `/seh-brainstorm` is `/{{prefix}}grillit`; leftover live `seh-*` skill directories were removed from every `skillsDir`. Do not rewrite `AGENTS.md` or `CLAUDE.md`; mention they may still contain the old name. Then continue below.
 
 **Missing generated files (repair).** VERSION and prefix may be equal while a host tree is still incomplete, for example after a package added a host row or `commandsDir` without a version change, or after someone deleted a file. Check every row in `.seh/references/hosts.json`:
 
@@ -389,7 +389,7 @@ Copy `.seh/agents/` files into **each** `agentsDir`. **Copies, not symlinks.** A
 | `.seh/agents/consultant.md` | `<agentsDir>/consultant.md` | `consultant` |
 | `.seh/agents/reviewer.md` | `<agentsDir>/reviewer.md` | `reviewer` |
 
-Set frontmatter `model:` from the effective `agents.roles.<key>.model[<host.id>]` (`.seh/scripts/config get agents.roles.<key>.model.<host.id>`; every `model` named in this section is that value). If that entry is missing or empty, stop with `BLOCKED: role model missing for host <id> — run /{{prefix}}setit-se`. Do not copy another host’s model. Leave `name`, `description`, and `tools` as in the template, except on OpenCode (below). Claude Code and Cursor keep `tools:`.
+Set frontmatter `model:` from the effective `agents.roles.<key>.model[<host.id>]` (`.seh/scripts/config get agents.roles.<key>.model.<host.id>`; every `model` named in this section is that value). If that entry is missing or empty, stop with `BLOCKED: role model missing for host <id> — run /{{prefix}}setit`. Do not copy another host’s model. Leave `name`, `description`, and `tools` as in the template, except on OpenCode (below). Claude Code and Cursor keep `tools:`.
 
 When the host `id` is `cursor` and the role is `consultant` or `critic`, also set `readonly: true`. Do not set `readonly` on architect, designer, implementer, or reviewer.
 
@@ -428,7 +428,7 @@ On a confirmed role `model` cell change only: rewrite that one file’s `model:`
 
 ### Work skills
 
-Install writes **only** `/{{prefix}}setit-se` live (already in every `skillsDir`). This skill generates the rest.
+Install writes **only** `/{{prefix}}setit` live (already in every `skillsDir`). This skill generates the rest.
 
 Read the prefix from `.seh/PREFIX` (first line, may be empty). Copy these directories from `.seh/skills/` to **each** `skillsDir`, if they exist in `.seh/skills/`. The live directory is `<prefix><name>`, and its `SKILL.md` frontmatter `name:` is rewritten to the bare `<prefix><name>` (for example `_doit`). No leading `/` in `name:`: the host adds the slash, so `/` in it gives `//_doit`:
 
@@ -444,15 +444,15 @@ Read the prefix from `.seh/PREFIX` (first line, may be empty). Copy these direct
 - `testit`
 - `startit`
 
-Do **not** overwrite the install-owned `/{{prefix}}setit-se` skill from this copy step. If a listed template is missing, still copy the others; the copied stub (when present) stops with `BLOCKED:` until a later package fills the body.
+Do **not** overwrite the install-owned `/{{prefix}}setit` skill from this copy step. If a listed template is missing, still copy the others; the copied stub (when present) stops with `BLOCKED:` until a later package fills the body.
 
-Cleanup in **each** `skillsDir`: delete a leftover `seh-feature` directory and the pre-prefix names `seh-setup`, `seh-planit`, `seh-doit`, `seh-checkit`, `seh-shipit`, `seh-brainstorm`. If `seh.generatedPrefix` in `harness.config.json` is set and differs from `.seh/PREFIX`, also delete the live directories made with that old prefix (only `setit-se`, `planit`, `designit`, `doit`, `checkit`, `runit`, `shipit`, `scopeit`, `grillit`, `learnthelesson`, `testit`, `startit` with that prefix). Never delete a directory whose name is not on these lists. Do not leave aliases. After generating, set `seh.generatedPrefix` to the `.seh/PREFIX` value (empty string allowed). A prefix change alone (VERSION equal, `seh.generatedPrefix` different) also triggers this regeneration.
+Cleanup in **each** `skillsDir`: delete a leftover `seh-feature` directory and the pre-prefix names `seh-setup`, `seh-planit`, `seh-doit`, `seh-checkit`, `seh-shipit`, `seh-brainstorm`. If `seh.generatedPrefix` in `harness.config.json` is set and differs from `.seh/PREFIX`, also delete the live directories made with that old prefix (only `setit`, `setit-se`, `planit`, `designit`, `doit`, `checkit`, `runit`, `shipit`, `scopeit`, `grillit`, `learnthelesson`, `testit`, `startit` with that prefix). Never delete a directory whose name is not on these lists. Do not leave aliases. After generating, set `seh.generatedPrefix` to the `.seh/PREFIX` value (empty string allowed). A prefix change alone (VERSION equal, `seh.generatedPrefix` different) also triggers this regeneration.
 
-When the row has `skillHide` `frontmatter` (today Cursor, OpenCode, OMP), add frontmatter `disable-model-invocation: true` on each copied work-skill `SKILL.md` (not on `/{{prefix}}setit-se` and not on `learnthelesson`: it triggers on intent, so it stays model-invocable). The package templates may omit that field.
+When the row has `skillHide` `frontmatter` (today Cursor, OpenCode, OMP), add frontmatter `disable-model-invocation: true` on each copied work-skill `SKILL.md` (not on `/{{prefix}}setit` and not on `learnthelesson`: it triggers on intent, so it stays model-invocable). The package templates may omit that field.
 
-**`invokePrefix`.** Templates in `.seh/` name what the user types as slash plus prefix plus name. On a row whose `invokePrefix` is set and is not `/` (today Codex: `$`), in every copied work-skill file and every generated agent file for that host, replace each such slash form (names: `setit-se`, `planit`, `designit`, `doit`, `checkit`, `runit`, `shipit`, `scopeit`, `grillit`, `learnthelesson`, `testit`, `startit`) with `<invokePrefix><prefix><name>`. Do not touch paths such as `.seh/scripts/…`. Rows without `invokePrefix`, or with `/`, get the text as is. In your own messages to the user use the same prefix for this session’s host. The `BLOCKED:` strings printed by `.seh/scripts/` keep `/`: when you relay one on such a host, say it with that host’s prefix.
+**`invokePrefix`.** Templates in `.seh/` name what the user types as slash plus prefix plus name. On a row whose `invokePrefix` is set and is not `/` (today Codex: `$`), in every copied work-skill file and every generated agent file for that host, replace each such slash form (names: `setit`, `planit`, `designit`, `doit`, `checkit`, `runit`, `shipit`, `scopeit`, `grillit`, `learnthelesson`, `testit`, `startit`) with `<invokePrefix><prefix><name>`. Do not touch paths such as `.seh/scripts/…`. Rows without `invokePrefix`, or with `/`, get the text as is. In your own messages to the user use the same prefix for this session’s host. The `BLOCKED:` strings printed by `.seh/scripts/` keep `/`: when you relay one on such a host, say it with that host’s prefix.
 
-**`skillHide` `openai-yaml`** (today Codex, which has no frontmatter switch). For each copied work skill write `<skillsDir>/<prefix><name>/agents/openai.yaml` with the stdout of `node .seh/references/codex-adapters.cjs openai-yaml` (`policy.allow_implicit_invocation: false`; `$<prefix><name>` still works). Not for `<prefix>setit-se` and not for `<prefix>learnthelesson` (it stays model-invocable). Rows without `skillHide` get nothing.
+**`skillHide` `openai-yaml`** (today Codex, which has no frontmatter switch). For each copied work skill write `<skillsDir>/<prefix><name>/agents/openai.yaml` with the stdout of `node .seh/references/codex-adapters.cjs openai-yaml` (`policy.allow_implicit_invocation: false`; `$<prefix><name>` still works). Not for `<prefix>setit` and not for `<prefix>learnthelesson` (it stays model-invocable). Rows without `skillHide` get nothing.
 
 **`skillDedupe` `omp-settings`** (today OMP). OMP also reads `.claude/skills` and `.agents/skills`, so a seh skill there shows up as an alias the model can see. Once the work skills are written, on that row run from the project root:
 
@@ -460,7 +460,7 @@ When the row has `skillHide` `frontmatter` (today Cursor, OpenCode, OMP), add fr
 node .seh/references/omp-adapters.cjs settings .omp/settings.json --prefix <prefix> [--old-prefix <oldprefix>]
 ```
 
-(`.omp/settings.json` is the parent of the row's `skillsDir` plus `settings.json`.) Pass `--old-prefix` only when `seh.generatedPrefix` in `harness.config.json` is set and differs from `.seh/PREFIX`. Write its stdout to that file. The helper adds `claude/<prefix><name>` and `agents/<prefix><name>` for every seh skill name, each once, keeps every other key and every user entry in order, and removes only the old seh aliases. It creates the file when it is missing. Invalid JSON, or a non-array `skills.ignoredSkills`, makes the helper print `BLOCKED:`; then stop with `BLOCKED: invalid JSON at .omp/settings.json — fix the file, then /{{prefix}}setit-se again` (or the matching `BLOCKED:` line). Do not edit `.omp/config.yml`. Uninstall does not remove these entries (setup-owned, like the OpenCode `instructions` glob).
+(`.omp/settings.json` is the parent of the row's `skillsDir` plus `settings.json`.) Pass `--old-prefix` only when `seh.generatedPrefix` in `harness.config.json` is set and differs from `.seh/PREFIX`. Write its stdout to that file. The helper adds `claude/<prefix><name>` and `agents/<prefix><name>` for every seh skill name, each once, keeps every other key and every user entry in order, and removes only the old seh aliases. It creates the file when it is missing. Invalid JSON, or a non-array `skills.ignoredSkills`, makes the helper print `BLOCKED:`; then stop with `BLOCKED: invalid JSON at .omp/settings.json — fix the file, then /{{prefix}}setit again` (or the matching `BLOCKED:` line). Do not edit `.omp/config.yml`. Uninstall does not remove these entries (setup-owned, like the OpenCode `instructions` glob).
 
 **Shared skills directory.** Codex reads `.agents/skills`, which other tools may also use. Write and delete only seh-owned names (the lists in the cleanup above). Never delete or rewrite an entry seh did not write, and never remove the directory itself. Removing a seh skill directory removes its `agents/openai.yaml` with it.
 
@@ -469,7 +469,7 @@ node .seh/references/omp-adapters.cjs settings .omp/settings.json --prefix <pref
 - Replace `{{name}}` with the source name (`planit`, `doit`, …), `{{description}}` with the `description:` value of that copied `SKILL.md` (unchanged), and `{{host}}` with that row's `id`. The prefix is already rendered in `.seh/`.
 - Write nothing else into the command. The skill holds the procedure.
 - Rows with `commandsDir` `null` or missing get no command files.
-- Do not write or overwrite `<prefix>setit-se.md`. Install owns it.
+- Do not write or overwrite `<prefix>setit.md`. Install owns it.
 - Cleanup in **each** `commandsDir` follows the skill cleanup above. When `seh.generatedPrefix` differs from `.seh/PREFIX`, delete `<oldprefix><name>.md` for `planit`, `designit`, `doit`, `checkit`, `runit`, `shipit`, `scopeit`, `grillit`, `learnthelesson`, `testit`, `startit`. Never delete another file.
 
 **Agent commands.** On a row with `agentCommands` `true` (today OMP: it has no own way to call an agent by name), also write `<commandsDir>/<role>.md` for each of the six roles (`architect`, `designer`, `critic`, `implementer`, `consultant`, `reviewer`; no prefix in the file name). For each role run from the project root:
@@ -533,7 +533,7 @@ When the host `id` is `opencode`, after writing that host’s `seh-*` rule files
 
 - If `.opencode/opencode.json` is missing, create `{ "instructions": [".opencode/rules/*.md"] }`.
 - If it exists, parse JSON. Ensure `instructions` is an array and contains `.opencode/rules/*.md` exactly once. Do not remove other instructions or other keys.
-- Invalid JSON in that file: stop with `BLOCKED: invalid JSON at .opencode/opencode.json — fix the file, then /{{prefix}}setit-se again`.
+- Invalid JSON in that file: stop with `BLOCKED: invalid JSON at .opencode/opencode.json — fix the file, then /{{prefix}}setit again`.
 - Do not edit a project-root `opencode.json` or `opencode.jsonc`. OpenCode combines `instructions` from both configs.
 - Uninstall does not remove this glob (setup-owned, like the rule files).
 
@@ -546,7 +546,7 @@ node .seh/references/codex-adapters.cjs rules-section AGENTS.md <rulesDir> <the 
 (stdout is the full new `AGENTS.md`; the helper also lists the `lesson-*` files in `<rulesDir>`, and with no rule files of either kind it removes the section). Text outside the `<!-- seh:rules:start -->` … `<!-- seh:rules:end -->` markers is never changed; rerun with the same rules changes nothing. Pointers are advisory (Codex does not scope by `paths`). **Show the managed section to the user and wait for acceptance before writing**, the same way as the rest of `AGENTS.md`:
 
 - First run: add it to the proposed `AGENTS.md` of step 5 (rule files are generated before that step), so the user accepts it with the rest.
-- Later run: only when the helper’s output differs from the current file, show just the section and write it after acceptance. This is the one exception to “Do not remake or re-merge `AGENTS.md`”. An `AGENTS.md` that does not exist yet is created from the section alone only after the same acceptance. If the helper reports an unbalanced marker, stop with `BLOCKED: unbalanced seh:rules marker in AGENTS.md — fix the file, then /{{prefix}}setit-se again`.
+- Later run: only when the helper’s output differs from the current file, show just the section and write it after acceptance. This is the one exception to “Do not remake or re-merge `AGENTS.md`”. An `AGENTS.md` that does not exist yet is created from the section alone only after the same acceptance. If the helper reports an unbalanced marker, stop with `BLOCKED: unbalanced seh:rules marker in AGENTS.md — fix the file, then /{{prefix}}setit again`.
 
 Codex caps combined `AGENTS.md` size (32 KiB by default); mention it only if the file is near that.
 
@@ -689,7 +689,7 @@ Replaces **Detection** step 5, for the entries that passed step 4.
 2. **Tracked project.** For each entry run `git ls-files --stage -- <dir>` in the root. Any output means the seh repo already tracks that directory (mode `160000`: as a gitlink), and an ignore line has no effect on tracked files. Stop:
 
    ```text
-   BLOCKED: the seh repo tracks <dir> — remove it from the index yourself (git rm -r --cached <dir> keeps the files on disk), commit, then /{{prefix}}setit-se again
+   BLOCKED: the seh repo tracks <dir> — remove it from the index yourself (git rm -r --cached <dir> keeps the files on disk), commit, then /{{prefix}}setit again
    ```
 
    Add that git needs `-f` as well while the entry is staged but not committed yet, and, on a first setup, that the user can instead run setup again and decline the workspace. Never run `git rm` on a project directory yourself, and write nothing before this check has passed for every entry.
@@ -790,7 +790,7 @@ As in **Root generation** above, with these differences:
 Before the registry check of **Later run** above, test every directory in `projects` of `seh.workspace.json`. A missing one is usual after a fresh clone of the seh repo. Name all of them and stop:
 
 ```text
-BLOCKED: project directory missing: <name> (<dir>) — clone its repository into <dir>, then /{{prefix}}setit-se again
+BLOCKED: project directory missing: <name> (<dir>) — clone its repository into <dir>, then /{{prefix}}setit again
 ```
 
 Clone nothing, and do not drop the project from the registry unless the user asks to remove it. Then the steps of **Workspace** → **Later run**. Its steps 1, 2, 3, 6 and 7 and its **Local overrides** and **one change at a time** paragraphs are replaced by this:

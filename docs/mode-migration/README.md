@@ -38,8 +38,8 @@ Brak. Plan zatwierdzony przez użytkownika 2026-12-26.
 
 | NN | Stage | Executor | Status | Verification |
 |----|-------|----------|--------|--------------|
-| 01 | [Zmiana nazwy na `setit`](01-rename.md) | agent | planned | `src/cli.test.js`, `references/omp-adapters.test.js`, `scripts/jira.test.js`, `scripts/ado.test.js`, jeden test z `scripts/artifacts.test.js`; przegląd pozostałych wystąpień |
-| 02 | [PRD: zakres i kontrakt migracji](02-prd.md) | agent | planned | przegląd diffu `docs/prd.md` |
+| 01 | [Zmiana nazwy na `setit`](01-rename.md) | agent | done | `src/cli.test.js`, `references/omp-adapters.test.js`, `scripts/jira.test.js`, `scripts/ado.test.js`, jeden test z `scripts/artifacts.test.js`; przegląd pozostałych wystąpień |
+| 02 | [PRD: zakres i kontrakt migracji](02-prd.md) | agent | done | przegląd diffu `docs/prd.md` |
 | 03 | [Skrypt `move-artifacts` do repo seh](03-move-script.md) | agent | planned | `scripts/move-artifacts.test.js`, `scripts/pr-state.test.js`, grupa `pr-state` z `scripts/artifacts.test.js` |
 | 04 | [Skill `moveit` i setup](04-moveit-setup.md) | agent | planned | `src/cli.test.js`, `references/omp-adapters.test.js`; przegląd skilli ze świeżym kontekstem |
 | 05 | [Osobne repo seh → projekt](05-to-project.md) | agent | planned | `scripts/move-artifacts.test.js`; przegląd skilli ze świeżym kontekstem |
