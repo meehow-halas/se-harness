@@ -37,31 +37,31 @@ Before any work, compare `.seh/VERSION` with `seh.generatedFrom` and with the li
 1. If `.seh/` or `.seh/VERSION` is missing:
 
 ```text
-BLOCKED: seh install has not been run here — run seh install (npx se-harness install or npx github:meehow-halas/se-harness install), then /{{prefix}}setit-se
+BLOCKED: seh install has not been run here — run seh install (npx se-harness install or npx github:meehow-halas/se-harness install), then /{{prefix}}setit
 ```
 
 2. If `harness.config.json` is missing:
 
 ```text
-BLOCKED: setup is incomplete — run /{{prefix}}setit-se
+BLOCKED: setup is incomplete — run /{{prefix}}setit
 ```
 
 3. If `.seh/VERSION` does not match `seh.generatedFrom` in `harness.config.json`:
 
 ```text
-BLOCKED: generated files do not match the installed templates — run /{{prefix}}setit-se
+BLOCKED: generated files do not match the installed templates — run /{{prefix}}setit
 ```
 
 4. If `.seh/local/agents-version` is missing, or its trimmed contents do not equal `.seh/VERSION` (a pull brought a new `.seh/`; the local agents were generated from an older one):
 
 ```text
-BLOCKED: live agents are out of date — run /{{prefix}}setit-se
+BLOCKED: live agents are out of date — run /{{prefix}}setit
 ```
 
 5. If the skill launches an agent and that agent's live file (from this host's row in `.seh/references/hosts.json`, `agentsDir`) is missing:
 
 ```text
-BLOCKED: live agents are missing — run /{{prefix}}setit-se
+BLOCKED: live agents are missing — run /{{prefix}}setit
 ```
 
 ## R9 Fan-out child line
@@ -72,11 +72,11 @@ If the prompt has `Fan-out child: yes`, run only the one key here and skip the m
 
 Applies only when the session's directory holds `seh.workspace.json`: the **workspace root**, one seh install for several projects, each a separate git repo. Without that file nothing in R10 applies. In a workspace R10 wins over what skills and agents say about paths, the guard and script calls.
 
-**Registry.** Run `node .seh/scripts/workspace.cjs projects .` first. On failure stop: `BLOCKED: seh.workspace.json: <what it printed> — run /{{prefix}}setit-se`.
+**Registry.** Run `node .seh/scripts/workspace.cjs projects .` first. On failure stop: `BLOCKED: seh.workspace.json: <what it printed> — run /{{prefix}}setit`.
 
 **Project selection**, before the guard. In this order: `<project>/<key>` names it; else the request names a project, names a path under one project directory, or its content points to exactly one; else a bare key that exactly one project holds (spec basename, `tracker:` line or task worktree). Otherwise ask one question listing the project names; `autonomous`: `BLOCKED: project is ambiguous — name it as <project>/<key> or by name (<names>)`. A request that needs several projects selects each project the user named; ask before adding another (`autonomous`: leave it out and say so). Never guess. An unknown name is `BLOCKED:` with the project names.
 
-**Guard.** R8 runs for each selected project: `.seh/VERSION` and live agents in the root; `harness.config.json` and `seh.generatedFrom` in the project directory. The fix is always `/{{prefix}}setit-se` in the root. A stop for one project does not stop the keys of others.
+**Guard.** R8 runs for each selected project: `.seh/VERSION` and live agents in the root; `harness.config.json` and `seh.generatedFrom` in the project directory. The fix is always `/{{prefix}}setit` in the root. A stop for one project does not stop the keys of others.
 
 **Paths.** After selection, every project path a skill or agent names (`harness.config.json`, `harness.credentials.local.json`, `AGENTS.md`, `CLAUDE.md`, `CHANGELOG.md`, `docs/…`, application code, "the launch checkout", "the repo") is in that project's directory, or in the task worktree. `.seh/`, `seh.workspace.json`, the host directories and `harness.config.local.json` (one for all projects) stay in the root. Read the project's `AGENTS.md` before working there: not every host loads it. Search hits under `.seh/` are not project code. Scoped rules may not attach to a shell read: read files with the file tool.
 

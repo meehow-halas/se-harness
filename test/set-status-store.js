@@ -222,7 +222,7 @@ function evidence(kind) {
           const s = setup(cwd, kind, { agents: { testCommand } });
           moves(s, "in progress");
           s.log(PHASES, closeOut());
-          refuses(s, ["implemented"], /no test command — run \/\{\{prefix\}\}setit-se/);
+          refuses(s, ["implemented"], /no test command — run \/\{\{prefix\}\}setit/);
         });
       }
       withTempDir((cwd) => {

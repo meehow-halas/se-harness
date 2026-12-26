@@ -2,7 +2,7 @@
 
 [← README](../../README.md) · Contracts in full: [`docs/prd.md`](../prd.md)
 
-`/_learnthelesson` turns what a conversation taught into **project lessons**, so agents do not repeat the same mistakes in this project. On Codex it is `$_learnthelesson`. Like the other work skills, it needs a finished [`/_setit-se`](setup.md#_setit-se).
+`/_learnthelesson` turns what a conversation taught into **project lessons**, so agents do not repeat the same mistakes in this project. On Codex it is `$_learnthelesson`. Like the other work skills, it needs a finished [`/_setit`](setup.md#_setit).
 
 ## What a lesson is
 
@@ -91,7 +91,7 @@ After writing, the skill runs `.seh/scripts/lessons-render`. It copies every les
 
 Do not edit `lesson-*` files: change the source under `docs/lessons/` and run the script again.
 
-Regenerating rule packs keeps your lessons: `/_setit-se` replaces only `seh-*` files, never `lesson-*` ones, and runs the script after it writes the packs.
+Regenerating rule packs keeps your lessons: `/_setit` replaces only `seh-*` files, never `lesson-*` ones, and runs the script after it writes the packs.
 
 ## List, change, remove
 
@@ -136,9 +136,9 @@ topic: verification
 
 ## Turning lessons off
 
-Lessons are on by default. To turn them off, ask a later `/_setit-se` ("turn lessons off"). It sets `agents.lessons.enabled` to `false`; the first setup run neither asks about it nor writes it, and nothing is regenerated.
+Lessons are on by default. To turn them off, ask a later `/_setit` ("turn lessons off"). It sets `agents.lessons.enabled` to `false`; the first setup run neither asks about it nor writes it, and nothing is regenerated.
 
-While off: no proactive offers, and recording or changing a lesson stops with `BLOCKED: lessons are disabled — enable them in /_setit-se`. Existing lessons stay loaded. Listing and removing still work.
+While off: no proactive offers, and recording or changing a lesson stops with `BLOCKED: lessons are disabled — enable them in /_setit`. Existing lessons stay loaded. Listing and removing still work.
 
 ## Example: a review fix becomes two lessons
 

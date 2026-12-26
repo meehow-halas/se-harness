@@ -31,7 +31,7 @@ const GIT_OPS = ["worktree", "commit", "push", "pr"];
 class Invalid extends Error {
   constructor(message, hint) {
     super(message);
-    this.hint = hint || `fix that file or run /{{prefix}}setit-se`;
+    this.hint = hint || `fix that file or run /{{prefix}}setit`;
   }
 }
 
@@ -140,7 +140,7 @@ function validatePlaces(data, layer, file, other, segments = []) {
     const place = exact(at);
     if (place && place !== "both" && place !== layer) {
       const key = at.join(".");
-      throw fault(layer, key, `${file}: ${key} belongs in ${other}`, "move it there or run /{{prefix}}setit-se in the workspace root");
+      throw fault(layer, key, `${file}: ${key} belongs in ${other}`, "move it there or run /{{prefix}}setit in the workspace root");
     }
     if (!place && isObject(value)) validatePlaces(value, layer, file, other, at);
   }
@@ -205,7 +205,7 @@ function locate(root) {
   try {
     list = projects(dir);
   } catch (err) {
-    throw new Invalid(err.message, "run /{{prefix}}setit-se in the workspace root");
+    throw new Invalid(err.message, "run /{{prefix}}setit in the workspace root");
   }
   const own = list.find((p) => p.common === common);
   const project =
@@ -360,7 +360,7 @@ function compose(data, files = {}) {
 // load() of a project that keeps its seh files apart.
 function loadApart(root, { ws, project, byRepo }) {
   const dir = project.artifacts;
-  const setup = "run /{{prefix}}setit-se in the workspace root";
+  const setup = "run /{{prefix}}setit in the workspace root";
   const has = (file) => fs.existsSync(file);
   // The primary checkout and, in a worktree, <root> itself.
   const repos = [...new Set([project.dir, ...(byRepo ? [fs.realpathSync(root)] : [])])];
@@ -410,7 +410,7 @@ function load(root) {
   if (apart(at)) return loadApart(root, at);
   const project = at && at.project ? at : null;
   const base = path.join(homeOf(root, project), BASE);
-  if (!fs.existsSync(base)) throw new Invalid(`${BASE} is missing`, "run /{{prefix}}setit-se in this project");
+  if (!fs.existsSync(base)) throw new Invalid(`${BASE} is missing`, "run /{{prefix}}setit in this project");
   const team = readJson(base);
   const layers = localLayers(root, project).map((layer) => ({ file: layer.file, data: applicable(layer.data, team) }));
   let config = team;
@@ -466,7 +466,7 @@ function main([command, root, key]) {
   return 0;
 }
 
-module.exports = { compose, composedFor, home, load, placeOf };
+module.exports = { compose, composedFor, home, load, merge, placeOf };
 
 if (require.main === module) {
   try {

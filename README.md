@@ -39,17 +39,17 @@ npx github:meehow-halas/se-harness install
 npx github:meehow-halas/se-harness#<ref> install
 ```
 
-This writes `.seh/` and the `/_setit-se` skill. A custom skill prefix (`--prefix`) and more sources: [Install and setup](docs/guide/setup.md#install).
+This writes `.seh/` and the `/_setit` skill. A custom skill prefix (`--prefix`) and more sources: [Install and setup](docs/guide/setup.md#install).
 
 ### 2. Setup
 
-In the assistant, ask for setup (**`/_setit-se`**). It asks one question at a time (role models per host, content language, base git branch, optional project rule, Jira or Azure DevOps), then writes `harness.config.json`, a project PRD, live agents, work skills, and rule packs in every host tree, plus `AGENTS.md`. It does not commit. The CLI does not configure the project.
+In the assistant, ask for setup (**`/_setit`**). It asks one question at a time (role models per host, content language, base git branch, optional project rule, Jira or Azure DevOps), then writes `harness.config.json`, a project PRD, live agents, work skills, and rule packs in every host tree, plus `AGENTS.md`. It does not commit. The CLI does not configure the project.
 
 Your own settings, such as role models or which git operations run, can stay out of the repo in `harness.config.local.json`; live agent files are not committed, so each developer runs setup once. Details: [Local user settings](docs/guide/setup.md#local-user-settings).
 
 Several projects, each its own git repo, can share one install in a parent directory: [Workspace](docs/guide/setup.md#workspace-several-projects).
 
-Work skills stop and ask you to set up first (`/_setit-se`) until setup is done, and again after a package update. Details: [`/_setit-se`](docs/guide/setup.md#_setit-se).
+Work skills stop and ask you to set up first (`/_setit`) until setup is done, and again after a package update. Details: [`/_setit`](docs/guide/setup.md#_setit).
 
 ### 3. Work
 
@@ -63,11 +63,12 @@ Say what you want in ordinary language. The assistant matches **intent** to a sk
 | UX/UI design only, before the spec | `/_designit` |
 | Implementation only | `/_doit` (one task or a list) |
 | One review | `/_checkit` (one task or a list) |
-| Change parameters or tracker (Jira / Azure DevOps) | `/_setit-se` |
+| Change parameters or tracker (Jira / Azure DevOps) | `/_setit` |
 | Project PRD (create or update) | `/_scopeit` |
 | Personae | `/_grillit` |
 | Manual tests of a task (QA) | `/_testit` |
 | What can I do here, by team role | `/_startit` |
+| Move seh files between a project and a separate seh repo | `/_moveit` |
 
 A bug is reproduced before it is fixed.
 
@@ -99,7 +100,7 @@ Whole runs step by step, from a single `/_doit` to an overnight `/_shipit`: [Exa
 ## Guide
 
 - **[Example runs](docs/guide/examples.md).** What you can ask SE Harness to do and what happens then, simple runs first.
-- **[Install and setup](docs/guide/setup.md).** Install sources and `--prefix`, everything `/_setit-se` asks and changes, local user settings, workspaces, package updates, uninstall, rule packs, git worktrees and language.
+- **[Install and setup](docs/guide/setup.md).** Install sources and `--prefix`, everything `/_setit` asks and changes, local user settings, workspaces, package updates, uninstall, rule packs, git worktrees and language.
 - **[Git worktrees](docs/guide/worktrees.md).** Where each task's worktree lives, when it is created and removed, when it stays, and manual cleanup.
 - **[Skills, agents, and modes](docs/guide/workflow.md).** What each skill does, where each team role starts, the six agents (Architect, Designer, Critic, Implementer, Consultant, Reviewer), and the `interactive` / `critical` / `autonomous` modes.
 - **[Project lessons](docs/guide/lessons.md).** How `/_learnthelesson` turns corrections and review fixes into rules, where they are stored, and how to turn it off.
@@ -109,13 +110,13 @@ Whole runs step by step, from a single `/_doit` to an overnight `/_shipit`: [Exa
 
 ## Update and uninstall
 
-After a package update, run install again from the same source, then ask for setup (`/_setit-se`):
+After a package update, run install again from the same source, then ask for setup (`/_setit`):
 
 ```bash
 npx se-harness@latest install
 ```
 
-Uninstall (same source as install) removes `.seh/` and the `/_setit-se` skill, and leaves config and generated files:
+Uninstall (same source as install) removes `.seh/` and the `/_setit` skill, and leaves config and generated files:
 
 ```bash
 npx se-harness uninstall

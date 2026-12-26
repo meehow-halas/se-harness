@@ -4,7 +4,7 @@
 
 A **host** is the coding assistant you run SE Harness in. This version: **Claude Code**, **Cursor Agent**, **OpenCode**, **Codex**, and **OMP** (oh-my-pi, `omp`). A later host is a row in `hosts.json` plus a format adapter, not a second product.
 
-`seh install` and `/_setit-se` always write **every** row in `.seh/references/hosts.json`. They do not ask which hosts to use. Live skills, agents, rules, and brainstorm files are **copies** (not symlinks to `.seh/agents/`) under `.claude/`, `.cursor/`, `.opencode/`, `.omp/`, `.agents/`, and `.codex/` (rules as `.md` vs `.mdc`). In a session, use the copy that host loaded. Work skills (`/_planit`, `/_scopeit`, …) are written by `/_setit-se`, and `/_scopeit` is also invoked as `$_scopeit` on Codex and gets a host command on OpenCode and OMP like the others. Skill bodies match; live agent `model:` is that host’s string only. Live agent files are not committed: they carry each developer's [models](setup.md#local-user-settings).
+`seh install` and `/_setit` always write **every** row in `.seh/references/hosts.json`. They do not ask which hosts to use. Live skills, agents, rules, and brainstorm files are **copies** (not symlinks to `.seh/agents/`) under `.claude/`, `.cursor/`, `.opencode/`, `.omp/`, `.agents/`, and `.codex/` (rules as `.md` vs `.mdc`). In a session, use the copy that host loaded. Work skills (`/_planit`, `/_scopeit`, …) are written by `/_setit`, and `/_scopeit` is also invoked as `$_scopeit` on Codex and gets a host command on OpenCode and OMP like the others. Skill bodies match; live agent `model:` is that host’s string only. Live agent files are not committed: they carry each developer's [models](setup.md#local-user-settings).
 
 OpenCode differences:
 
@@ -15,20 +15,20 @@ OpenCode differences:
 
 Codex differences:
 
-- Skills live in `.agents/skills` (shared with other tools; uninstall removes only SE Harness entries). A skill is invoked as `$_setit-se` (or picked in `/skills`), not `/_setit-se`. Codex has no project command directory, so there is no command file and nothing is written under `~/.codex/`.
+- Skills live in `.agents/skills` (shared with other tools; uninstall removes only SE Harness entries). A skill is invoked as `$_setit` (or picked in `/skills`), not `/_setit`. Codex has no project command directory, so there is no command file and nothing is written under `~/.codex/`.
 - Live agents are TOML, `.codex/agents/<name>.toml`. `model` is written only when one is set; otherwise the session model is inherited. A Codex subagent inherits the parent sandbox, so Consultant and Critic read-only is an instruction, not enforced.
 - Work skills get `agents/openai.yaml` with `allow_implicit_invocation: false`, so the model does not start them on its own. The exception is `$_learnthelesson`, which [triggers on intent](lessons.md#when-it-triggers) on every host.
-- Rules go to `.codex/rules/*.md`; `$_setit-se` keeps one SE Harness section in `AGENTS.md` that points at them. Path scoping is soft (instruction only).
+- Rules go to `.codex/rules/*.md`; `$_setit` keeps one SE Harness section in `AGENTS.md` that points at them. Path scoping is soft (instruction only).
 - The session-start update check is a `.codex/hooks.json` `SessionStart` hook. Codex loads it only in a **trusted project**.
 - **Approve the hook:** after `seh install`, opening the project in Codex shows a notification that hooks need review. Open `/hooks` and accept the SE Harness `SessionStart` hook, otherwise the update check never runs.
 - Sessions per key are not started automatically; one ready-to-paste request is printed per key.
 
 OMP differences:
 
-- Skills live in `.omp/skills`. OMP also reads `.claude/skills`, `.opencode/skills` and `.agents/skills`, so a skill can show up more than once. `/_setit-se` adds `claude/_<name>` and `agents/_<name>` entries for every SE Harness skill to `skills.ignoredSkills` in `.omp/settings.json`, which hides those aliases. Your other keys and entries stay as they are; uninstall leaves these entries in place.
+- Skills live in `.omp/skills`. OMP also reads `.claude/skills`, `.opencode/skills` and `.agents/skills`, so a skill can show up more than once. `/_setit` adds `claude/_<name>` and `agents/_<name>` entries for every SE Harness skill to `skills.ignoredSkills` in `.omp/settings.json`, which hides those aliases. Your other keys and entries stay as they are; uninstall leaves these entries in place.
 - A skill is invoked as `/_<name>`, and also as `/skill:_<name>`. Work skills are not started by the model on their own (`disable-model-invocation`); `/_learnthelesson` still triggers on intent. Each skill also gets a host command `.omp/commands/_<name>.md` that loads it.
 - Live agents are `.omp/agents/<name>.md` with `name`, `description`, `model` and `tools` in OMP tool names. OMP has no read-only setting: Consultant and Critic get no `edit` or `write` tool and an instruction to stay read-only. That is an instruction, not enforced.
-- An agent is called with `/<role> <task>`, for example `/architect compare two queue designs`: `/_setit-se` writes `.omp/commands/<role>.md` for all six agents, which launches that agent as a subagent with your text. OMP splits command arguments before substituting them: quotes around a word or a quoted phrase are dropped and repeated spaces become one. `@architect` means a file there. A file of that name that you wrote is left alone. Checked with omp 19.8.6.
+- An agent is called with `/<role> <task>`, for example `/architect compare two queue designs`: `/_setit` writes `.omp/commands/<role>.md` for all six agents, which launches that agent as a subagent with your text. OMP splits command arguments before substituting them: quotes around a word or a quoted phrase are dropped and repeated spaces become one. `@architect` means a file there. A file of that name that you wrote is left alone. Checked with omp 19.8.6.
 - The SE Harness `reviewer` agent overrides OMP's bundled `reviewer` in this repo. This is accepted.
 - Rules go to `.omp/rules/*.mdc`. Rules with `alwaysApply: true` are always loaded. `globs` is advisory: the rule is listed with its description and its body is read when needed.
 - The session-start update check is an extension, `.omp/extensions/seh-check-update.js`. It runs on session start and shows the notice; OMP loads project extensions without a trust prompt.
@@ -83,7 +83,7 @@ First-run suggestions come from that host row’s `modelSuggest`. SE Harness doe
 
 ## Harnesses in use
 
-On the first run `/_setit-se` asks one multiselect first: which hosts you use (`agents.harnesses`). It is preselected with the hosts whose skills, agents or hook files already exist, plus Claude Code. Models are asked only for the selected hosts. An unselected host gets its role models from `modelSuggest` without a question, and its files are still generated and kept, so adding it later is a change of selection. The selection changes on a later run only when you ask for it.
+On the first run `/_setit` asks one multiselect first: which hosts you use (`agents.harnesses`). It is preselected with the hosts whose skills, agents or hook files already exist, plus Claude Code. Models are asked only for the selected hosts. An unselected host gets its role models from `modelSuggest` without a question, and its files are still generated and kept, so adding it later is a change of selection. The selection changes on a later run only when you ask for it.
 
 | Host | Architect | Designer | Critic | Implementer | Consultant | Reviewer |
 |------|-----------|----------|--------|-------------|------------|----------|
@@ -95,6 +95,6 @@ On the first run `/_setit-se` asks one multiselect first: which hosts you use (`
 
 Codex model ids are unverified per account. Choose "no change" to omit `model` and inherit the session model.
 
-A later `/_setit-se` model change is one cell `(role, host)` and rewrites `model:` only in that host’s `agentsDir`. If `model` is still a string, or a host `id` is missing, setup finishes the map first (prefill a legacy string on every host, then confirm per host) before it stamps live files.
+A later `/_setit` model change is one cell `(role, host)` and rewrites `model:` only in that host’s `agentsDir`. If `model` is still a string, or a host `id` is missing, setup finishes the map first (prefill a legacy string on every host, then confirm per host) before it stamps live files.
 
-Brainstorm uses the same map shape on `agents.brainstorm.model`. `/_grillit` asks one model per host on the first member (not `/_setit-se`): that string is for every persona turn **and** the facilitator. No per-persona model.
+Brainstorm uses the same map shape on `agents.brainstorm.model`. `/_grillit` asks one model per host on the first member (not `/_setit`): that string is for every persona turn **and** the facilitator. No per-persona model.

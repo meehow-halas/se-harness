@@ -23,7 +23,7 @@ Zaparkowane: wymaga nowego klucza konfiguracji (minor bump) i decyzji o zakresie
 ## Open questions
 - Uruchamianie przez `sh -c` czy bez powłoki?
 - Timeout i komunikat `BLOCKED:` przy błędzie lub pustym wyniku komendy.
-- Czy `setit-se` ma proponować ten wariant przy Add/Change trackera.
+- Czy `setit` ma proponować ten wariant przy Add/Change trackera.
 
 ## Risks
 - Nie chroni przed agentem z Bash: element keychaina zwykle czytelny bez promptu. Wymuszenie promptu (`-T ""`) psuje tryby autonomous/critical.

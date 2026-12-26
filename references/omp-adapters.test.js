@@ -23,7 +23,7 @@ const EXPECTED_TOOLS = {
 };
 
 const SKILLS = [
-  "setit-se",
+  "setit",
   "planit",
   "designit",
   "doit",
@@ -35,6 +35,7 @@ const SKILLS = [
   "learnthelesson",
   "testit",
   "startit",
+  "moveit",
 ];
 
 function tmp(fn) {
@@ -150,7 +151,7 @@ describe("omp-adapters settings", () => {
     return out;
   };
 
-  test("adds the 24 aliases for a non-default prefix and keeps user entries and other keys", () =>
+  test("adds the 26 aliases for a non-default prefix and keeps user entries and other keys", () =>
     tmp((dir) => {
       const file = path.join(dir, "settings.json");
       fs.writeFileSync(
@@ -172,7 +173,7 @@ describe("omp-adapters settings", () => {
       const list = data.skills.ignoredSkills;
       assert.deepEqual(list.slice(0, 2), ["user-skill", "claude/mine"]);
       assert.deepEqual(list.slice(2).sort(), expectedAliases("zq_").sort());
-      assert.equal(list.length, 26);
+      assert.equal(list.length, 28);
     }));
 
   test("is idempotent: rerunning on its own output gives identical bytes", () =>
@@ -185,7 +186,7 @@ describe("omp-adapters settings", () => {
       assert.equal(second.stdout, first.stdout);
     }));
 
-  test("a missing file becomes a minimal object with the 24 aliases", () =>
+  test("a missing file becomes a minimal object with the 26 aliases", () =>
     tmp((dir) => {
       const result = run(["settings", path.join(dir, "absent.json"), "--prefix", "k9-"]);
       assert.equal(result.status, 0, result.stderr);
@@ -203,7 +204,7 @@ describe("omp-adapters settings", () => {
           skills: {
             ignoredSkills: [
               "claude/_planit",
-              "agents/_setit-se",
+              "agents/_setit",
               "claude/_mine",
               "agents/_notes",
               "user-skill",
@@ -216,8 +217,37 @@ describe("omp-adapters settings", () => {
       const list = JSON.parse(result.stdout).skills.ignoredSkills;
       assert.deepEqual(list.slice(0, 3), ["claude/_mine", "agents/_notes", "user-skill"]);
       assert.equal(list.includes("claude/_planit"), false);
-      assert.equal(list.includes("agents/_setit-se"), false);
-      assert.equal(list.filter((e) => /^(claude|agents)\/zq_/.test(e)).length, 24);
+      assert.equal(list.includes("agents/_setit"), false);
+      assert.equal(list.filter((e) => /^(claude|agents)\/zq_/.test(e)).length, 26);
+    }));
+
+  test("aliases of the previous setup name are removed for both prefixes; user entries stay", () =>
+    tmp((dir) => {
+      const file = path.join(dir, "settings.json");
+      fs.writeFileSync(
+        file,
+        JSON.stringify({
+          skills: {
+            ignoredSkills: [
+              "claude/zq_setit-se",
+              "agents/zq_setit-se",
+              "claude/_setit-se",
+              "agents/_setit-se",
+              "claude/my-setit-se",
+              "user-skill",
+            ],
+          },
+        })
+      );
+      const same = run(["settings", file, "--prefix", "zq_"]);
+      assert.equal(same.status, 0, same.stderr);
+      const kept = JSON.parse(same.stdout).skills.ignoredSkills;
+      assert.deepEqual(kept.slice(0, 4), ["claude/_setit-se", "agents/_setit-se", "claude/my-setit-se", "user-skill"]);
+      assert.equal(kept.some((e) => /\/zq_setit-se$/.test(e)), false);
+      const changed = run(["settings", file, "--prefix", "zq_", "--old-prefix", "_"]);
+      const list = JSON.parse(changed.stdout).skills.ignoredSkills;
+      assert.deepEqual(list.slice(0, 2), ["claude/my-setit-se", "user-skill"]);
+      assert.equal(list.some((e) => /\/(zq_|_)setit-se$/.test(e)), false);
     }));
 
   test("duplicate seh aliases are written once", () =>
@@ -229,7 +259,7 @@ describe("omp-adapters settings", () => {
       );
       const list = JSON.parse(run(["settings", file, "--prefix", "zq_"]).stdout).skills.ignoredSkills;
       assert.equal(list.filter((e) => e === "claude/zq_doit").length, 1);
-      assert.equal(list.length, 24);
+      assert.equal(list.length, 26);
     }));
 
   test("invalid JSON is BLOCKED and exits non-zero", () =>
@@ -315,7 +345,7 @@ describe("omp-adapters agent-command", () => {
       assert.equal(absent.status, 0, absent.stderr);
       assert.equal(absent.stdout, plain);
       const target = path.join(dir, "critic.md");
-      fs.writeFileSync(target, `old body\r\n\r\n${MARK}/zz_setit-se).\r\n`);
+      fs.writeFileSync(target, `old body\r\n\r\n${MARK}/zz_setit).\r\n`);
       const existing = run(["agent-command", source, "--target", target]);
       assert.equal(existing.status, 0, existing.stderr);
       assert.equal(existing.stdout, plain);

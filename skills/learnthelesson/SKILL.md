@@ -34,19 +34,19 @@ In a workspace root (`seh.workspace.json` here) select the project first and run
 1. If `.seh/` or `.seh/VERSION` is missing:
 
 ```text
-BLOCKED: seh install has not been run here — run seh install (npx se-harness install or npx github:meehow-halas/se-harness install), then /{{prefix}}setit-se
+BLOCKED: seh install has not been run here — run seh install (npx se-harness install or npx github:meehow-halas/se-harness install), then /{{prefix}}setit
 ```
 
 2. If `harness.config.json` is missing:
 
 ```text
-BLOCKED: setup is incomplete — run /{{prefix}}setit-se
+BLOCKED: setup is incomplete — run /{{prefix}}setit
 ```
 
 3. If `.seh/VERSION` does not match `seh.generatedFrom` in `harness.config.json`:
 
 ```text
-BLOCKED: generated files do not match the installed templates — run /{{prefix}}setit-se
+BLOCKED: generated files do not match the installed templates — run /{{prefix}}setit
 ```
 
 ### Disabled lessons
@@ -57,7 +57,7 @@ Lessons are disabled only when `agents.lessons.enabled` is `false`. A missing ke
 - Recording a lesson, including changing or merging one, stops:
 
 ```text
-BLOCKED: lessons are disabled — enable them in /{{prefix}}setit-se
+BLOCKED: lessons are disabled — enable them in /{{prefix}}setit
 ```
 
 - Existing lessons stay loaded. **List** and **Remove** still work.

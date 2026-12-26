@@ -253,7 +253,7 @@ describe("artifacts: config", () => {
         assertOk({ ...config("web"), stdout: "OK\n" });
         fs.rmSync(file);
       };
-      only(path.join(art.api, "harness.config.json"), /api\/harness\.config\.json is an old full config.*setit-se in the workspace root/);
+      only(path.join(art.api, "harness.config.json"), /api\/harness\.config\.json is an old full config.*setit in the workspace root/);
       only(path.join(art.api, "harness.config.local.json"), /a workspace project has no local file.*project\.local\.json/);
       only(path.join(api, "harness.config.local.json"), /a workspace project has no local file/);
       only(path.join(api, "harness.config.project.json"), /api\/harness\.config\.project\.json: a project repo holds no seh config/);
@@ -262,7 +262,7 @@ describe("artifacts: config", () => {
       const project = path.join(art.api, "harness.config.project.json");
       const kept = fs.readFileSync(project);
       fs.rmSync(project);
-      assertBlocked(config("api"), new RegExp(`${project} is missing.*setit-se in the workspace root`));
+      assertBlocked(config("api"), new RegExp(`${project} is missing.*setit in the workspace root`));
       assert.equal(config("web").status, 0);
       fs.writeFileSync(project, kept);
 

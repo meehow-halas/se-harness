@@ -177,7 +177,7 @@ if [ -n "$workspace" ]; then
     dir=$(seh_project_field "$name" 2)
     # With artifacts require_local_config names the missing file itself.
     if [ "$(seh_project_field "$name" 4)" = "$dir" ] && [ ! -f "$dir/harness.config.json" ]; then
-      blocked "project $name has no harness.config.json" "run /{{prefix}}setit-se in the workspace root"
+      blocked "project $name has no harness.config.json" "run /{{prefix}}setit in the workspace root"
     fi
     if ! _kind=$(cd "$dir" && project_kind); then
       printf '%s\n' "$_kind"

@@ -33,4 +33,4 @@ This directory is a **seh workspace** root and the **seh repo**: one seh install
 <!-- variant: artifacts -->
 - Search hits under an artifacts dir are not project code either.
 <!-- /variant -->
-- Add, remove or reconfigure a project with `/{{prefix}}setit-se` in this root only.
+- Add, remove or reconfigure a project with `/{{prefix}}setit` in this root only.

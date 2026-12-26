@@ -2,7 +2,7 @@
 title: "Migracja projektu między trybami seh"
 type: feature
 date: 2026-12-26
-source: pytanie, czy setit-se przenosi projekt między trybami, podczas prac nad wspólnym configiem zespołu
+source: pytanie, czy setit przenosi projekt między trybami, podczas prac nad wspólnym configiem zespołu
 tags: [setup, workspace, artifacts, migration]
 ---
 
@@ -13,7 +13,7 @@ Zaparkowane: nowy zakres, poza planem `docs/archive/shared-config/`.
 Nie ma automatycznej migracji między seh w projekcie a osobnym repo seh wyżej. Projekt → osobne repo to ręczne przenoszenie (setup tylko wypisuje pliki), powrót nie ma obsługi ani instrukcji.
 
 ## Proposed solution
-- `_setit-se` przenosi seh między trybami w obie strony: projekt ↔ osobne repo seh.
+- `_setit` przenosi seh między trybami w obie strony: projekt ↔ osobne repo seh.
 - Obejmuje też workspace z plikami w projektach → osobne repo (dziś setup tego nie przełączy).
 
 ## Open questions
@@ -24,7 +24,7 @@ Nie ma automatycznej migracji między seh w projekcie a osobnym repo seh wyżej.
 
 ## Related files
 - `docs/guide/setup.md`: „Move a project's files by hand”, obecna ścieżka ręczna
-- `skills/setit-se/SKILL.md`: krok „Leftovers”, który wypisuje znalezione pliki
+- `skills/setit/SKILL.md`: krok „Leftovers”, który wypisuje znalezione pliki
 - `docs/prd.md`: „seh leftovers in a project” (nic nie jest przenoszone ani usuwane)
 
 ## History

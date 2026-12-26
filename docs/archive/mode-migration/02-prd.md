@@ -43,12 +43,12 @@ Q1, Q3–Q8; D3–D7, D9–D17, D19, D20, D22, D23, D25–D31. Pozostałe decyzj
 
 ## Acceptance criteria
 
-- [ ] **Deferred** nie wymienia już przenoszenia plików i przełączania workspace na osobne repo; wymienia to, co nadal jest poza zakresem.
-- [ ] Każda decyzja z listy **Decisions** ma odbicie w tekście w tym, co widzi użytkownik lub inne narzędzie; żadna nie jest zmieniona. PRD nie opisuje wewnętrznego działania skryptu (zapis skrótów, kolejność usuwania w `clean`, skąd setup czyta skill).
-- [ ] PRD opisuje zmiany w **Detection** i **Later run** oraz wyjątek dla ostatniego projektu.
-- [ ] Żadne inne zdanie PRD nie mówi, że setup nie potrafi przełączyć workspace albo że pliki przenosi się tylko ręcznie.
-- [ ] Poza migracją zmieniają się tylko: jedna tabela zamiast wywiadu dla starego pełnego configu (D14), wiersze ignore zapisywane przed rejestrem, jeden ekran startowy przy projekcie do przeniesienia (D30), kontrola zaczętej migracji (D28), wyjątek w **No leak**, opcja `--delivered` w `pr-state` i setup przy pustym `seh.generatedFrom`. Reszta zachowania pojedynczego projektu i obu wariantów workspace zostaje.
-- [ ] Zdania są konkretne: warunek, skutek, komunikat.
+- [x] **Deferred** nie wymienia już przenoszenia plików i przełączania workspace na osobne repo; wymienia to, co nadal jest poza zakresem.
+- [x] Każda decyzja z listy **Decisions** ma odbicie w tekście w tym, co widzi użytkownik lub inne narzędzie; żadna nie jest zmieniona. PRD nie opisuje wewnętrznego działania skryptu (zapis skrótów, kolejność usuwania w `clean`, skąd setup czyta skill).
+- [x] PRD opisuje zmiany w **Detection** i **Later run** oraz wyjątek dla ostatniego projektu.
+- [x] Żadne inne zdanie PRD nie mówi, że setup nie potrafi przełączyć workspace albo że pliki przenosi się tylko ręcznie.
+- [x] Poza migracją zmieniają się tylko: jedna tabela zamiast wywiadu dla starego pełnego configu (D14), wiersze ignore zapisywane przed rejestrem, jeden ekran startowy przy projekcie do przeniesienia (D30), kontrola zaczętej migracji (D28), wyjątek w **No leak**, opcja `--delivered` w `pr-state` i setup przy pustym `seh.generatedFrom`. Reszta zachowania pojedynczego projektu i obu wariantów workspace zostaje.
+- [x] Zdania są konkretne: warunek, skutek, komunikat.
 
 ## Verification
 

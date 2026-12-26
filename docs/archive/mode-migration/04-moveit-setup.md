@@ -38,7 +38,7 @@ Q1, Q4–Q8; D2–D8, D10–D14, D16, D18, D19, D22, D23, D27–D31; F9, F10, F1
    | projekt jest w rejestrze z `artifacts` | powrót do projektu (etap 05) |
    | projektu nie ma w rejestrze, ma `harness.config.json` | **Add a project** w setupie, który wywołuje `moveit` i dopisuje rejestr oraz config; tak wraca też projekt wyłączony |
 
-   Bez nazwy projektu: jedna zaczęta migracja jest wznawiana, przy kilku lub żadnej skill pyta o projekt. Żeby porzucić zaczętą migrację, skill wypisuje jej kopie do usunięcia; sam ich nie usuwa.
+   Bez nazwy projektu: jedna zaczęta migracja jest wznawiana, przy kilku lub żadnej skill pyta o projekt. Żeby porzucić zaczętą migrację, skill wypisuje jej kopie i zapis w `.seh/local/move/` do usunięcia; sam ich nie usuwa.
 2. **Zgoda na migrację.** Jedno pytanie z jednozdaniowym opisem i przypomnieniem: zespół domknął i wypchnął taski, inne sesje seh w tych projektach są zamknięte. Wywołanie z setupu po „tak” (także na ekranie startowym, D30) nie pyta drugi raz.
 3. **Plan.** `git fetch` w repo seh, gdy ma `origin`, potem dla każdego projektu `git fetch` i `plan`, a `unknown` sprawdzić w trackerze (skrypt trackera uruchomiony w katalogu projektu, bez `--project`) albo zapytać użytkownika, podając powód (także brak dostępu do `gh`); potwierdzone przekazać do `copy` jako `--closed <task>`. Przeszkody ze wszystkich projektów pokazać razem, każdą z komendą naprawy, przed pierwszą kopią.
    - **Istniejący workspace:** przeszkoda w dowolnym projekcie zatrzymuje całość (D4).
@@ -93,26 +93,26 @@ Q1, Q4–Q8; D2–D8, D10–D14, D16, D18, D19, D22, D23, D27–D31; F9, F10, F1
 3. **First run → Leftovers** korzysta z tego samego kroku, także przy **Add a project**.
 4. **Istniejący workspace** (prośba o przełączenie na osobne repo), w tej kolejności: `plan` wszystkich projektów → `git init` po zgodzie → wiersze ignore → `copy` → zgoda → `clean` → klucz `artifacts` → **First run** ze starymi configami. Przełączenie przerwane (rejestr bez `artifacts`, a w `projects/<nazwa>/` leży config) jest wznawiane. Przełączenie w drugą stronę: nadal odmowa, ze wskazaniem powrotu projekt po projekcie.
 5. **Zaczęta migracja (D28):** gdy w `.seh/local/move/` roota jest zapis, setup w każdym wejściu (z rejestrem i bez) najpierw proponuje dokończyć ją przez `/<prefix>moveit <nazwa>`, przed kontrolą rejestru i przed pytaniami pierwszego przebiegu dla tego projektu. Wyłączony projekt (D16) nie zatrzymuje setupu: wystarcza jeden wiersz o nim.
-   **Later run**, przed kontrolą rejestru: projekt z rejestru, w którym leży `.seh/` albo `harness.config.local.json` → propozycja `/<prefix>moveit` zamiast błędu rejestru.
+   **Later run**, tylko przy osobnym repo seh, przed kontrolą rejestru: projekt z rejestru, w którym leży `.seh/` albo `harness.config.local.json` → propozycja `/<prefix>moveit` zamiast błędu rejestru.
 6. **Old full config, szybka ścieżka (D14).** Gdy każdy stary config ma komplet odpowiedzi, a wartości wspólne się nie różnią: jedna tabela „klucz → wartość → plik” dla całości i jedno pytanie: przyjąć czy zmienić wskazane klucze. Pytania padają tylko o brakujące klucze i wartości, które różnią się między projektami. Modele z kompletną mapą są w tabeli, bez **per-host confirm**. Reguły „Nothing is lost” i „Only differences” obowiązują bez zmian.
 7. `moveit` w listach kopiowanych i sprzątanych skilli.
 
 ## Acceptance criteria
 
-- [ ] Od „tak” w setupie do końca migracji jednego projektu bez różnic i braków padają najwyżej trzy pytania: start, usuwanie, tabela configu. Pytania spoza migracji (commit i push repo seh, PRD, tracker) się nie liczą.
-- [ ] Nowy workspace z jednym projektem, który ma pełny config, tracker i PRD: od `/<prefix>setit` do końca najwyżej 6 pytań (D20). Pusta odpowiedź na ekranie startowym nie uruchamia `git init`.
-- [ ] Ekran przed usuwaniem ma osobny wiersz PRD i komendę commitu repo seh; skill sam nie commituje.
-- [ ] Wyłączenie jednego z nowych projektów nie zatrzymuje pozostałych, a w nim nic nie znika; przy przełączaniu istniejącego workspace opcja nie jest proponowana.
-- [ ] Otwarty task w jednym z nowych projektów pozwala przenieść pozostałe po jednym pytaniu; w istniejącym workspace zatrzymuje całość bez kopii.
-- [ ] Każdy stan z tabeli kierunku prowadzi do jednej ścieżki; projekt wyłączony daje się później przenieść przez `/<prefix>moveit <nazwa>`.
-- [ ] Skill wywołany w projekcie podaje jeden blok z rzeczywistymi ścieżkami, także z worktree taska.
-- [ ] Przerwanie po każdym kroku 3–7: ponowne `/<prefix>moveit` lub `/<prefix>setit` kończy migrację bez ręcznej naprawy.
-- [ ] Setup opisuje trzy wejścia (nowy projekt z `.seh/`, istniejący workspace, klon po migracji zespołu) i odmowę; sam niczego nie przenosi ani nie usuwa.
-- [ ] Nie ma kroku, w którym wymagany jest wiersz ignore, rejestr lub git, których wcześniejszy krok nie zapewnił.
-- [ ] Podsumowanie zawiera komendy commitów dla obu repo, dla projektu w obu wariantach z ostrzeżeniem z D27, i wiadomość dla zespołu.
-- [ ] Setup z zapisem zaczętej migracji odsyła do `moveit`, zanim zada pytanie o ten projekt.
-- [ ] `moveit` jest na każdej liście skilli, na której są pozostałe skille robocze.
-- [ ] `CHANGELOG.md` 4.0.0 opisuje skill i zmianę setupu.
+- [x] Od „tak” w setupie do końca migracji jednego projektu bez różnic i braków padają najwyżej trzy pytania: start, usuwanie, tabela configu. Pytania spoza migracji (commit i push repo seh, PRD, tracker) się nie liczą.
+- [x] Nowy workspace z jednym projektem, który ma pełny config, tracker i PRD: od `/<prefix>setit` do końca najwyżej 6 pytań (D20). Pusta odpowiedź na ekranie startowym nie uruchamia `git init`.
+- [x] Ekran przed usuwaniem ma osobny wiersz PRD i komendę commitu repo seh; skill sam nie commituje.
+- [x] Wyłączenie jednego z nowych projektów nie zatrzymuje pozostałych, a w nim nic nie znika; przy przełączaniu istniejącego workspace opcja nie jest proponowana.
+- [x] Otwarty task w jednym z nowych projektów pozwala przenieść pozostałe po jednym pytaniu; w istniejącym workspace zatrzymuje całość bez kopii.
+- [x] Każdy stan z tabeli kierunku prowadzi do jednej ścieżki; projekt wyłączony daje się później przenieść przez `/<prefix>moveit <nazwa>`.
+- [x] Skill wywołany w projekcie podaje jeden blok z rzeczywistymi ścieżkami, także z worktree taska.
+- [x] Przerwanie po każdym kroku 3–7: ponowne `/<prefix>moveit` lub `/<prefix>setit` kończy migrację bez ręcznej naprawy.
+- [x] Setup opisuje trzy wejścia (nowy projekt z `.seh/`, istniejący workspace, klon po migracji zespołu) i odmowę; sam niczego nie przenosi ani nie usuwa.
+- [x] Nie ma kroku, w którym wymagany jest wiersz ignore, rejestr lub git, których wcześniejszy krok nie zapewnił.
+- [x] Podsumowanie zawiera komendy commitów dla obu repo, dla projektu w obu wariantach z ostrzeżeniem z D27, i wiadomość dla zespołu.
+- [x] Setup z zapisem zaczętej migracji odsyła do `moveit`, zanim zada pytanie o ten projekt.
+- [x] `moveit` jest na każdej liście skilli, na której są pozostałe skille robocze.
+- [x] `CHANGELOG.md` 4.0.0 opisuje skill i zmianę setupu.
 
 ## Verification
 

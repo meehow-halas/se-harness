@@ -94,15 +94,15 @@ describe("seh install", () => {
       );
       assert.equal(read(path.join(project, ".seh", "VERSION")), "9.8.7\n");
       assert.equal(
-        read(path.join(project, ".claude", "skills", "_setit-se", "SKILL.md")),
+        read(path.join(project, ".claude", "skills", "_setit", "SKILL.md")),
         "# setup\n"
       );
       assert.equal(
-        read(path.join(project, ".cursor", "skills", "_setit-se", "SKILL.md")),
+        read(path.join(project, ".cursor", "skills", "_setit", "SKILL.md")),
         "# setup\n"
       );
       assert.equal(
-        read(path.join(project, ".opencode", "skills", "_setit-se", "SKILL.md")),
+        read(path.join(project, ".opencode", "skills", "_setit", "SKILL.md")),
         "# setup\n"
       );
       assert.equal(
@@ -202,7 +202,7 @@ describe("seh install", () => {
     });
   });
 
-  test("fails when skills/setit-se is missing", () => {
+  test("fails when skills/setit is missing", () => {
     withTempDir((root) => {
       const pkg = path.join(root, "pkg");
       const project = path.join(root, "project");
@@ -212,7 +212,7 @@ describe("seh install", () => {
 
       const result = runCli(["install"], { cwd: project, packageRoot: pkg });
       assert.equal(result.status, 1);
-      assert.match(result.stderr, /missing package skill at skills\/setit-se/);
+      assert.match(result.stderr, /missing package skill at skills\/setit/);
     });
   });
 
@@ -235,7 +235,7 @@ describe("seh install", () => {
     });
   });
 
-  test("prints a /_setit-se reminder when harness.config.json exists and does not generate live files", () => {
+  test("prints a /_setit reminder when harness.config.json exists and does not generate live files", () => {
     withTempDir((root) => {
       const pkg = path.join(root, "pkg");
       const project = path.join(root, "project");
@@ -249,7 +249,7 @@ describe("seh install", () => {
 
       const result = runCli(["install"], { cwd: project, packageRoot: pkg });
       assert.equal(result.status, 0, result.stderr);
-      assert.match(result.stdout, /Run \/_setit-se to apply the new templates/);
+      assert.match(result.stdout, /Run \/_setit to apply the new templates/);
       assert.equal(read(path.join(project, ".seh", "VERSION")), "1.2.3\n");
       assert.equal(exists(path.join(project, ".seh", "agents", "marker.txt")), true);
       assert.equal(exists(path.join(project, ".claude", "agents")), false);
@@ -400,7 +400,7 @@ describe("seh install", () => {
       assert.equal(result.status, 0, result.stderr);
       assert.match(result.stdout, /seh install: OK \S+ in .*/);
       assert.ok(result.stdout.includes(path.basename(project)), result.stdout);
-      assert.match(result.stdout, /\/_setit-se/);
+      assert.match(result.stdout, /\/_setit/);
     });
   });
 
@@ -765,6 +765,100 @@ describe("seh install", () => {
   });
 });
 
+describe("setup skill under its previous name", () => {
+  const HOST_DIRS = [".claude/skills", ".cursor/skills", ".opencode/skills", ".agents/skills", ".omp/skills"];
+  const COMMAND_DIRS = [".opencode/commands", ".omp/commands"];
+
+  function oldPaths(project, prefix) {
+    return [
+      ...HOST_DIRS.map((dir) => path.join(project, dir, `${prefix}setit-se`, "SKILL.md")),
+      ...COMMAND_DIRS.map((dir) => path.join(project, dir, `${prefix}setit-se.md`)),
+    ];
+  }
+
+  function seed(files) {
+    for (const file of files) {
+      fs.mkdirSync(path.dirname(file), { recursive: true });
+      fs.writeFileSync(file, "old\n");
+    }
+  }
+
+  const renameLines = (stdout) => stdout.split("\n").filter((line) => line.includes("is now"));
+
+  test("a clean install and a reinstall create only the new name and print no rename line", () => {
+    withTempDir((project) => {
+      for (let run = 0; run < 2; run++) {
+        const result = runCli(["install"], { cwd: project });
+        assert.equal(result.status, 0, result.stderr);
+        assert.deepEqual(renameLines(result.stdout), []);
+        for (const dir of HOST_DIRS) {
+          assert.equal(exists(path.join(project, dir, "_setit", "SKILL.md")), true, dir);
+          assert.equal(exists(path.join(project, dir, "_setit-se")), false, dir);
+        }
+        const codex = read(path.join(project, ".agents", "skills", "_setit", "SKILL.md"));
+        assert.match(codex, /\$_setit(?![A-Za-z0-9_-])/);
+        assert.doesNotMatch(codex, /(^|[\s`])\/_setit(?![A-Za-z0-9_-])/m);
+      }
+    });
+  });
+
+  for (const [title, args, next] of [
+    ["same prefix", [], "a_"],
+    ["new prefix", ["--prefix", "b_"], "b_"],
+  ]) {
+    test(`install removes the old skill and command (${title}), keeps others and names both commands`, () => {
+      withTempDir((project) => {
+        assert.equal(runCli(["install", "--prefix", "a_"], { cwd: project }).status, 0);
+        const old = oldPaths(project, "a_");
+        const foreign = [
+          path.join(project, ".claude", "skills", "a_setit-se-mine", "SKILL.md"),
+          path.join(project, ".claude", "skills", "zz_setit-se", "SKILL.md"),
+          path.join(project, ".omp", "commands", "mine.md"),
+        ];
+        seed([...old, ...foreign]);
+        const result = runCli(["install", ...args], { cwd: project });
+        assert.equal(result.status, 0, result.stderr);
+        for (const file of old) {
+          assert.equal(exists(file), false, file);
+        }
+        for (const file of foreign) {
+          assert.equal(exists(file), true, file);
+        }
+        assert.deepEqual(renameLines(result.stdout), [`seh install: /a_setit-se is now /${next}setit`]);
+        assert.deepEqual(renameLines(runCli(["install"], { cwd: project }).stdout), []);
+      });
+    });
+  }
+
+  test("install also removes the old name under the new prefix", () => {
+    withTempDir((project) => {
+      assert.equal(runCli(["install", "--prefix", "a_"], { cwd: project }).status, 0);
+      const old = oldPaths(project, "b_");
+      seed(old);
+      const result = runCli(["install", "--prefix", "b_"], { cwd: project });
+      for (const file of old) {
+        assert.equal(exists(file), false, file);
+      }
+      assert.deepEqual(renameLines(result.stdout), ["seh install: /b_setit-se is now /b_setit"]);
+    });
+  });
+
+  test("uninstall removes both names", () => {
+    withTempDir((project) => {
+      assert.equal(runCli(["install", "--prefix", "a_"], { cwd: project }).status, 0);
+      const old = oldPaths(project, "a_");
+      seed(old);
+      assert.equal(runCli(["uninstall"], { cwd: project }).status, 0);
+      for (const file of old) {
+        assert.equal(exists(file), false, file);
+      }
+      for (const dir of HOST_DIRS) {
+        assert.equal(exists(path.join(project, dir, "a_setit")), false, dir);
+      }
+    });
+  });
+});
+
 describe("seh uninstall", () => {
   test("removes .seh and the setup skill, keeps config and other host files, prunes empty dirs", () => {
     withTempDir((root) => {
@@ -815,15 +909,15 @@ describe("seh uninstall", () => {
       assert.equal(result.status, 0, result.stderr);
       assert.equal(exists(path.join(project, ".seh")), false);
       assert.equal(
-        exists(path.join(project, ".claude", "skills", "_setit-se")),
+        exists(path.join(project, ".claude", "skills", "_setit")),
         false
       );
       assert.equal(
-        exists(path.join(project, ".cursor", "skills", "_setit-se")),
+        exists(path.join(project, ".cursor", "skills", "_setit")),
         false
       );
       assert.equal(
-        exists(path.join(project, ".opencode", "skills", "_setit-se")),
+        exists(path.join(project, ".opencode", "skills", "_setit")),
         false
       );
       assert.equal(
@@ -949,9 +1043,9 @@ describe("seh uninstall", () => {
         const { pkg, project } = setup(root);
         const result = runCli(["install", "--prefix", "zx_"], { cwd: project, packageRoot: pkg });
         assert.equal(result.status, 0, result.stderr);
-        const skill = path.join(project, ".agents", "skills", "zx_setit-se", "SKILL.md");
+        const skill = path.join(project, ".agents", "skills", "zx_setit", "SKILL.md");
         assert.equal(exists(skill), true);
-        assert.equal(exists(path.join(project, ".agents", "skills", "_setit-se")), false);
+        assert.equal(exists(path.join(project, ".agents", "skills", "_setit")), false);
         assert.equal(exists(path.join(project, ".codex", "commands")), false);
         assert.equal(exists(path.join(project, ".codex", "skills")), false);
       });
@@ -983,8 +1077,8 @@ describe("seh uninstall", () => {
       withTempDir((root) => {
         const { pkg, project } = setup(root);
         fs.writeFileSync(
-          path.join(pkg, "skills", "setit-se", "SKILL.md"),
-          "---\nname: setit-se\ndescription: x\n---\nRun /{{prefix}}doit, see .seh/x/{{prefix}}doit, /skills, /other.\n"
+          path.join(pkg, "skills", "setit", "SKILL.md"),
+          "---\nname: setit\ndescription: x\n---\nRun /{{prefix}}doit, see .seh/x/{{prefix}}doit, /skills, /other.\n"
         );
         const hostsFile = path.join(pkg, "references", "hosts.json");
         const table = JSON.parse(read(hostsFile));
@@ -993,14 +1087,14 @@ describe("seh uninstall", () => {
         const result = runCli(["install", "--prefix", "zx_"], { cwd: project, packageRoot: pkg });
         assert.equal(result.status, 0, result.stderr);
         assert.match(
-          read(path.join(project, ".agents", "skills", "zx_setit-se", "SKILL.md")),
+          read(path.join(project, ".agents", "skills", "zx_setit", "SKILL.md")),
           /Run %zx_doit, see \.seh\/x\/zx_doit, \/skills, \/other\./
         );
         assert.match(
-          read(path.join(project, ".claude", "skills", "zx_setit-se", "SKILL.md")),
+          read(path.join(project, ".claude", "skills", "zx_setit", "SKILL.md")),
           /Run \/zx_doit, see/
         );
-        assert.match(result.stdout, /Next: run \/zx_setit-se in the project\. In codex type %zx_setit-se instead\./);
+        assert.match(result.stdout, /Next: run \/zx_setit in the project\. In codex type %zx_setit instead\./);
       });
     });
 
@@ -1008,8 +1102,8 @@ describe("seh uninstall", () => {
       withTempDir((root) => {
         const { pkg, project } = setup(root);
         fs.writeFileSync(
-          path.join(pkg, "skills", "setit-se", "SKILL.md"),
-          "---\nname: setit-se\ndescription: x\n---\nRun /{{prefix}}designit then /{{prefix}}planit; not /{{prefix}}designitx or /designit-x.\n"
+          path.join(pkg, "skills", "setit", "SKILL.md"),
+          "---\nname: setit\ndescription: x\n---\nRun /{{prefix}}designit then /{{prefix}}planit; not /{{prefix}}designitx or /designit-x.\n"
         );
         const hostsFile = path.join(pkg, "references", "hosts.json");
         const table = JSON.parse(read(hostsFile));
@@ -1018,11 +1112,11 @@ describe("seh uninstall", () => {
         const result = runCli(["install", "--prefix", "q_"], { cwd: project, packageRoot: pkg });
         assert.equal(result.status, 0, result.stderr);
         assert.match(
-          read(path.join(project, ".agents", "skills", "q_setit-se", "SKILL.md")),
+          read(path.join(project, ".agents", "skills", "q_setit", "SKILL.md")),
           /Run \$q_designit then \$q_planit; not \/q_designitx or \/designit-x\./
         );
         assert.match(
-          read(path.join(project, ".claude", "skills", "q_setit-se", "SKILL.md")),
+          read(path.join(project, ".claude", "skills", "q_setit", "SKILL.md")),
           /Run \/q_designit then \/q_planit;/
         );
       });
@@ -1032,8 +1126,8 @@ describe("seh uninstall", () => {
       withTempDir((root) => {
         const { pkg, project } = setup(root);
         fs.writeFileSync(
-          path.join(pkg, "skills", "setit-se", "SKILL.md"),
-          "---\nname: setit-se\ndescription: x\n---\nRun /{{prefix}}scopeit; not /{{prefix}}scopeitx.\n"
+          path.join(pkg, "skills", "setit", "SKILL.md"),
+          "---\nname: setit\ndescription: x\n---\nRun /{{prefix}}scopeit; not /{{prefix}}scopeitx.\n"
         );
         const hostsFile = path.join(pkg, "references", "hosts.json");
         const table = JSON.parse(read(hostsFile));
@@ -1041,8 +1135,8 @@ describe("seh uninstall", () => {
         fs.writeFileSync(hostsFile, JSON.stringify(table));
         const result = runCli(["install", "--prefix", "q_"], { cwd: project, packageRoot: pkg });
         assert.equal(result.status, 0, result.stderr);
-        assert.match(read(path.join(project, ".agents", "skills", "q_setit-se", "SKILL.md")), /Run \$q_scopeit; not \/q_scopeitx\./);
-        assert.match(read(path.join(project, ".claude", "skills", "q_setit-se", "SKILL.md")), /Run \/q_scopeit;/);
+        assert.match(read(path.join(project, ".agents", "skills", "q_setit", "SKILL.md")), /Run \$q_scopeit; not \/q_scopeitx\./);
+        assert.match(read(path.join(project, ".claude", "skills", "q_setit", "SKILL.md")), /Run \/q_scopeit;/);
       });
     });
 
@@ -1050,8 +1144,8 @@ describe("seh uninstall", () => {
       withTempDir((root) => {
         const { pkg, project } = setup(root);
         fs.writeFileSync(
-          path.join(pkg, "skills", "setit-se", "SKILL.md"),
-          "---\nname: setit-se\ndescription: x\n---\nRun /{{prefix}}testit; not /{{prefix}}testitx.\n"
+          path.join(pkg, "skills", "setit", "SKILL.md"),
+          "---\nname: setit\ndescription: x\n---\nRun /{{prefix}}testit; not /{{prefix}}testitx.\n"
         );
         const hostsFile = path.join(pkg, "references", "hosts.json");
         const table = JSON.parse(read(hostsFile));
@@ -1059,8 +1153,8 @@ describe("seh uninstall", () => {
         fs.writeFileSync(hostsFile, JSON.stringify(table));
         const result = runCli(["install", "--prefix", "q_"], { cwd: project, packageRoot: pkg });
         assert.equal(result.status, 0, result.stderr);
-        assert.match(read(path.join(project, ".agents", "skills", "q_setit-se", "SKILL.md")), /Run \$q_testit; not \/q_testitx\./);
-        assert.match(read(path.join(project, ".claude", "skills", "q_setit-se", "SKILL.md")), /Run \/q_testit;/);
+        assert.match(read(path.join(project, ".agents", "skills", "q_setit", "SKILL.md")), /Run \$q_testit; not \/q_testitx\./);
+        assert.match(read(path.join(project, ".claude", "skills", "q_setit", "SKILL.md")), /Run \/q_testit;/);
       });
     });
 
@@ -1068,8 +1162,8 @@ describe("seh uninstall", () => {
       withTempDir((root) => {
         const { pkg, project } = setup(root);
         fs.writeFileSync(
-          path.join(pkg, "skills", "setit-se", "SKILL.md"),
-          "---\nname: setit-se\ndescription: x\n---\nRun /{{prefix}}startit; not /{{prefix}}startitx.\n"
+          path.join(pkg, "skills", "setit", "SKILL.md"),
+          "---\nname: setit\ndescription: x\n---\nRun /{{prefix}}startit; not /{{prefix}}startitx.\n"
         );
         const hostsFile = path.join(pkg, "references", "hosts.json");
         const table = JSON.parse(read(hostsFile));
@@ -1077,8 +1171,26 @@ describe("seh uninstall", () => {
         fs.writeFileSync(hostsFile, JSON.stringify(table));
         const result = runCli(["install", "--prefix", "q_"], { cwd: project, packageRoot: pkg });
         assert.equal(result.status, 0, result.stderr);
-        assert.match(read(path.join(project, ".agents", "skills", "q_setit-se", "SKILL.md")), /Run \$q_startit; not \/q_startitx\./);
-        assert.match(read(path.join(project, ".claude", "skills", "q_setit-se", "SKILL.md")), /Run \/q_startit;/);
+        assert.match(read(path.join(project, ".agents", "skills", "q_setit", "SKILL.md")), /Run \$q_startit; not \/q_startitx\./);
+        assert.match(read(path.join(project, ".claude", "skills", "q_setit", "SKILL.md")), /Run \/q_startit;/);
+      });
+    });
+
+    test("moveit is an invoke skill: its slash form gets the row's invokePrefix", () => {
+      withTempDir((root) => {
+        const { pkg, project } = setup(root);
+        fs.writeFileSync(
+          path.join(pkg, "skills", "setit", "SKILL.md"),
+          "---\nname: setit\ndescription: x\n---\nRun /{{prefix}}moveit; not /{{prefix}}moveitx.\n"
+        );
+        const hostsFile = path.join(pkg, "references", "hosts.json");
+        const table = JSON.parse(read(hostsFile));
+        for (const h of table.hosts) if (h.id === "codex") h.invokePrefix = "$";
+        fs.writeFileSync(hostsFile, JSON.stringify(table));
+        const result = runCli(["install", "--prefix", "q_"], { cwd: project, packageRoot: pkg });
+        assert.equal(result.status, 0, result.stderr);
+        assert.match(read(path.join(project, ".agents", "skills", "q_setit", "SKILL.md")), /Run \$q_moveit; not \/q_moveitx\./);
+        assert.match(read(path.join(project, ".claude", "skills", "q_setit", "SKILL.md")), /Run \/q_moveit;/);
       });
     });
 
@@ -1086,8 +1198,8 @@ describe("seh uninstall", () => {
       withTempDir((root) => {
         const { pkg, project } = setup(root);
         fs.writeFileSync(
-          path.join(pkg, "skills", "setit-se", "SKILL.md"),
-          "---\nname: setit-se\ndescription: x\n---\nRun /{{prefix}}learnthelesson; not /{{prefix}}learnthelessonx.\n"
+          path.join(pkg, "skills", "setit", "SKILL.md"),
+          "---\nname: setit\ndescription: x\n---\nRun /{{prefix}}learnthelesson; not /{{prefix}}learnthelessonx.\n"
         );
         const hostsFile = path.join(pkg, "references", "hosts.json");
         const table = JSON.parse(read(hostsFile));
@@ -1096,11 +1208,11 @@ describe("seh uninstall", () => {
         const result = runCli(["install", "--prefix", "q_"], { cwd: project, packageRoot: pkg });
         assert.equal(result.status, 0, result.stderr);
         assert.match(
-          read(path.join(project, ".agents", "skills", "q_setit-se", "SKILL.md")),
+          read(path.join(project, ".agents", "skills", "q_setit", "SKILL.md")),
           /Run \$q_learnthelesson; not \/q_learnthelessonx\./
         );
         for (const dir of [".claude", ".cursor", ".opencode"]) {
-          assert.match(read(path.join(project, dir, "skills", "q_setit-se", "SKILL.md")), /Run \/q_learnthelesson;/, dir);
+          assert.match(read(path.join(project, dir, "skills", "q_setit", "SKILL.md")), /Run \/q_learnthelesson;/, dir);
         }
       });
     });
@@ -1165,7 +1277,7 @@ describe("seh uninstall", () => {
         const result = runCli(["uninstall"], { cwd: project, packageRoot: pkg });
         assert.equal(result.status, 0, result.stderr);
         assert.equal(read(foreign), "keep me\n");
-        assert.equal(exists(path.join(project, ".agents", "skills", "_setit-se")), false);
+        assert.equal(exists(path.join(project, ".agents", "skills", "_setit")), false);
         const data = JSON.parse(read(hooksPath(project)));
         assert.equal(data.hooks.SessionStart.length, 1);
         assert.equal(data.hooks.SessionStart[0].hooks[0].command, "echo foreign");
@@ -1241,8 +1353,8 @@ describe("omp host", () => {
       const result = runCli(["install", "--prefix", "x_"], { cwd: project, packageRoot: pkg });
       assert.equal(result.status, 0, result.stderr);
 
-      assert.equal(exists(path.join(project, ".omp", "skills", "x_setit-se", "SKILL.md")), true);
-      const command = read(path.join(project, ".omp", "commands", "x_setit-se.md"));
+      assert.equal(exists(path.join(project, ".omp", "skills", "x_setit", "SKILL.md")), true);
+      const command = read(path.join(project, ".omp", "commands", "x_setit.md"));
       assert.match(command, /^Host: `omp` /m);
       assert.match(command, /\$ARGUMENTS/);
       assert.equal(
@@ -1250,7 +1362,7 @@ describe("omp host", () => {
         read(TEMPLATE)
       );
       assert.match(
-        read(path.join(project, ".opencode", "commands", "x_setit-se.md")),
+        read(path.join(project, ".opencode", "commands", "x_setit.md")),
         /^Host: `opencode` /m
       );
     });
@@ -1276,7 +1388,7 @@ describe("omp host", () => {
         { encoding: "utf8" }
       );
       assert.equal(run.status, 0, run.stderr);
-      assert.match(run.stdout, /^Host: `omp` \(agent command written by \/x_setit-se\)\.$/m);
+      assert.match(run.stdout, /^Host: `omp` \(agent command written by \/x_setit\)\.$/m);
       assert.equal(run.stdout.includes("{{prefix}}"), false);
     });
   });
@@ -1331,8 +1443,8 @@ describe("omp host", () => {
       const result = runCli(["uninstall"], { cwd: project, packageRoot: pkg });
       assert.equal(result.status, 0, result.stderr);
 
-      assert.equal(exists(path.join(project, ".omp", "skills", "x_setit-se")), false);
-      assert.equal(exists(path.join(project, ".omp", "commands", "x_setit-se.md")), false);
+      assert.equal(exists(path.join(project, ".omp", "skills", "x_setit")), false);
+      assert.equal(exists(path.join(project, ".omp", "commands", "x_setit.md")), false);
       assert.equal(exists(path.join(project, ".omp", "extensions", "seh-check-update.js")), false);
       assert.equal(read(path.join(project, ".omp", "extensions", "mine.js")), "keep\n");
       assert.equal(read(path.join(project, ".omp", "settings.json")), "{\"keep\":true}\n");
@@ -1410,10 +1522,10 @@ describe("seh install --prefix", () => {
     fs.mkdirSync(project);
     makePackageRoot(pkg, { version: "1.2.3" });
     fs.writeFileSync(
-      path.join(pkg, "skills", "setit-se", "SKILL.md"),
-      "---\nname: setit-se\ndescription: x\n---\nRun /{{prefix}}doit then /{{prefix}}setit-se.\n"
+      path.join(pkg, "skills", "setit", "SKILL.md"),
+      "---\nname: setit\ndescription: x\n---\nRun /{{prefix}}doit then /{{prefix}}setit.\n"
     );
-    fs.rmSync(path.join(pkg, "skills", "setit-se", "marker.txt"), { force: true });
+    fs.rmSync(path.join(pkg, "skills", "setit", "marker.txt"), { force: true });
     fs.writeFileSync(
       path.join(pkg, "agents", "a.md"),
       "go: /{{prefix}}runit\n"
@@ -1427,16 +1539,16 @@ describe("seh install --prefix", () => {
       const result = runCli(["install"], { cwd: project, packageRoot: pkg });
       assert.equal(result.status, 0, result.stderr);
       for (const host of HOST_DIRS) {
-        const file = path.join(project, host, "skills", "_setit-se", "SKILL.md");
+        const file = path.join(project, host, "skills", "_setit", "SKILL.md");
         assert.equal(
           read(file),
-          "---\nname: _setit-se\ndescription: x\n---\nRun /_doit then /_setit-se.\n"
+          "---\nname: _setit\ndescription: x\n---\nRun /_doit then /_setit.\n"
         );
-        assert.equal(exists(path.join(project, host, "skills", "setit-se")), false);
+        assert.equal(exists(path.join(project, host, "skills", "setit")), false);
       }
       assert.equal(read(path.join(project, ".seh", "PREFIX")), "_\n");
       assert.equal(read(path.join(project, ".seh", "agents", "a.md")), "go: /_runit\n");
-      assert.match(result.stdout, /Next: run \/_setit-se in the project/);
+      assert.match(result.stdout, /Next: run \/_setit in the project/);
     });
   });
 
@@ -1447,14 +1559,14 @@ describe("seh install --prefix", () => {
         const result = runCli(args, { cwd: project, packageRoot: pkg });
         assert.equal(result.status, 0, result.stderr);
         for (const host of HOST_DIRS) {
-          const file = path.join(project, host, "skills", "my-setit-se", "SKILL.md");
-          assert.match(read(file), /^---\nname: my-setit-se\n/);
-          assert.match(read(file), /Run \/my-doit then \/my-setit-se\./);
-          assert.equal(exists(path.join(project, host, "skills", "_setit-se")), false);
+          const file = path.join(project, host, "skills", "my-setit", "SKILL.md");
+          assert.match(read(file), /^---\nname: my-setit\n/);
+          assert.match(read(file), /Run \/my-doit then \/my-setit\./);
+          assert.equal(exists(path.join(project, host, "skills", "_setit")), false);
         }
         assert.equal(read(path.join(project, ".seh", "PREFIX")), "my-\n");
         assert.equal(read(path.join(project, ".seh", "agents", "a.md")), "go: /my-runit\n");
-        assert.match(result.stdout, /Next: run \/my-setit-se in the project/);
+        assert.match(result.stdout, /Next: run \/my-setit in the project/);
       });
     }
   });
@@ -1464,11 +1576,11 @@ describe("seh install --prefix", () => {
       const { pkg, project } = setupPackage(root);
       const result = runCli(["install", "--prefix", ""], { cwd: project, packageRoot: pkg });
       assert.equal(result.status, 0, result.stderr);
-      const file = path.join(project, ".claude", "skills", "setit-se", "SKILL.md");
-      assert.match(read(file), /^---\nname: setit-se\n/);
-      assert.match(read(file), /Run \/doit then \/setit-se\./);
+      const file = path.join(project, ".claude", "skills", "setit", "SKILL.md");
+      assert.match(read(file), /^---\nname: setit\n/);
+      assert.match(read(file), /Run \/doit then \/setit\./);
       assert.equal(read(path.join(project, ".seh", "PREFIX")), "\n");
-      assert.equal(exists(path.join(project, ".claude", "skills", "_setit-se")), false);
+      assert.equal(exists(path.join(project, ".claude", "skills", "_setit")), false);
     });
   });
 
@@ -1496,7 +1608,7 @@ describe("seh install --prefix", () => {
       assert.equal(result.status, 0, result.stderr);
       assert.equal(exists(path.join(project, ".seh")), false);
       for (const host of HOST_DIRS) {
-        assert.equal(exists(path.join(project, host, "skills", "zz_setit-se")), false);
+        assert.equal(exists(path.join(project, host, "skills", "zz_setit")), false);
       }
     });
   });
@@ -1507,9 +1619,9 @@ describe("seh install --prefix", () => {
       runCli(["install", "--prefix", "a_"], { cwd: project, packageRoot: pkg });
       runCli(["install", "--prefix", "b_"], { cwd: project, packageRoot: pkg });
       assert.equal(read(path.join(project, ".seh", "PREFIX")), "b_\n");
-      assert.equal(exists(path.join(project, ".claude", "skills", "b_setit-se")), true);
+      assert.equal(exists(path.join(project, ".claude", "skills", "b_setit")), true);
       for (const host of HOST_DIRS) {
-        assert.equal(exists(path.join(project, host, "skills", "a_setit-se")), false);
+        assert.equal(exists(path.join(project, host, "skills", "a_setit")), false);
       }
     });
   });
@@ -1522,11 +1634,11 @@ describe("seh install --prefix", () => {
         const result = runCli(["install"], { cwd: project, packageRoot: pkg });
         assert.equal(result.status, 0);
         assert.equal(read(path.join(project, ".seh", "PREFIX")), `${stored}\n`);
-        assert.match(result.stdout, new RegExp(`run /${stored}setit-se`));
+        assert.match(result.stdout, new RegExp(`run /${stored}setit`));
         assert.equal(read(path.join(project, ".seh", "agents", "a.md")), `go: /${stored}runit\n`);
         for (const host of HOST_DIRS) {
-          assert.equal(exists(path.join(project, host, "skills", `${stored}setit-se`)), true, host);
-          assert.equal(exists(path.join(project, host, "skills", "_setit-se")), false, host);
+          assert.equal(exists(path.join(project, host, "skills", `${stored}setit`)), true, host);
+          assert.equal(exists(path.join(project, host, "skills", "_setit")), false, host);
         }
       });
     }
@@ -1539,14 +1651,14 @@ describe("seh install --prefix", () => {
       fs.writeFileSync(path.join(project, ".seh", "PREFIX"), "../x\n");
       assert.equal(runCli(["install"], { cwd: project, packageRoot: pkg }).status, 0);
       assert.equal(read(path.join(project, ".seh", "PREFIX")), "_\n");
-      assert.equal(exists(path.join(project, ".claude", "skills", "_setit-se")), true);
+      assert.equal(exists(path.join(project, ".claude", "skills", "_setit")), true);
     });
   });
 
   const COMMAND_DIRS = { ".claude": false, ".cursor": false, ".opencode": true };
 
   function commandFile(project, host, prefix) {
-    return path.join(project, host, "commands", `${prefix}setit-se.md`);
+    return path.join(project, host, "commands", `${prefix}setit.md`);
   }
 
   test("install writes the setup command only for hosts with commandsDir, named and pointing by prefix", () => {
@@ -1554,8 +1666,8 @@ describe("seh install --prefix", () => {
       withTempDir((root) => {
         const { pkg, project } = setupPackage(root);
         fs.writeFileSync(
-          path.join(pkg, "skills", "setit-se", "SKILL.md"),
-          "---\nname: setit-se\ndescription: Configure seh; run /{{prefix}}setit-se again later.\n---\nbody\n"
+          path.join(pkg, "skills", "setit", "SKILL.md"),
+          "---\nname: setit\ndescription: Configure seh; run /{{prefix}}setit again later.\n---\nbody\n"
         );
         const result = runCli(["install", "--prefix", prefix], { cwd: project, packageRoot: pkg });
         assert.equal(result.status, 0, result.stderr);
@@ -1568,9 +1680,9 @@ describe("seh install --prefix", () => {
         const text = read(commandFile(project, ".opencode", prefix));
         assert.match(
           text,
-          new RegExp(`^---\\ndescription: Configure seh; run /${prefix}setit-se again later\\.\\n---\\n`)
+          new RegExp(`^---\\ndescription: Configure seh; run /${prefix}setit again later\\.\\n---\\n`)
         );
-        assert.ok(text.includes(`skill \`${prefix}setit-se\``), text);
+        assert.ok(text.includes(`skill \`${prefix}setit\``), text);
         assert.match(text, /\$ARGUMENTS/);
         assert.doesNotMatch(text, /\{\{/);
       });
@@ -1587,7 +1699,7 @@ describe("seh install --prefix", () => {
       }
       fs.writeFileSync(hostsFile, `${JSON.stringify(table, null, 2)}\n`);
       assert.equal(runCli(["install"], { cwd: project, packageRoot: pkg }).status, 0);
-      const cursorCmd = read(path.join(project, ".cursor", "cmds", "_setit-se.md"));
+      const cursorCmd = read(path.join(project, ".cursor", "cmds", "_setit.md"));
       const opencodeCmd = read(commandFile(project, ".opencode", "_"));
       assert.match(cursorCmd, /^Host: `cursor` /m);
       assert.match(opencodeCmd, /^Host: `opencode` /m);
@@ -1605,7 +1717,7 @@ describe("seh install --prefix", () => {
       assert.equal(read(commandFile(project, ".opencode", "_")), first);
       assert.deepEqual(
         fs.readdirSync(path.join(project, ".opencode", "commands")).sort(),
-        ["_setit-se.md", "mine.md"]
+        ["_setit.md", "mine.md"]
       );
     });
   });
@@ -1617,7 +1729,7 @@ describe("seh install --prefix", () => {
       fs.writeFileSync(path.join(project, ".opencode", "commands", "a_mine.md"), "keep\n");
       assert.equal(runCli(["install", "--prefix", "b_"], { cwd: project, packageRoot: pkg }).status, 0);
       assert.equal(exists(commandFile(project, ".opencode", "a_")), false);
-      assert.match(read(commandFile(project, ".opencode", "b_")), /skill `b_setit-se`/);
+      assert.match(read(commandFile(project, ".opencode", "b_")), /skill `b_setit`/);
       assert.equal(read(path.join(project, ".opencode", "commands", "a_mine.md")), "keep\n");
     });
   });
@@ -1659,7 +1771,7 @@ describe("seh install --prefix", () => {
       for (const f of walk(path.join(project, ".seh"))) {
         assert.equal(read(f).includes("{{prefix}}"), false, f);
       }
-      for (const name of ["planit", "designit", "doit", "checkit", "runit", "shipit", "scopeit", "grillit", "learnthelesson", "testit", "startit", "setit-se"]) {
+      for (const name of ["planit", "designit", "doit", "checkit", "runit", "shipit", "scopeit", "grillit", "learnthelesson", "testit", "startit", "moveit", "setit"]) {
         assert.equal(exists(path.join(project, ".seh", "skills", name, "SKILL.md")), true, name);
       }
       const testit = read(path.join(project, ".seh", "skills", "testit", "SKILL.md"));
@@ -1678,9 +1790,9 @@ describe("seh install --prefix", () => {
       assert.match(read(path.join(project, ".seh", "references", "prd-template.md")), /## Non-goals/);
       for (const skillsDir of [".claude/skills", ".cursor/skills", ".opencode/skills", ".agents/skills"]) {
         assert.equal(exists(path.join(project, skillsDir, "q_scopeit")), false, skillsDir);
-        assert.equal(exists(path.join(project, skillsDir, "q_setit-se", "SKILL.md")), true, skillsDir);
+        assert.equal(exists(path.join(project, skillsDir, "q_setit", "SKILL.md")), true, skillsDir);
       }
-      assert.match(read(path.join(project, ".claude", "skills", "q_setit-se", "SKILL.md")), /^---\nname: q_setit-se\n/);
+      assert.match(read(path.join(project, ".claude", "skills", "q_setit", "SKILL.md")), /^---\nname: q_setit\n/);
       const runit = read(path.join(project, ".seh", "skills", "runit", "SKILL.md"));
       assert.match(runit, /^---\nname: runit\n/);
       assert.match(runit, /\/q_doit/);
@@ -1729,7 +1841,7 @@ describe("separate seh repo", () => {
       // subdirectories would rewrite or delete them.
       const hook = { hooks: { SessionStart: [{ hooks: [{ type: "command", command: ".seh/scripts/check-update --host claude-code" }] }] } };
       for (const dir of [api, web, art.api, art.web]) {
-        writeFile(dir, ".claude/skills/_setit-se/SKILL.md", "theirs\n");
+        writeFile(dir, ".claude/skills/_setit/SKILL.md", "theirs\n");
         writeFile(dir, ".claude/settings.json", JSON.stringify(hook));
         writeFile(dir, ".gitignore", ".seh/\n");
       }
@@ -1771,7 +1883,7 @@ describe("separate seh repo", () => {
     withArtifacts(({ root, api, web }) => {
       assert.equal(runCli(["install"], { cwd: root }).status, 0);
       const template = JSON.parse(read(path.join(root, ".seh", "references", "seh.workspace.json")));
-      const skill = read(path.join(root, ".claude", "skills", "_setit-se", "SKILL.md"));
+      const skill = read(path.join(root, ".claude", "skills", "_setit", "SKILL.md"));
       const example = /```json\s*(\{ "artifacts": .*\})\s*```/.exec(skill);
       assert.ok(example, "the setup skill shows a registry with artifacts");
       const { artifacts, projects } = JSON.parse(example[1]);

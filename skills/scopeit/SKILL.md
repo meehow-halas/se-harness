@@ -25,39 +25,39 @@ Shape: `.seh/references/BLOCKED.md`.
 
 Before any work. Check in the order below; the first failing check stops the run. Compare `.seh/VERSION` and `seh.generatedFrom` after trimming whitespace.
 
-In a workspace root (`seh.workspace.json` here) select the project first and run the guard for it: R10 in `.seh/references/orchestration.md`. The PRD, `agents.docs` and the repo you read are that project's; one project per call. Called from `/{{prefix}}setit-se`, the project is the one it names.
+In a workspace root (`seh.workspace.json` here) select the project first and run the guard for it: R10 in `.seh/references/orchestration.md`. The PRD, `agents.docs` and the repo you read are that project's; one project per call. Called from `/{{prefix}}setit`, the project is the one it names.
 
 1. If `.seh/` or `.seh/VERSION` is missing:
 
 ```text
-BLOCKED: seh install has not been run here — run seh install (npx se-harness install or npx github:meehow-halas/se-harness install), then /{{prefix}}setit-se
+BLOCKED: seh install has not been run here — run seh install (npx se-harness install or npx github:meehow-halas/se-harness install), then /{{prefix}}setit
 ```
 
 2. If `harness.config.json` is missing:
 
 ```text
-BLOCKED: setup is incomplete — run /{{prefix}}setit-se
+BLOCKED: setup is incomplete — run /{{prefix}}setit
 ```
 
 3. If `.seh/VERSION` does not match `seh.generatedFrom` in `harness.config.json`:
 
 ```text
-BLOCKED: generated files do not match the installed templates — run /{{prefix}}setit-se
+BLOCKED: generated files do not match the installed templates — run /{{prefix}}setit
 ```
 
 ## Mode
 
-The PRD path is the entry of `agents.docs` that is the PRD (the first one that is a product requirements document; on the first run of `/{{prefix}}setit-se`, `docs/prd.md`).
+The PRD path is the entry of `agents.docs` that is the PRD (the first one that is a product requirements document; on the first run of `/{{prefix}}setit`, `docs/prd.md`).
 
 - The file exists → **update**.
 - `agents.docs` has a PRD entry but the file is missing:
 
 ```text
-BLOCKED: PRD from agents.docs not found (<path>) — run /{{prefix}}setit-se
+BLOCKED: PRD from agents.docs not found (<path>) — run /{{prefix}}setit
 ```
 
-- `agents.docs` has no PRD entry (outside a call from `/{{prefix}}setit-se`, see **Called from setit-se**): the same `BLOCKED`, with `<path>` = `docs/prd.md`. `/{{prefix}}setit-se` registers the PRD.
-- Called from `/{{prefix}}setit-se` and no PRD exists → **create**, at `docs/prd.md`.
+- `agents.docs` has no PRD entry (outside a call from `/{{prefix}}setit`, see **Called from setit**): the same `BLOCKED`, with `<path>` = `docs/prd.md`. `/{{prefix}}setit` registers the PRD.
+- Called from `/{{prefix}}setit` and no PRD exists → **create**, at `docs/prd.md`.
 
 ## The `TBD` rule
 
@@ -79,15 +79,15 @@ A section that reads `TBD — not stated by the user` is no constraint. Agents t
 - Show the affected section before and after, **one change per message**. Write only after the user accepts. Never rewrite the whole file or sections the change does not touch.
 - A PRD that does not use the template headings (not made by seh): keep its structure. Put new content in the closest matching section, or, after acceptance, in a new section with a template heading.
 - No argument and `TBD` sections exist: propose filling them (one question, recommendation first). No `TBD` sections: ask what to change.
-- When the purpose changed: finish with one line that the one-sentence product description in the project settings (`product` in `harness.config.json`) may be out of date, and that `/{{prefix}}setit-se` changes it.
+- When the purpose changed: finish with one line that the one-sentence product description in the project settings (`product` in `harness.config.json`) may be out of date, and that `/{{prefix}}setit` changes it.
 
 ## Save (with `artifacts`)
 
-Orchestration R10 **Saving seh files**: after the last write of the PRD in this run (before handing over to `/{{prefix}}planit`), run `.seh/scripts/commit-artifacts --project <name> -- <PRD path>`. Not when called from `/{{prefix}}setit-se`: setup commits nothing. “Do not commit” here is about project code.
+Orchestration R10 **Saving seh files**: after the last write of the PRD in this run (before handing over to `/{{prefix}}planit`), run `.seh/scripts/commit-artifacts --project <name> -- <PRD path>`. Not when called from `/{{prefix}}setit`: setup commits nothing. “Do not commit” here is about project code.
 
-## Called from setit-se
+## Called from setit
 
-On the first run of `/{{prefix}}setit-se`, when the project has no PRD, `/{{prefix}}setit-se` reads this file from `.seh/skills/scopeit/SKILL.md` (the host may not see the new skill yet) and runs **Create** in its own session. The config is already written, so the **Guard** passes as usual; this skill assumes no other entry. On return `/{{prefix}}setit-se` registers the path in `agents.docs` and the `product` line. The `/{{prefix}}planit` question belongs to this skill; `/{{prefix}}setit-se` does not repeat it.
+On the first run of `/{{prefix}}setit`, when the project has no PRD, `/{{prefix}}setit` reads this file from `.seh/skills/scopeit/SKILL.md` (the host may not see the new skill yet) and runs **Create** in its own session. The config is already written, so the **Guard** passes as usual; this skill assumes no other entry. On return `/{{prefix}}setit` registers the path in `agents.docs` and the `product` line. The `/{{prefix}}planit` question belongs to this skill; `/{{prefix}}setit` does not repeat it.
 
 ## Do not
 

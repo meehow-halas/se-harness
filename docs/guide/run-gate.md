@@ -51,7 +51,7 @@ You can always stop yourself: close the host. Runs older than 14 days are cleane
 
 ## Test command
 
-`set-status` runs the project's tests itself before `implemented` and `done`. Set it in `/_setit-se` (`agents.testCommand`, team setting). `false` means the project has no tests. Until it is set, `set-status` refuses those two steps with `BLOCKED: no test command`. A project updated from 3.4.0 gets the question the next time `/_setit-se` runs.
+`set-status` runs the project's tests itself before `implemented` and `done`. Set it in `/_setit` (`agents.testCommand`, team setting). `false` means the project has no tests. Until it is set, `set-status` refuses those two steps with `BLOCKED: no test command`. A project updated from 3.4.0 gets the question the next time `/_setit` runs.
 
 ## Hosts
 
