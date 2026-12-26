@@ -51,22 +51,22 @@ Config jest, `seh.generatedFrom` jest puste: pełne generowanie bez komunikatu o
 
 ## Acceptance criteria
 
-- [ ] Złożony config przed migracją (`config --project`) i `config` w projekcie po niej są równe, poza `seh.*`, dla projektu z nadpisaniami, plikami lokalnymi w obu miejscach i regułami ról z obu warstw.
-- [ ] Wartości lokalne użytkownika nie trafiają do `harness.config.json`.
-- [ ] Credentials i plik lokalny są ignorowane przez git projektu od chwili powstania.
-- [ ] Projekt z własnym `CHANGELOG.md` zachowuje go bez zmian, a plik z repo seh zostaje i jest zgłoszony.
-- [ ] Niezacommitowane pliki projektu w repo seh, repo seh za upstreamem, otwarty task, konflikt albo `finish` przed usunięciem wpisu dają `BLOCKED` bez zmian.
-- [ ] Skrypty drugiego projektu działają po każdym kroku powrotu pierwszego, a oddany projekt po `seh install` działa samodzielnie, leżąc nadal w katalogu workspace.
-- [ ] Po oddaniu ostatniego projektu nie ma `seh.workspace.json`, a projekt nie dostaje `BLOCKED` z rejestru.
-- [ ] `/<prefix>setit` w roocie po przerwaniu na dowolnym kroku powrotu odsyła do `/<prefix>moveit` i nie pyta o config oddawanego projektu.
-- [ ] Scalony `AGENTS.md` w projekcie nie ma sekcji `## seh workspace project`, a starego nie ma w repo seh. Setup nie pyta o ten plik drugi raz.
-- [ ] Dołączenie wywołane z nazwą projektu przenosi wartości także wtedy, gdy są tylko w pliku lokalnym w roocie.
-- [ ] Od startu do końca powrotu padają dwa pytania (plus wybór projektu, gdy go nie podano); **Remove a project** nie pyta drugi raz.
-- [ ] Po powrocie `git add -A` w repo seh nie dodaje katalogu projektu.
-- [ ] Klon po powrocie wykonanym przez zespół: po dołączeniu credentials i plik lokalny są w projekcie i są ignorowane, w katalogu artefaktów ich nie ma, śledzone pliki obu repo się nie zmieniły. Działa też, gdy oddany projekt był ostatni.
-- [ ] Setup rozpoznaje projekt po powrocie i nie pyta o wartości, które są w configu.
-- [ ] `CHANGELOG.md` 4.0.0 opisuje powrót.
-- [ ] `scripts/move-artifacts.test.js` nadal trwa poniżej 20 s; raport podaje czas.
+- [x] Złożony config przed migracją (`config --project`) i `config` w projekcie po niej są równe, poza `seh.*`, dla projektu z nadpisaniami, plikami lokalnymi w obu miejscach i regułami ról z obu warstw.
+- [x] Wartości lokalne użytkownika nie trafiają do `harness.config.json`.
+- [x] Credentials i plik lokalny są ignorowane przez git projektu od chwili powstania.
+- [x] Projekt z własnym `CHANGELOG.md` zachowuje go bez zmian, a plik z repo seh zostaje i jest zgłoszony.
+- [x] Niezacommitowane pliki projektu w repo seh, repo seh za upstreamem, otwarty task, konflikt albo `finish` przed usunięciem wpisu dają `BLOCKED` bez zmian.
+- [x] Skrypty drugiego projektu działają po każdym kroku powrotu pierwszego, a oddany projekt po `seh install` działa samodzielnie, leżąc nadal w katalogu workspace.
+- [x] Po oddaniu ostatniego projektu nie ma `seh.workspace.json`, a projekt nie dostaje `BLOCKED` z rejestru.
+- [x] `/<prefix>setit` w roocie po przerwaniu na dowolnym kroku powrotu odsyła do `/<prefix>moveit` i nie pyta o config oddawanego projektu.
+- [x] Scalony `AGENTS.md` w projekcie nie ma sekcji `## seh workspace project`, a starego nie ma w repo seh. Setup nie pyta o ten plik drugi raz.
+- [x] Dołączenie wywołane z nazwą projektu przenosi wartości także wtedy, gdy są tylko w pliku lokalnym w roocie.
+- [x] Od startu do końca powrotu padają dwa pytania (plus wybór projektu, gdy go nie podano); **Remove a project** nie pyta drugi raz.
+- [x] Po powrocie `git add -A` w repo seh nie dodaje katalogu projektu.
+- [x] Klon po powrocie wykonanym przez zespół: po dołączeniu credentials i plik lokalny są w projekcie i są ignorowane, w katalogu artefaktów ich nie ma, śledzone pliki obu repo się nie zmieniły. Działa też, gdy oddany projekt był ostatni.
+- [x] Setup rozpoznaje projekt po powrocie i nie pyta o wartości, które są w configu.
+- [x] `CHANGELOG.md` 4.0.0 opisuje powrót.
+- [x] `scripts/move-artifacts.test.js` nadal trwa poniżej 20 s; raport podaje czas.
 
 ## Verification
 

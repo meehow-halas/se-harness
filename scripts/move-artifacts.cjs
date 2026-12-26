@@ -917,6 +917,7 @@ function surveyReturn(m, s) {
       s.texts.set(CONFIG, asJson(s.config));
     }
   }
+  if (!m.clone) s.links.push(...leavingLinks(m, s.move));
   s.remove = [...s.move];
   if (projectFile && !m.clone) {
     // The composed config is written, not moved; its source goes last.
@@ -929,6 +930,21 @@ function surveyReturn(m, s) {
   );
   s.local = [path.join(m.root, LOCAL_CONFIG), path.join(m.source, PROJECT_LOCAL)].filter((f) => lstat(f));
   return s;
+}
+
+// Links out of the artifacts dir: from the project they lead somewhere else.
+// scanFiles sees only the ones that stay inside.
+function leavingLinks(m, rels) {
+  const out = [];
+  for (const rel of rels.filter((r) => r.endsWith(".md"))) {
+    for (const target of linkTargets(readText(path.join(m.source, rel)) || "")) {
+      const now = path.resolve(m.source, path.dirname(rel), target);
+      if (within(now, m.source) || !lstat(now)) continue;
+      if (physical(path.resolve(m.dest, path.dirname(rel), target)) === physical(now)) continue;
+      out.push([rel, posix(path.relative(m.root, now))]);
+    }
+  }
+  return out;
 }
 
 // The names the project's .gitignore must get before a local file is written.

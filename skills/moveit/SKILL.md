@@ -21,7 +21,9 @@ In the commands below: `<root>` = the root of the existing or future seh repo (t
 
 ## 1. Where this runs
 
-**Inside a project**: no `seh.workspace.json` here, and here is a `harness.config.json`, or a git repository under a directory that has `.seh/`. Print commands with the real paths, run none of them, and stop. In a linked git worktree, take the primary checkout as the project.
+**Former seh repo**, checked first: `.seh/` here, no `seh.workspace.json`, and `git log -1 --format=%h -- '*/harness.config.project.json'` prints a commit (the last project has returned; the shared `harness.config.json` may still be here). It is the root, never a project.
+
+**Inside a project**: no `seh.workspace.json` here, not a former seh repo, and here is a `harness.config.json`, or a git repository under a directory that has `.seh/`. Print commands with the real paths, run none of them, and stop. In a linked git worktree, take the primary checkout as the project.
 
 - A directory above the project's repository holds `.seh/`: open the assistant there and run `/{{prefix}}moveit`.
 - Otherwise one block to paste, then one sentence: close this session, paste the block into a terminal, open the assistant in the new directory and run `/{{prefix}}setit`. Moving keeps the ignored files; a fresh clone would not.
@@ -35,7 +37,7 @@ In the commands below: `<root>` = the root of the existing or future seh repo (t
 
   The `repair` line only when `git worktree list` shows linked worktrees: name **every** one, by its path after the move (one outside the project keeps its path). Without the paths `repair` does not work. When `<parent>/app-seh` exists, propose another free name. When `.seh/PREFIX` is not `_`, add `--prefix '<its value>'` to `install`.
 
-**Root without `seh.workspace.json`**, not called from setup: `BLOCKED: no seh workspace here — run /{{prefix}}setit`. Not so for a started move back or a **Returned project**.
+**Root without `seh.workspace.json`**, not called from setup: `BLOCKED: no seh workspace here — run /{{prefix}}setit`. Not so for a started move back, a **Returned project** or a former seh repo (§1): go on to section 2.
 
 **Registry without `artifacts`** (files in the projects), not called from setup: this is the switch of the whole workspace. Run it as `.seh/skills/setit/SKILL.md` → **Switching to a separate seh repo** says.
 
@@ -47,7 +49,7 @@ Never ask which direction: it follows from the state. First match:
 |-------|----|
 | `.seh/local/move/<name>.json` exists | resume that move, in its recorded direction (`to`), with its `project` as `<dir>`; `to: project` → **Moving a project back**, with `clone: true` → **Returned project** |
 | `plan` (step 4) prints `next: join` or `next: pull` | **Clone of a finished move** |
-| not registered (or no registry), `<art>` has no `harness.config.project.json`, and `git -C <root> log -1 --format=%h -- <art>/harness.config.project.json` prints a commit (also with nothing left in `<art>`) | **Returned project**. Never a move to the seh repo, unless setup's **Add a project** calls or the user asks for that in words |
+| not registered (or no registry), `<art>` has no `harness.config.project.json`, and `git -C <root> log -1 --format=%h -- <art>/harness.config.project.json` prints a commit (also with nothing left in `<art>`) | **Returned project**. Never a move to the seh repo, unless setup's **Add a project** calls or the user asks for that in words. In a former seh repo not even then: say that moving a project in again needs a new seh repo in another directory, and stop |
 | registered in a separate seh repo, and `<dir>` has no `.seh/` | **Moving a project back** |
 | not registered, with `harness.config.json` in `<dir>` or in `<art>` | a move to the seh repo |
 
@@ -196,7 +198,7 @@ The project has left the seh repo: the team returned it and this clone may have 
 
 - `next: pull`: give `git -C <dir> pull` and stop.
 - `next: install`: step 6 of **After the yes**, then **End of a move back**.
-- `next: setup`: it is standalone already; say to run `/{{prefix}}setit` in `<dir>` when that is not done, and stop.
+- `next: setup`: it is standalone already. `git -C <dir> status --porcelain` or `git -C <root> status --porcelain -- <art>` still shows this return → give **End of a move back** (this clone made it); else say to run `/{{prefix}}setit` in `<dir>` when that is not done, and stop.
 - `next: join`: one sentence that the team already returned the project, the list of local files (`credentials:`, `local:`), one consent. Then `copy`, `clean`, `finish`, all with `--to project`. No change of the registry, no `seh install`, no commit commands. A `conflict:` → show it; the user keeps one version.
 
 ## End

@@ -204,7 +204,7 @@ function buildReturnTemplate(root) {
       agents: { statuses: STATUSES, contentLanguage: "pl", roles: { reviewer: { rules: ["shared rule"] } } },
     })
   );
-  writeFile(root, "harness.config.local.json", json({ agents: { commitTrailer: "me", git: { push: false } } }));
+  writeFile(root, "harness.config.local.json", json({ agents: { commitTrailer: "me", git: { push: false }, tracker: { user: "u@example.com" } } }));
   for (const name of ["app", "web"]) {
     const dir = path.join(root, name);
     init(dir, BASE);
@@ -222,11 +222,13 @@ function buildReturnTemplate(root) {
   }
   const dest = path.join(root, "projects", "app");
   for (const [rel, body] of Object.entries(DOCS)) writeFile(dest, rel, body);
-  writeFile(dest, "docs/features/001-login.feature.md", spec("shipped", "see projects/app/docs/prd.md\n"));
+  writeFile(dest, "docs/features/001-login.feature.md", spec("shipped", "see projects/app/docs/prd.md\n[code](../../../../app/src/main.js)\n"));
   writeFile(dest, "CHANGELOG.md", "# from the seh repo\n");
   writeFile(dest, "AGENTS.md", "# seh\n");
+  // web has no change record of its own.
+  writeFile(root, "projects/web/CHANGELOG.md", "# web from the seh repo\n");
   writeFile(dest, "harness.credentials.local.json", `{"token":"${TOKEN}"}\n`);
-  writeFile(dest, "harness.config.project.local.json", json({ agents: { lessons: { enabled: false } } }));
+  writeFile(dest, "harness.config.project.local.json", json({ agents: { commitTrailer: "here", lessons: { enabled: false } } }));
   commit(root);
 }
 
@@ -871,7 +873,16 @@ fs.renameSync = (from, to) => {
     assert.deepEqual(plan.all("mentions"), ["docs/features/001-login.feature.md"]);
     assert.deepEqual(plan.all("left").sort(), ["AGENTS.md", "CHANGELOG.md"]);
     assert.equal(plan.all("source")[0], revParse(f.root, "HEAD"));
+    assert.deepEqual(plan.all("link"), ["docs/features/001-login.feature.md app/src/main.js"]);
 
+    // Stopped as the token is about to land: git already ignores it.
+    const killed = await move(f, ["copy"], {
+      NODE_OPTIONS: `--require ${crash}`,
+      SEH_TEST_CRASH: `${f.app}/harness.credentials.local.json`,
+      SEH_TEST_ONLY: "renameSync",
+    });
+    assert.equal(killed.signal, "SIGKILL", killed.stdout + killed.stderr);
+    assert.equal(git(f.app, ["check-ignore", "-q", "--", "harness.credentials.local.json"]).status, 0);
     assert.equal((await ok(f, ["copy"])).next, "clean");
     for (const name of ["harness.credentials.local.json", "harness.config.local.json"]) {
       assert.equal(git(f.app, ["check-ignore", "-q", "--", name]).status, 0, name);
@@ -899,6 +910,9 @@ fs.renameSync = (from, to) => {
     assert.equal(team.agents.commitTrailer, undefined);
     assert.equal(team.agents.lessons, undefined);
     assert.equal(team.agents.git, undefined);
+    assert.deepEqual(JSON.parse(read(f.app, "harness.config.local.json")), {
+      agents: { commitTrailer: "here", git: { push: false }, lessons: { enabled: false } },
+    });
     assert.equal((await ok(f, ["plan"])).next, "install", "stopped before seh install");
     writeFile(f.app, ".seh/VERSION", "1.0.0\n");
     const after = await configOf(f.app);
@@ -923,6 +937,18 @@ fs.renameSync = (from, to) => {
           git(f.root, ["fetch", "-q", "origin"]);
         },
         expected: [/the seh repo is behind origin\/seh-s/],
+      },
+      {
+        name: "project on another branch, behind its upstream",
+        make: (f) => {
+          addBareOrigin(f.app);
+          git(f.app, ["push", "-q", "-u", "origin", BASE]);
+          advanceOrigin(f.app, BASE, "newer.txt");
+          git(f.app, ["fetch", "-q", "origin"]);
+          git(f.app, ["checkout", "-q", "-b", "dev"]);
+          git(f.app, ["branch", "-q", "--set-upstream-to", `origin/${BASE}`]);
+        },
+        expected: [/app is on dev, not trunk-m/, /app is behind origin\/trunk-m/],
       },
       {
         name: "open task",
@@ -952,7 +978,19 @@ fs.renameSync = (from, to) => {
 
     const f = returnFixture();
     await ok(f, ["copy"]);
-    const before = snapshot(f.root);
+    const prompt = "docs/prompt/001-login.prompt.md";
+    writeFile(f.dest, prompt, "newer\n");
+    let before = snapshot(f.root);
+    await blocked(f, ["clean"], /001-login\.prompt\.md is not the same/);
+    assert.deepEqual(snapshot(f.root), before);
+    // Equal copies of an uncommitted file: git could not give it back.
+    writeFile(f.app, prompt, "newer\n");
+    before = snapshot(f.root);
+    await blocked(f, ["clean"], /uncommitted changes: docs\/prompt\/001-login\.prompt\.md/);
+    assert.deepEqual(snapshot(f.root), before);
+    writeFile(f.dest, prompt, "prompt\n");
+    writeFile(f.app, prompt, "prompt\n");
+    before = snapshot(f.root);
     await blocked(f, ["finish"], /app is still in seh\.workspace\.json/);
     assert.deepEqual(snapshot(f.root), before);
     unregister(f, "app");
@@ -982,6 +1020,8 @@ fs.renameSync = (from, to) => {
     await ok(web, ["clean"]);
     fs.rmSync(path.join(f.root, "seh.workspace.json"));
     await ok(web, ["finish"]);
+    assert.equal(read(web.app, "CHANGELOG.md"), "# web from the seh repo\n");
+    assert.equal(has(web.dest, "CHANGELOG.md"), false);
     assert.deepEqual({ ...(await configOf(web.app)), seh: 0 }, { ...wanted, seh: 0 });
   });
 
@@ -1015,7 +1055,7 @@ fs.renameSync = (from, to) => {
     assert.equal((await ok(f, ["finish"])).next, "setup");
     assert.equal(read(f.app, "harness.credentials.local.json"), `{"token":"${TOKEN}"}\n`);
     assert.deepEqual(JSON.parse(read(f.app, "harness.config.local.json")), {
-      agents: { commitTrailer: "me", git: { push: false }, lessons: { enabled: false } },
+      agents: { commitTrailer: "here", git: { push: false }, lessons: { enabled: false } },
     });
     for (const name of ["harness.credentials.local.json", "harness.config.project.local.json"]) {
       assert.equal(has(f.dest, name), false, name);

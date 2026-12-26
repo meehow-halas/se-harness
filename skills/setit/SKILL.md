@@ -43,6 +43,11 @@ Git is optional. A project that is not a git repository is normal (git disabled,
 
 **Stopped move back.** A record with `"to": "project"` is a project on its way out of the seh repo. Offer `/{{prefix}}moveit <name>` in the same way, and ask nothing else about that project, its config included, even when it has no project file. Declined: say that `/{{prefix}}moveit <name>` finishes it, write nothing for that project and go on with the others. Finished with no `seh.workspace.json` left (it was the last project): stop.
 
+**Returned projects (after the two checks above, before any other).** A move back leaves no record once the project has its local file. `git log --format= --name-only -- '*/harness.config.project.json'` in the root lists the project files the seh repo had; a **returned** name is one whose file is no longer on disk and which the registry does not list. None: skip this.
+
+- A directory named by a `/<dir>/` line of the root `.gitignore`, not in the registry, with a `harness.config.json` and no `.seh/`: its return stopped before `seh install`. Offer `/{{prefix}}moveit <name>`; declined: say that it finishes the return.
+- No `seh.workspace.json`: this was a seh repo and every project has left it. After that offer, say so and stop: no first or later run here, no question, nothing generated. A directory under `projects/` that still holds files is what a clone has left of a return: name it and say that `/{{prefix}}moveit <name>` moves those files.
+
 **Workspace check (before step 3).** One seh install can serve several projects. If `seh.workspace.json` exists here → **Workspace** → **Later run**. If it is missing, `harness.config.json` is missing, at least one first-level subdirectory is a git repository that is not a submodule of this one (**Detection** step 1), and this directory is either not in a git repository or the top level of its own one → **Workspace** → **Detection**. Otherwise, and when the user declines the workspace, continue with step 3: nothing in **Workspace** applies.
 
 3. If `harness.config.json` is **missing** → **First run**. If it is **present** → **Later run**.
