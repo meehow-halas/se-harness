@@ -17,12 +17,12 @@ Decisions: Q2, Q11; assumption A1.
 
 ## Acceptance criteria
 
-- [ ] `test/config-cases.json` has cases for `always` (shared plus project, order) and for `timeLimit` in every layer; the tests run them.
-- [ ] A local `agents.gates.always` is refused; a local `timeLimit` wins.
-- [ ] Each invalid shape of point 2 is `BLOCKED:` and names the key.
-- [ ] An old config with `testCommand` still loads.
-- [ ] `grep -rn "testCommand" skills references` finds only the migration in `setit`.
-- [ ] The migration covers a single project, a workspace and a separate seh repo.
+- [x] `test/config-cases.json` has cases for `always` (shared plus project, order) and for `timeLimit` in every layer; the tests run them.
+- [x] A local `agents.gates.always` is refused; a local `timeLimit` wins.
+- [x] Each invalid shape of point 2 is `BLOCKED:` and names the key.
+- [x] An old config with `testCommand` still loads.
+- [x] `grep -rn "testCommand" skills references` finds only the migration in `setit`.
+- [x] The migration covers a single project, a workspace and a separate seh repo.
 
 Verification: `node --test scripts/config.test.js` and `node --test src/cli.test.js`.
 

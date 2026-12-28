@@ -162,5 +162,88 @@
     "shared": { "agents": { "tracker": { "kind": "jira" } } },
     "project": { "agents": { "tracker": "none" } },
     "error": { "file": "project", "key": "agents.tracker" }
+  },
+  {
+    "name": "standing gates of both files are added, shared first",
+    "shared": { "agents": { "gates": { "always": [{ "kind": "human", "text": "s1" }, { "kind": "human", "text": "s2" }] } } },
+    "project": { "agents": { "gates": { "always": [{ "kind": "human", "text": "p" }] } } },
+    "expect": { "agents": { "gates": { "always": [{ "kind": "human", "text": "s1" }, { "kind": "human", "text": "s2" }, { "kind": "human", "text": "p" }] } } }
+  },
+  {
+    "name": "standing gates of one file only stay, and an empty or null list adds nothing",
+    "shared": { "agents": { "gates": { "always": [{ "kind": "human", "text": "s" }] } } },
+    "project": { "agents": { "gates": { "always": null } } },
+    "expect": { "agents": { "gates": { "always": [{ "kind": "human", "text": "s" }] } } }
+  },
+  {
+    "name": "standing gates of the project over an empty shared list",
+    "shared": { "agents": { "gates": { "always": [] } } },
+    "project": { "agents": { "gates": { "always": [{ "kind": "human", "text": "p" }] } } },
+    "expect": { "agents": { "gates": { "always": [{ "kind": "human", "text": "p" }] } } }
+  },
+  {
+    "name": "time limit: shared alone",
+    "shared": { "agents": { "gates": { "timeLimit": 10 } } },
+    "project": {},
+    "expect": { "agents": { "gates": { "timeLimit": 10 } } }
+  },
+  {
+    "name": "time limit: project over shared, the shared gates stay",
+    "shared": { "agents": { "gates": { "timeLimit": 10, "always": [{ "kind": "human", "text": "s" }] } } },
+    "project": { "agents": { "gates": { "timeLimit": 20 } } },
+    "expect": { "agents": { "gates": { "timeLimit": 20, "always": [{ "kind": "human", "text": "s" }] } } }
+  },
+  {
+    "name": "time limit: local over project",
+    "shared": { "agents": { "gates": { "timeLimit": 10 } } },
+    "project": { "agents": { "gates": { "timeLimit": 20 } } },
+    "local": { "agents": { "gates": { "timeLimit": 30 } } },
+    "expect": { "agents": { "gates": { "timeLimit": 30 } } }
+  },
+  {
+    "name": "time limit: project local over local",
+    "shared": { "agents": { "gates": { "timeLimit": 10 } } },
+    "project": { "agents": { "gates": { "timeLimit": 20 } } },
+    "local": { "agents": { "gates": { "timeLimit": 30 } } },
+    "projectLocal": { "agents": { "gates": { "timeLimit": 40 } } },
+    "expect": { "agents": { "gates": { "timeLimit": 40 } } }
+  },
+  {
+    "name": "standing gates in a local file",
+    "shared": {},
+    "project": {},
+    "local": { "agents": { "gates": { "always": [] } } },
+    "error": { "file": "local", "key": "agents.gates.always" }
+  },
+  {
+    "name": "standing gates in the project's local file",
+    "shared": {},
+    "project": {},
+    "projectLocal": { "agents": { "gates": { "always": [{ "kind": "human", "text": "x" }] } } },
+    "error": { "file": "projectLocal", "key": "agents.gates.always" }
+  },
+  {
+    "name": "a shared standing gates value that is no list",
+    "shared": { "agents": { "gates": { "always": { "kind": "human", "text": "s" } } } },
+    "project": { "agents": { "gates": { "always": [{ "kind": "human", "text": "p" }] } } },
+    "error": { "file": "shared", "key": "agents.gates.always" }
+  },
+  {
+    "name": "a malformed standing gate of a project",
+    "shared": {},
+    "project": { "agents": { "gates": { "always": [{ "kind": "command", "text": "t" }] } } },
+    "error": { "file": "project", "key": "agents.gates.always[0].command" }
+  },
+  {
+    "name": "a time limit that is no positive number",
+    "shared": {},
+    "project": { "agents": { "gates": { "timeLimit": 0 } } },
+    "error": { "file": "project", "key": "agents.gates.timeLimit" }
+  },
+  {
+    "name": "an old agents.testCommand is carried and ignored",
+    "shared": {},
+    "project": { "agents": { "testCommand": false } },
+    "expect": { "agents": { "testCommand": false } }
   }
 ]

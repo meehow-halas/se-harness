@@ -78,7 +78,7 @@ OFF means seh does not do the action automatically; on the user's explicit reque
 | `log` | Log field and comments | `docs/feature-log/<basename>.log.md` |
 | `status` | `transition` to `agents.tracker.statuses` | `status:` in local spec frontmatter (`agents.statuses`) |
 
-After the Architect's `todo` a status changes only through `.seh/scripts/set-status`, which checks the step's evidence and runs `agents.testCommand`: never edit a `status:` line or call `transition` for it.
+After the Architect's `todo` a status changes only through `.seh/scripts/set-status`, which checks the step's evidence and the task's gates: never edit a `status:` line or call `transition` for it.
 
 On a tracker each log entry is one plain-text write (`<agent> · <entry kind>`, the note below, no date); `comment` and `set <key> log` with a markdown table are `BLOCKED:`. Spec and prompt stay markdown for agents: the scripts convert them to the tracker's format on `set` and back on `get` (Azure DevOps `history` takes them as plain text).
 
