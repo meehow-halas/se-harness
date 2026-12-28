@@ -2,6 +2,17 @@
 
 All notable changes to `se-harness` (`seh`). Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions: [Semantic Versioning](https://semver.org/).
 
+## [5.1.0] - 2026-12-28
+
+### Added
+
+- `seh install` names the subdirectories that are git repositories with their own `.seh/` and `harness.config.json`, so that their settings are not missed.
+- `node .seh/scripts/workspace.cjs own-seh <root>` lists those directories.
+
+### Fixed
+
+- `/<prefix>setit` checks for such projects with that script before any other question, also when the directory already has a `harness.config.json`, instead of setting it up as a new project.
+
 ## [5.0.0] - 2026-12-28
 
 ### Added

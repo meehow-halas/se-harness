@@ -3,6 +3,7 @@
 
 const fs = require("fs");
 const path = require("path");
+const { ownSeh } = require("../scripts/workspace.cjs");
 
 const PACKAGE_ROOT = path.resolve(__dirname, "..");
 const PAYLOAD_DIRS = [
@@ -854,6 +855,18 @@ function install(ctx, prefixArg) {
     console.log(
       `harness.config.json is present. Run ${primary}${prefix}${SETUP_SKILL} to apply the new templates.${alsoText}`
     );
+  }
+
+  const own = fs.existsSync(path.join(cwd, "seh.workspace.json")) ? [] : ownSeh(cwd);
+  if (own.length > 0) {
+    console.log(
+      `Projects with their own seh files below this directory: ${own.map((n) => `${n}/`).join(", ")}. ` +
+        `Their settings do not apply here. To keep them, run ${primary}${prefix}${SETUP_SKILL} and choose the separate seh repo; ` +
+        "do not set this directory up as a new project."
+    );
+    if (fs.existsSync(path.join(cwd, "harness.config.json"))) {
+      console.log("harness.config.json in this directory blocks that: move it away first.");
+    }
   }
 }
 

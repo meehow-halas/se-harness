@@ -262,6 +262,44 @@ describe("seh install", () => {
     });
   });
 
+  test("names subdirectories with their own seh files, and only those", () => {
+    withTempDir((root) => {
+      const pkg = path.join(root, "pkg");
+      const project = path.join(root, "project");
+      fs.mkdirSync(pkg);
+      fs.mkdirSync(project);
+      makePackageRoot(pkg);
+      const repo = (name, files, git = true) => {
+        const dir = path.join(project, name);
+        fs.mkdirSync(path.join(dir, ".seh"), { recursive: true });
+        for (const file of files) writeFile(dir, file, "{}\n");
+        if (git) assert.equal(spawnSync("git", ["init", "-q", dir]).status, 0);
+      };
+      repo("shop", ["harness.config.json"]);
+      repo("noconfig", []);
+      repo("nogit", ["harness.config.json"], false);
+      repo("sub", ["harness.config.json"]);
+      writeFile(project, ".gitmodules", '[submodule "sub"]\n\tpath = sub\n\turl = x\n');
+
+      const first = runCli(["install"], { cwd: project, packageRoot: pkg });
+      assert.equal(first.status, 0, first.stderr);
+      assert.match(first.stdout, /below this directory: shop\/\. /);
+      assert.doesNotMatch(first.stdout, /move it away/);
+
+      writeFile(project, "harness.config.json", "{}\n");
+      assert.match(runCli(["install"], { cwd: project, packageRoot: pkg }).stdout, /move it away/);
+
+      const script = spawnSync(process.execPath, [path.join(REPO_ROOT, "scripts", "workspace.cjs"), "own-seh", project], {
+        encoding: "utf8",
+      });
+      assert.equal(script.status, 0, script.stdout);
+      assert.equal(script.stdout, "shop\n");
+
+      writeFile(project, "seh.workspace.json", "{}\n");
+      assert.doesNotMatch(runCli(["install"], { cwd: project, packageRoot: pkg }).stdout, /below this directory/);
+    });
+  });
+
   test("copies the session fan-out reference and host spawn adapters unchanged", () => {
     withTempDir((project) => {
       const result = runCli(["install"], { cwd: project, packageRoot: REPO_ROOT });

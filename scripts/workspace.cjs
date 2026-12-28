@@ -8,6 +8,8 @@
 //   artifacts <root>       commit<TAB>push switches of the seh repo; needs the key
 //   dependency <dir> <key> where the status of task <key> of project <dir> lives
 //   basename <dir> <key>   branch name of that task
+//   own-seh <root>         name of every first-level git repo that has its own
+//                          .seh/ and harness.config.json (submodules left out)
 // dependency takes an optional git ref to read the spec from instead of the
 // checkout; basename takes refs to try when the checkout has no spec.
 
@@ -23,6 +25,30 @@ class Invalid extends Error {}
 function gitPath(dir, flag) {
   const r = spawnSync("git", ["-C", dir, "rev-parse", flag], { encoding: "utf8" });
   return r.status === 0 ? fs.realpathSync(path.resolve(dir, r.stdout.replace(/\n$/, ""))) : null;
+}
+
+// Projects set up on their own, one level below a directory that is to become
+// their workspace. Setup there must not start a new project over them.
+function ownSeh(root) {
+  const real = fs.realpathSync(root);
+  const git = (args) => spawnSync("git", ["-C", real, ...args], { encoding: "utf8" });
+  const listed = git(["config", "-f", ".gitmodules", "--get-regexp", "\\.path$"]);
+  const submodules = new Set(
+    listed.status === 0 ? listed.stdout.split("\n").filter(Boolean).map((l) => l.slice(l.indexOf(" ") + 1)) : []
+  );
+  return fs
+    .readdirSync(real, { withFileTypes: true })
+    .filter((e) => e.isDirectory() && !e.name.startsWith(".") && !submodules.has(e.name))
+    .map((e) => e.name)
+    .filter((name) => {
+      const dir = path.join(real, name);
+      return (
+        fs.existsSync(path.join(dir, ".seh")) &&
+        fs.existsSync(path.join(dir, "harness.config.json")) &&
+        gitPath(dir, "--show-toplevel") === dir
+      );
+    })
+    .sort();
 }
 
 // allowMissing: a registered directory that is not there (a fresh clone of the
@@ -200,6 +226,9 @@ function main([command, dir, key, ...refs]) {
   if (command === "projects") {
     return projects(dir).map((p) => `${p.name}\t${p.dir}\t${p.common}\t${p.artifacts}`);
   }
+  if (command === "own-seh") {
+    return ownSeh(dir);
+  }
   if (command === "artifacts") {
     const data = JSON.parse(fs.readFileSync(path.join(dir, REGISTRY), "utf8"));
     const { commit, push } = artifactsSetting(dir, data);
@@ -217,11 +246,12 @@ function main([command, dir, key, ...refs]) {
   throw new Invalid(`unknown command ${command}`);
 }
 
-module.exports = { projects };
+module.exports = { projects, ownSeh };
 
 if (require.main === module) {
   try {
-    process.stdout.write(main(process.argv.slice(2)).join("\n") + "\n");
+    const lines = main(process.argv.slice(2));
+    process.stdout.write(lines.map((l) => `${l}\n`).join(""));
   } catch (err) {
     process.stdout.write(err.message);
     process.exit(2);
