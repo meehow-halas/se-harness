@@ -9,7 +9,7 @@ This directory is a **seh workspace** root: one seh install for several projects
 
 <!-- /variant -->
 <!-- variant: artifacts -->
-This directory is a **seh workspace** root and the **seh repo**: one seh install for several projects, in a git repo of its own that holds every seh file. It is not a project. `.seh/`, the host files, `seh.workspace.json` (the project registry) and the artifacts dir of each project live here. A project directory is a separate git repo with only code, ignored by this one.
+This directory is a **seh workspace** root and the **seh repo**: one seh install for several projects, in a git repo of its own that holds every seh file (with `artifacts.commit: false` in `seh.workspace.json` it may be no git repo). It is not a project. `.seh/`, the host files, `seh.workspace.json` (the project registry) and the artifacts dir of each project live here. A project directory is a separate git repo with only code, ignored by this one.
 
 | Project | Directory (code) | Artifacts dir (seh files) |
 |---------|------------------|---------------------------|

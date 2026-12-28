@@ -110,7 +110,7 @@ app → projects/app
 Commit the copies before removing: git -C <root> add projects/app && git -C <root> commit -m "…"
 ```
 
-The count never includes the PRD. With files only in the seh repo, put the commit line right under their number. The full list on request. The commit is advice: the user may commit first and answer later.
+The count never includes the PRD. With files only in the seh repo, put the commit line right under their number. The full list on request. The commit is advice: the user may commit first and answer later. A root that is no git repository (`artifacts.commit: false`): leave out the commit line, here and in every **End**, and say that the copies are the only ones and have no history.
 
 - **Lines from `plan`:** `uncommitted:` = only in the seh repo; `generated-old:` = earlier seh version; `stale:` = a source file that left after the copy: show it and advise removing the old copy (an archived task would look open there); remove it only on an explicit answer.
 - **`AGENTS.md` / `CLAUDE.md`:** the diff takes out only the seh part (compare with `.seh/references/AGENTS.md` and `AGENTS.project.md`). A `CLAUDE.md` symlink to `AGENTS.md` is one file. Nothing would remain → propose deleting both.

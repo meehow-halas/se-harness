@@ -106,8 +106,11 @@ function artifactsSetting(root, data) {
     if (typeof flag !== "boolean") throw bad(`artifacts.${key}`, "must be true or false");
   }
   if (value.push === true && !commit) throw bad("artifacts.push", "needs commit");
-  const real = fs.realpathSync(root);
-  if (gitPath(real, "--show-toplevel") !== real) throw bad("artifacts", "the root is not a git repo");
+  // Only commit-artifacts needs the repo, and push needs commit.
+  if (commit) {
+    const real = fs.realpathSync(root);
+    if (gitPath(real, "--show-toplevel") !== real) throw bad("artifacts", "the root is not a git repo");
+  }
   return { dir, commit, push };
 }
 

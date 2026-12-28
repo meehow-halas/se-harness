@@ -47,8 +47,19 @@ repo_root() {
 
 # Project root: the git toplevel when there is a repo, else the current
 # directory. Lets the scripts read harness.config.json when git is disabled.
+# In a workspace with artifacts whose root is no repo, a directory outside the
+# project repos belongs to that root, also when a repo around it holds both.
 project_root() {
-  if _pr=$(git rev-parse --show-toplevel 2>/dev/null) && [ -n "$_pr" ]; then
+  _pr=$(git rev-parse --show-toplevel 2>/dev/null) || _pr=
+  _pw=$(pwd -P)
+  while [ -n "$_pw" ] && [ "$_pw" != "$_pr" ]; do
+    if [ -f "$_pw/seh.workspace.json" ] && [ ! -e "$_pw/.git" ] && seh_has_artifacts "$_pw"; then
+      printf '%s\n' "$_pw"
+      return 0
+    fi
+    _pw=${_pw%/*}
+  done
+  if [ -n "$_pr" ]; then
     printf '%s\n' "$_pr"
     return 0
   fi

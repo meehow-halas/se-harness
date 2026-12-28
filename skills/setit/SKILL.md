@@ -591,7 +591,7 @@ Reached only from **Entry** → **Workspace check**. The **workspace root** is t
 Two variants, one per workspace:
 
 - **Files in the projects**: the registry has no `artifacts` key and the root is not a git repository. Each project repository holds its own seh files.
-- **Separate seh repo**: the registry has the `artifacts` key and the root is its own git repository, the **seh repo**. It holds every seh file; project repositories hold only code. **Separate seh repo** below changes the other subsections, and wins where they differ.
+- **Separate seh repo**: the registry has the `artifacts` key and the root is its own git repository, the **seh repo**. It holds every seh file; project repositories hold only code. With `artifacts.commit: false` the root needs no git repository: never offer `git init` as a repair there. **Separate seh repo** below changes the other subsections, and wins where they differ.
 
 Asked to switch a workspace with files in the projects to a separate seh repo: **Switching to a separate seh repo**. The opposite switch of a whole workspace is refused: change nothing and say that projects return one by one with `/{{prefix}}moveit <name>`.
 
@@ -602,7 +602,7 @@ Asked to switch a workspace with files in the projects to a separate seh repo: *
 1. For each first-level subdirectory (skip hidden ones), probe on its own: it is a candidate when `git -C <dir> rev-parse --show-toplevel 2>/dev/null` is that directory. Never `cd <dir> && git`. A git submodule of the root is not a candidate: leave out every path that `git config -f .gitmodules --get-regexp '\.path$'` lists in the root (no output or a failure: no submodules).
 2. A candidate with its own `.seh/` and a `harness.config.json` stays on the list, marked `its seh files must move first`: it can only join a separate seh repo, and only after **Moving a project's files**. With files in the projects, leave it out and warn: `<dir> has its own seh install — it is not a workspace project`. Without `harness.config.json`, leave it out with that warning and advise `seh uninstall` there, after listing its seh files (**Leftovers**). If no candidate is left, say that no workspace can be made here and continue with the single-project flow.
 3. One question: show the list as `name → directory` (name = directory name) and offer the workspace. The user may accept, drop entries, rename a project, add a deeper repository by its path, or decline. Declined: go back to **Entry** step 3. What is offered depends on the root:
-   - **Not a git repository**: the same question asks which variant: files in the projects, or a separate seh repo (this directory becomes a git repository with all seh files, and the project repositories get none).
+   - **Not a git repository**: the same question asks which variant: files in the projects, or a separate seh repo (this directory gets all seh files and becomes a git repository, unless they are to stay local, and the project repositories get none).
    - **A git repository**: offer only the separate seh repo. Say that this repository then holds seh files only and its own code belongs to no project; when it has code of its own, suggest declining.
 4. Check every entry: the name has only letters, digits, `.`, `_`, `-`, starts with a letter or digit and is unique (a directory name that breaks this: ask for a name); the directory is relative to the root without `..`, unique, the top level of its own git repository, not a submodule of the root (step 1) and has no `.seh/` (a candidate marked in step 2 keeps it until its files have moved). Refuse an entry that breaks a rule, say which, and ask again.
    Separate seh repo chosen: continue with **Separate seh repo** → **Set up** instead of step 5.
@@ -704,10 +704,10 @@ New seh repo: <root>
   move seh files of: app, web
 ```
 
-No `git init` line when the root is already a git repo. Add the reminder that the team has closed and pushed its tasks and that other seh sessions in those projects are closed. It needs an explicit yes, or changes to these lines in the same reply; an empty reply is not a yes: ask again. `git init` runs only after the yes, and after `move-artifacts plan` of every project to move (`/{{prefix}}moveit` step 4).
+No `git init` line when the root is already a git repo. `git init: no` keeps the seh files local: commit and push are then `no / no`. Add the reminder that the team has closed and pushed its tasks and that other seh sessions in those projects are closed. It needs an explicit yes, or changes to these lines in the same reply; an empty reply is not a yes: ask again. `git init` runs only after the yes, and after `move-artifacts plan` of every project to move (`/{{prefix}}moveit` step 4).
 
-1. **Root repository.** Not a git repository yet: ask one yes / no question whether to run `git init` here, and run it only after a yes. No: ask again whether to keep the files in the projects (step 5 of **Detection**) or to decline the workspace.
-2. **Tracked project.** For each entry run `git ls-files --stage -- <dir>` in the root. Any output means the seh repo already tracks that directory (mode `160000`: as a gitlink), and an ignore line has no effect on tracked files. Stop:
+1. **Root repository.** Not a git repository yet: ask one yes / no question whether to run `git init` here, and run it only after a yes. No: ask whether to keep the seh files here only on this machine, without git (`commit` and `push` are then `false`: skip step 3), to keep the files in the projects (step 5 of **Detection**) or to decline the workspace.
+2. **Tracked project.** For each entry run `git ls-files --stage -- <dir>` in the root (no git repository there: nothing is tracked). Any output means the seh repo already tracks that directory (mode `160000`: as a gitlink), and an ignore line has no effect on tracked files. Stop:
 
    ```text
    BLOCKED: the seh repo tracks <dir> — remove it from the index yourself (git rm -r --cached <dir> keeps the files on disk), commit, then /{{prefix}}setit again
@@ -848,7 +848,7 @@ Also:
 - Repair looks for the pointer rule of every project on every row.
 - **Mirrored project rules**: on every later run, also one that regenerates and repairs nothing, run `rules-mirror` (**Running `rules-mirror`**): a project’s rules change with no seh version change. Say what it wrote or removed.
 - The `CLAUDE.md` step is about the root only.
-- **Change `commit` or `push`** of the seh repo, only when the user asks: show the current and the new values, write `seh.workspace.json` after confirmation, validate it. `commit` off turns `push` off. Nothing is regenerated.
+- **Change `commit` or `push`** of the seh repo, only when the user asks: show the current and the new values, write `seh.workspace.json` after confirmation, validate it. `commit` off turns `push` off. `commit` on in a root that is not a git repository needs `git init` first, after a yes, with the **Tracked project** check and the ignore lines in place. Nothing is regenerated.
 - **Add a project**: **Detection** step 4, the **Tracked project** check, both ignore lines, **Moving a project's files** when it has a `harness.config.json` (or its artifacts dir has one and it still has `.seh/`), the registry (not for a project that stays out), then **First run** step 1 (leftovers) and step 3 for it, **Root generation**, its `AGENTS.md`, its row in the `## Workspace` table of the root `AGENTS.md` (show the changed section, write after acceptance), **Team tracker** and its PRD step. No answered shared question is asked again.
 - **Remove a project**: the shared file stays as it is. Also delete exactly its two ignore lines. Keep its artifacts dir and its repository, and say where both are. Warn that the project directory is no longer ignored: `git add -A` in the root would add it as a gitlink, so the user moves it out or keeps the `.gitignore` line.
 
@@ -857,7 +857,7 @@ Also:
 A workspace with files in the projects, all projects at once. The other sections of **Separate seh repo** apply. In this order:
 
 1. First the overlap check of **Set up** (its opening paragraph, over every registry entry, a chosen name included): the artifacts dir is settled before any `plan`. Then `move-artifacts plan` of every project (`/{{prefix}}moveit` steps 3 and 4). Any obstacle stops everything; no project file is written.
-2. `git init` in the root, after a yes (**Set up** step 1). Ask `commit` / `push` (step 3).
+2. `git init` in the root, after a yes (**Set up** step 1; its local answer applies here too). Ask `commit` / `push` (step 3).
 3. The tracked check and ignore lines (steps 2 and 4).
 4. `/{{prefix}}moveit` steps 5–8 for all projects: copy, one consent, clean.
 5. Add the `artifacts` key to `seh.workspace.json`, its `dir` the name used so far, and validate it (step 6); then delete `.seh/local/move/artifacts-dir`.

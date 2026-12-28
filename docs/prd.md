@@ -147,7 +147,7 @@ One seh install for several projects. Without `seh.workspace.json` nothing in th
 
 A second variant of the workspace. It is on only when `seh.workspace.json` has the `artifacts` key; without the key the workspace and the single project work as described everywhere else. It applies to the whole workspace, not to single projects. Elsewhere in this document “in this mode” means with the key.
 
-The **workspace root** is its own git repo, the **seh repo**. It holds all seh files; each project repo holds only code.
+The **workspace root** is its own git repo, the **seh repo**. It holds all seh files; each project repo holds only code. The layout and git are separate decisions: with `artifacts.commit: false` the root needs no git repo, and the seh files are then local, without history. A repo around such a root is not the seh repo. The projects are git repos in either case.
 
 ```text
 shop-seh/                     seh repo (workspace root)
@@ -280,7 +280,7 @@ Each wrong entry is `BLOCKED: <reason> — run /<prefix>setit in the workspace r
 | `dir` or an artifacts dir overlaps a project directory | `seh.workspace.json artifacts.dir: overlaps project <name>` |
 | `commit` or `push` not a boolean | `seh.workspace.json artifacts.<key>: must be true or false` |
 | `push: true` with `commit: false` | `seh.workspace.json artifacts.push: needs commit` |
-| The key is there and the root is not the top level of a git repo | `seh.workspace.json artifacts: the root is not a git repo` |
+| `commit` is on (also by default) and the root is not the top level of a git repo | `seh.workspace.json artifacts: the root is not a git repo` |
 
 
 ### Setup
@@ -297,7 +297,7 @@ Each wrong entry is `BLOCKED: <reason> — run /<prefix>setit in the workspace r
 
 **Separate artifacts repo.** What differs from the list above:
 
-- **When it is offered.** A root with no `harness.config.json`, no registry and git repos in subdirectories. The root is a git repo: setup offers the separate seh repo. It is not: setup asks once which variant, files in the projects or a separate seh repo; the second runs `git init` in the root only after a yes. Declined: the flow above, or the single-project flow, unchanged.
+- **When it is offered.** A root with no `harness.config.json`, no registry and git repos in subdirectories. The root is a git repo: setup offers the separate seh repo. It is not: setup asks once which variant, files in the projects or a separate seh repo; the second runs `git init` in the root only after a yes, and a no there can keep the seh files local (`commit` and `push` `false`). Declined: the flow above, or the single-project flow, unchanged.
 - **One start screen.** While the root has no registry and a listed project has seh files to move, one question replaces the separate questions for `git init`, for `commit` / `push` and the consent to move: it shows `git init` (only when the root is not a git repo), `commit` / `push` and the projects whose files move, and reminds that the team has closed and pushed its tasks and that other seh sessions in those projects are closed. It needs an explicit yes, or changes to its lines in the same reply; an empty reply is not a yes, and `git init` runs only after one.
 - **Questions.** The project list, then once `commit` and `push` of the seh repo (both default on). A seh repo without `origin`: setup says that pushing starts once one is added.
 - **Shared values are asked once**, before the projects, and written to the shared file: harnesses, role models, content language, git operations (when at least one project has git with `origin`), change record and, optionally, a shared role rule. The shared file also gets the skeleton’s `agents.statuses` and `agents.brainstorm.consult`.

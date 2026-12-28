@@ -1379,7 +1379,9 @@ function copy(m) {
   // A move back adds its ignore lines itself; a clone changes no tracked file.
   const back = m.to === "project";
   const holder = back ? m.dest : m.root;
-  if (s.move.includes(CREDENTIALS) && (!back || m.clone) && !ignored(holder, path.join(m.dest, CREDENTIALS))) {
+  // A root that is no repo cannot commit them.
+  const inRepo = git(holder, "rev-parse", "--git-dir") !== null;
+  if (inRepo && s.move.includes(CREDENTIALS) && (!back || m.clone) && !ignored(holder, path.join(m.dest, CREDENTIALS))) {
     const where = back ? "the project" : "the seh repo";
     obstacles.push(new Blocked(`${CREDENTIALS} is not ignored in ${m.dest}`, `add it to .gitignore of ${where}`));
   }

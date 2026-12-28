@@ -596,6 +596,13 @@ describe("move-artifacts", { concurrency: true }, () => {
       assert.deepEqual([snapshot(f.root), has(f.root, ".seh/local")], before, row.name);
     }));
 
+    // A root in no repo commits nothing: there is nothing to ignore them from.
+    const local = fixture();
+    writeFile(local.root, ".gitignore", "/app/\n");
+    fs.rmSync(path.join(local.root, ".git"), { recursive: true });
+    await ok(local, ["copy"]);
+    assert.ok(has(local.dest, "harness.credentials.local.json"));
+
     const f = fixture();
     await ok(f, ["copy"]);
     const before = snapshot(f.root);

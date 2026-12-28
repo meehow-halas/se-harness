@@ -146,7 +146,7 @@ One install for several projects. Each project below the **workspace root** is i
 | Variant | Root | SE Harness files of a project | Choose it when |
 |---------|------|-------------------------------|----------------|
 | Files in the projects | not a git repo | in that project's repo | specs, logs and config belong next to the code and may be committed there |
-| [Separate seh repo](#separate-seh-repo) | its own git repo | in the root, under `projects/<name>/` | project repos must hold only code |
+| [Separate seh repo](#separate-seh-repo) | its own git repo (not needed with `artifacts.commit: false`) | in the root, under `projects/<name>/` | project repos must hold only code |
 
 This section describes files in the projects; [Separate seh repo](#separate-seh-repo) lists what differs.
 

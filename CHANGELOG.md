@@ -12,6 +12,7 @@ All notable changes to `se-harness` (`seh`). Format: [Keep a Changelog](https://
 ### Fixed
 
 - `/<prefix>setit` checks for such projects with that script before any other question, also when the directory already has a `harness.config.json`, instead of setting it up as a new project.
+- File format: with `artifacts` in `seh.workspace.json` the workspace root must be a git repo only when `artifacts.commit` (so also `artifacts.push`) is on. With `commit: false` the seh files may be only local: every script works in such a root, also one inside another repo, `commit-artifacts` answers `git: commit disabled` with `branch: none`, and `move-artifacts copy` does not ask for an ignore line there. `/<prefix>setit` offers it when you decline `git init`. A missing repo with `commit` on is still `BLOCKED:`, and projects still have to be git repos.
 
 ## [5.0.0] - 2026-12-28
 

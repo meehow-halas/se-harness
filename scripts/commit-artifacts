@@ -5,6 +5,7 @@
 # resolve against the root. A path that is gone and was never committed is
 # reported as "missing:", not refused: a repeated call may name it.
 # Reads artifacts.commit and artifacts.push of seh.workspace.json, not agents.git.
+# With commit off it prints UNCHANGED, also when the root is not a git repo.
 # Other sessions work in the same checkout: only the listed paths are committed,
 # one call runs at a time, and commits are rebased in a temporary worktree.
 # After a failed push the local commit stays; the next call pushes it.
@@ -47,8 +48,8 @@ while [ $# -gt 0 ]; do
   esac
 done
 
-require_git
 if ! ws=$(seh_find_workspace) || ! seh_has_artifacts "$ws"; then
+  require_git
   blocked "no artifacts in seh.workspace.json" "commit the seh files with the code; this script is for a separate seh repo"
 fi
 seh_load_workspace "$ws"
@@ -72,10 +73,15 @@ fi
 
 switches=$(node "$SEH_SCRIPTS/workspace.cjs" artifacts "$ws")
 if [ "${switches%%"$SEH_TAB"*}" = "false" ]; then
-  branch=$(git -C "$ws" symbolic-ref --quiet --short HEAD) || branch=none
+  # Without commits the root needs no repo; one around it is not the seh repo.
+  branch=none
+  if [ -e "$ws/.git" ]; then
+    branch=$(git -C "$ws" symbolic-ref --quiet --short HEAD) || branch=none
+  fi
   unchanged "git: commit disabled" "branch: $branch" "commit: none" "push: none"
 fi
 
+require_git
 CDPATH= cd -- "$ws"
 common=$(abs_git_common_dir)
 lock="$common/seh-commit-artifacts.lock"

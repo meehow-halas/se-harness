@@ -106,7 +106,7 @@ A launch in a workspace root without those two lines: `BLOCKED: the launch names
 
 Applies only when `seh.workspace.json` has the `artifacts` key; “in this mode” means that. Without the key nothing here applies. In this mode it wins over the rest of R10, over `session-fanout.md`, and over what skills and agents say about paths, task files in a worktree, `commit-task`, the PR, the order after acceptance, `depends`, and “do not commit” or “do not use git”.
 
-**Two directories.** The **artifacts dir** of a project is the fourth column of `workspace.cjs projects .`: a plain directory in the root, which is a git repo of its own (the **seh repo**). The **project directory** (or the task worktree) holds only code.
+**Two directories.** The **artifacts dir** of a project is the fourth column of `workspace.cjs projects .`: a plain directory in the root, which is a git repo of its own (the **seh repo**). With `artifacts.commit: false` the root may be no git repo: the seh files are then only local, `commit-artifacts` answers `git: commit disabled`, and that is no error. The **project directory** (or the task worktree) holds only code.
 
 | In the artifacts dir | In the project directory or task worktree |
 |----------------------|-------------------------------------------|

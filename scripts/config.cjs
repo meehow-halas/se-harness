@@ -234,7 +234,8 @@ function locate(root) {
     dir = up;
   }
   const common = gitDir(root, "--git-common-dir");
-  if (!common) return null;
+  // With artifacts the root, and so an artifacts dir, may be in no repo.
+  if (!common && !hasArtifacts(dir)) return null;
   const { projects } = require("./workspace.cjs");
   let list;
   try {
@@ -242,7 +243,7 @@ function locate(root) {
   } catch (err) {
     throw new Invalid(err.message, "run /{{prefix}}setit in the workspace root");
   }
-  const own = list.find((p) => p.common === common);
+  const own = common ? list.find((p) => p.common === common) : undefined;
   const project =
     own || list.find((p) => p.artifacts !== p.dir && (real === p.artifacts || real.startsWith(p.artifacts + path.sep)));
   if (project) return { ws: dir, project, byRepo: Boolean(own) };

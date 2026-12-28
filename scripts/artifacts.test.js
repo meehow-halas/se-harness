@@ -664,14 +664,29 @@ describe("artifacts: the registry", () => {
     });
   });
 
-  test("artifacts in a root that is not a git repo is BLOCKED", () => {
-    withArtifacts(({ root }) => {
-      fs.rmSync(path.join(root, ".git"), { recursive: true });
-      assertBlocked(
-        runScript("config", ["--project", "api"], { cwd: root }),
-        /seh\.workspace\.json artifacts: the root is not a git repo/
-      );
+  for (const [name, artifacts] of [
+    ["commit and push on", { commit: true, push: true }],
+    ["both left to their default", {}],
+    ["only commit on", { commit: true, push: false }],
+  ]) {
+    test(`a root that is not a git repo is BLOCKED with ${name}`, () => {
+      withArtifacts(({ root }) => {
+        fs.rmSync(path.join(root, ".git"), { recursive: true });
+        const message = /seh\.workspace\.json artifacts: the root is not a git repo/;
+        assertBlocked(runScript("config", ["--project", "api"], { cwd: root }), message);
+        assertBlocked(runScript("commit-artifacts", ["--project", "api", "--", `${ARTIFACTS}/api/${SPEC}`], { cwd: root }), message);
+      }, {}, artifacts);
     });
+  }
+
+  test("a project that is not a git repo is BLOCKED, whatever the root is", () => {
+    for (const commit of [true, false]) {
+      withArtifacts(({ root, web }) => {
+        fs.rmSync(path.join(web, ".git"), { recursive: true });
+        if (!commit) fs.rmSync(path.join(root, ".git"), { recursive: true });
+        assertBlocked(runScript("config", ["--project", "api"], { cwd: root }), /entry web: .* is not the top level of a git repo/);
+      }, {}, { commit });
+    }
   });
 
   test("a git root without artifacts is no workspace", () => {
@@ -683,3 +698,106 @@ describe("artifacts: the registry", () => {
     });
   });
 });
+
+// The layout is one decision and git in the root another: with commit off the
+// seh files are only local. "around" is a repo that holds the root by accident.
+for (const around of [false, true]) {
+  describe(`artifacts: a root that is no git repo, commit off${around ? ", inside another repo" : ""}`, () => {
+    const withLocal = (run, agents = AGENTS) =>
+      withArtifacts((ctx) => {
+        const root = path.join(ctx.root, "ws");
+        fs.mkdirSync(root);
+        for (const name of fs.readdirSync(ctx.root)) {
+          if (name !== "ws" && name !== ".git") fs.renameSync(path.join(ctx.root, name), path.join(root, name));
+        }
+        if (!around) fs.rmSync(path.join(ctx.root, ".git"), { recursive: true });
+        const under = (dir) => path.join(root, path.relative(ctx.root, dir));
+        const art = { api: under(ctx.art.api), web: under(ctx.art.web) };
+        run({ outer: ctx.root, root, api: under(ctx.api), web: under(ctx.web), art });
+      }, agents, { commit: false, push: false });
+
+    test("the registry and the config of a project are read from every place", () => {
+      withLocal(({ root, api, art }) => {
+        const r = spawnSync("node", [path.join(__dirname, "workspace.cjs"), "projects", "."], { cwd: root, encoding: "utf8" });
+        assert.equal(r.status, 0, r.stdout);
+        assert.deepEqual(r.stdout.trim().split("\n").map((l) => l.split("\t")[3]), [art.api, art.web]);
+        for (const [cwd, args] of [[root, ["--project", "api"]], [api, []], [art.api, []]]) {
+          const got = runScript("config", ["get", "agents.baseBranch", ...args], { cwd });
+          assert.equal(got.stdout.trim(), BASES.api, `${cwd}: ${got.stdout}`);
+        }
+      });
+    });
+
+    test("the root and its other directories are no project", () => {
+      withLocal(({ root, api, art }) => {
+        const config = (dir) =>
+          spawnSync("node", [path.join(__dirname, "config.cjs"), "get", dir, "agents.baseBranch"], { encoding: "utf8" });
+        for (const dir of [root, path.dirname(art.api)]) {
+          assertBlocked(runScript("config", [], { cwd: dir }), /no project selected/);
+          const r = config(dir);
+          assert.equal(r.status, 2, r.stdout);
+          assert.match(r.stdout, /no project selected/);
+        }
+        assert.equal(config(art.api).stdout.trim(), BASES.api);
+        assert.equal(config(api).stdout.trim(), BASES.api);
+      });
+    });
+
+    test("commit-artifacts leaves the files and says that commit is off", () => {
+      withLocal(({ root, art }) => {
+        writeTask(art.api);
+        const r = runScript("commit-artifacts", ["--project", "api", TASK, "--", path.join(art.api, SPEC)], { cwd: root });
+        assertUnchanged(r, { git: "commit disabled", branch: "none", commit: "none", push: "none" });
+        assert.equal(r.stderr, "");
+        assert.ok(exists(art.api, SPEC));
+      });
+    });
+
+    test("a task runs from its number to its archive, git stays on in the project", () => {
+      withLocal(({ root, api, art }) => {
+        const run = (name, ...args) => runScript(name, ["--project", "api", ...args], { cwd: root });
+        writeTask(art.api);
+        assertOk(run("next-task"), { number: "002" });
+        assertOk(run("start-task", TASK));
+        const worktree = path.join(api, ".git", "seh-worktrees", TASK);
+        assert.ok(exists(worktree, "README.md"));
+        assertOk(run("set-status", TASK, "in progress"));
+        assert.match(read(art.api, SPEC), new RegExp(`status: ${STATUSES["in progress"]}`));
+        assert.ok(exists(root, `.seh/local/receipts/api/${TASK}.json`));
+        log(art.api, PLAN, CLOSE_OUT, ACCEPTED);
+        const r = runScript("close-task", ["--project", "api", "--worktree", worktree, TASK, "--text", "Login works"], { cwd: root });
+        assertOk(r);
+        for (const rel of [SPEC, PROMPT, LOG, DESIGN]) assert.ok(exists(art.api, archived(rel)), rel);
+        assert.match(read(art.api, "CHANGELOG.md"), /Login works/);
+        assert.equal(git(api, ["status", "--porcelain"]).stdout, "");
+      });
+    });
+
+    test("dep-state reads a task of another project, one with git disabled", () => {
+      withLocal(({ root, art }) => {
+        writeTask(art.api, "done");
+        const dep = (env) => runScript("dep-state", [`api/${TASK}`], { cwd: root, env });
+        writeProjectConfig(art.api, { baseBranch: "", ...AGENTS.api });
+        assertOk(dep(), { satisfied: "yes" });
+        writeTask(art.api, "todo");
+        assertOk(dep(), { satisfied: "no" });
+      });
+    });
+
+    test("lessons and mirrored rules go to the root, from an artifacts dir too", () => {
+      withLocal(({ outer, root, web, art }) => {
+        const hosts = fs.readFileSync(path.join(__dirname, "..", "references", "hosts.json"), "utf8");
+        writeFile(root, ".seh/references/hosts.json", hosts);
+        writeFile(root, ".seh/PREFIX", "_\n");
+        writeFile(art.api, "docs/lessons/general/one.md", "---\ngroup: general\ntopic: one\n---\n\n# One\n");
+        writeFile(web, ".claude/rules/style.md", "Use tabs.\n");
+        assertOk(runScript("lessons-render", [], { cwd: art.api }));
+        assertOk(runScript("rules-mirror", [], { cwd: art.api }));
+        const rules = fs.readdirSync(path.join(root, ".claude/rules"));
+        assert.ok(rules.some((f) => f.startsWith("lesson-api-general-one")), rules.join());
+        assert.ok(rules.some((f) => f.startsWith("mirror-web-")), rules.join());
+        for (const dir of [art.api, ...(around ? [outer] : [])]) assert.ok(!exists(dir, ".claude"), dir);
+      });
+    });
+  });
+}
