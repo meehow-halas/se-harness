@@ -33,6 +33,7 @@ All notable changes to `se-harness` (`seh`). Format: [Keep a Changelog](https://
 
 ### Fixed
 
+- `move-artifacts` and `/<prefix>moveit`: a `lesson-*` rule file that no lesson in `docs/lessons/` renders is listed as unsure and stays. It was removed as a generated file, with no copy anywhere.
 - An unreadable `seh.workspace.json` in a git repository is `BLOCKED:` for `config` and the scripts that read it; before, the repository was silently treated as a single project.
 - Separate artifacts repo: a merged `pr-state` answer prints `delivered: yes|no`, so a Reviewer run after a hand merge marks a task `done` only when the pull request holds all of its work. A task left closed but not `done` can be reviewed or changed again, and `/<prefix>shipit` does not count it as finished.
 - `dep-state` in a workspace finds a task that `close-task` moved to `docs/archive/features/`, also on the fetched base branch; before, such a dependency was `BLOCKED: no spec`.

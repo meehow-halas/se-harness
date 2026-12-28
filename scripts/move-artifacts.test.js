@@ -695,6 +695,26 @@ describe("move-artifacts", { concurrency: true }, () => {
     assert.deepEqual(plan.all("move"), []);
   });
 
+  test("a lesson rule goes only when a lesson in docs/lessons renders it", async () => {
+    const f = fixture();
+    // Written by hand, or left by an earlier setup: there is no other copy.
+    const own = [".cursor/rules/lesson-general-todo.mdc", ".claude/rules/lesson-read-profile-dto.md"];
+    for (const rel of own) writeFile(f.app, rel, "only here\n");
+    commit(f.app, "own lessons");
+
+    const plan = await ok(f, ["plan"]);
+    const unsure = plan.all("unsure").map((l) => l.split(" ")[0]);
+    for (const rel of own) {
+      assert.ok(unsure.includes(rel), rel);
+      assert.ok(!plan.all("generated").includes(rel), rel);
+    }
+
+    await ok(f, ["copy"]);
+    await ok(f, ["clean"]);
+    for (const rel of own) assert.equal(read(f.app, rel), "only here\n", rel);
+    assert.equal(has(f.app, ".cursor/rules/lesson-general-naming.mdc"), false);
+  });
+
   test("the user's files stay; an earlier version's agents go only with --with-old", async () => {
     const f = fixture();
     const own = {
