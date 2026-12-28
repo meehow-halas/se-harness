@@ -35,7 +35,7 @@ Any git operation disabled (`agents.git` present and one of `worktree`, `commit`
 BLOCKED: /{{prefix}}shipit needs worktree, commit, push and pr enabled — change them in /{{prefix}}setit
 ```
 
-`artifacts.commit` and `artifacts.push` of the seh repo are not required: when off, the end report names them.
+The git of the seh repo (`agents.artifactsGit`) is not required. When it is off (`baseBranch` empty), or its `commit` or `push` is off (the root `harness.config.local.json` over the root `harness.config.json`; a missing key is on; `commit` off stops `push` too), the end report names which.
 
 An explicit user request does not satisfy this requirement. A disabled tracker action or git operation is off automatically only: a child does it on the user's explicit request made in that child's session (agent files, `--user-request`). The parent never adds `--user-request` and adds no line to the child prompt for it.
 
@@ -183,7 +183,7 @@ Sections, in this order:
 10. **What is left**: tasks still `todo` / `in progress` / with an open PR, with their status.
 11. **Next actions for the user**: concrete commands or steps (answer `Q<n>` in session X, merge PR Y by hand (resolve its conflict first if it has one), `/{{prefix}}planit <KEY>`, rerun `/{{prefix}}shipit <keys>` for the rest, commit the report), most important first.
 
-**With `artifacts`** (orchestration R10 **Saving seh files**): the report is in the artifacts dir of each project with a key, and “never committed” above does not apply. After writing it, the parent runs `.seh/scripts/commit-artifacts --project <name> --message "<name>: run report" -- <report path>` once per such project. A `BLOCKED:` goes in the end report with the command to retry. A key whose PR is merged but whose status is not `done` is not finished, at **Resolve** and between waves: do not pass it in `--done`; drop it from `--keys` as a key that did not finish, so its dependents are `blocked`. Name `/{{prefix}}checkit <KEY>` for it in **Next actions** and in the end report, then a rerun of `shipit`.
+**With `artifacts`** (orchestration R10 **Saving seh files**): the report is in the artifacts dir of each project with a key, and “never committed” above does not apply. After writing it, the parent runs `.seh/scripts/commit-artifacts --project <name> --message "<name>: run report" -- <report path>` once per such project. A `BLOCKED:` goes in the end report with its reason and the command to run again, the whole `.seh/scripts/commit-artifacts --project <name> --message "<name>: run report" -- <report path>` with real values. A key whose PR is merged but whose status is not `done` is not finished, at **Resolve** and between waves: do not pass it in `--done`; drop it from `--keys` as a key that did not finish, so its dependents are `blocked`. Name `/{{prefix}}checkit <KEY>` for it in **Next actions** and in the end report, then a rerun of `shipit`.
 
 ## End report (chat)
 

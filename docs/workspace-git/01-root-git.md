@@ -40,18 +40,18 @@ Punkt wyjścia: zmiany z 2026-12-28, pierwszy commit brancha `workspace-git`. Zo
 
 ## Acceptance criteria
 
-- [ ] Root bez repo, projekt z repo, `baseBranch: ""`: `workspace.cjs projects .`, `config`, `next-task`, `start-task`, `set-status`, `close-task`, `dep-state`, `lessons-render` i `rules-mirror` działają; także gdy root leży wewnątrz cudzego repo.
-- [ ] Brak repo przy włączonym `commit`: `commit-artifacts` daje `BLOCKED:`, a `config` i `set-status` działają.
-- [ ] `baseBranch` ustawione i `commit: false`, bez repo: `UNCHANGED`, `git: commit disabled`.
-- [ ] Brak klucza: `BLOCKED:` z odesłaniem do setupu; stare `artifacts.commit` / `push` w rejestrze niczego nie zmieniają i nie psują.
-- [ ] Inna gałąź niż `baseBranch`: `BLOCKED:` z obiema nazwami; HEAD, indeks i pliki bez zmian. Test używa nazwy gałęzi innej niż domyślna.
-- [ ] Lokalne `commit: false` i lokalne `push: false` działają; lokalne `baseBranch` i klucz w plikach projektu to `BLOCKED:`.
-- [ ] Trailer z configu projektu jest w commicie; bez klucza lub pusty: brak linii.
-- [ ] `--user-request` commituje przy `commit: false`, pushuje tylko przy włączonym `push` albo z `--push`, nie omija pustego `baseBranch`, braku repo ani złej gałęzi.
-- [ ] Dotychczasowe zachowania `commit-artifacts` (blokada, rebase w osobnym worktree, odrzucanie sekretów, ponowny push) przechodzą testy z nowym configiem.
-- [ ] Config projektu oddanego przez `move-artifacts --to project` nie ma `agents.artifactsGit`.
-- [ ] `test/config-cases.json` ma przypadki nowego klucza.
-- [ ] PRD, `references/` i `CHANGELOG.md` zgodne z zachowaniem; żaden tekst w zakresie nie opisuje `artifacts.commit` / `artifacts.push` inaczej niż jako stary format.
+- [x] Root bez repo, projekt z repo, `baseBranch: ""`: `workspace.cjs projects .`, `config`, `next-task`, `start-task`, `set-status`, `close-task`, `dep-state`, `lessons-render` i `rules-mirror` działają; także gdy root leży wewnątrz cudzego repo.
+- [x] Brak repo przy włączonym `commit`: `commit-artifacts` daje `BLOCKED:`, a `config` i `set-status` działają.
+- [x] `baseBranch` ustawione i `commit: false`, bez repo: `UNCHANGED`, `git: commit disabled`.
+- [x] Brak klucza: `BLOCKED:` z odesłaniem do setupu; stare `artifacts.commit` / `push` w rejestrze niczego nie zmieniają i nie psują.
+- [x] Inna gałąź niż `baseBranch`: `BLOCKED:` z obiema nazwami; HEAD, indeks i pliki bez zmian. Test używa nazwy gałęzi innej niż domyślna.
+- [x] Lokalne `commit: false` i lokalne `push: false` działają; lokalne `baseBranch` i klucz w plikach projektu to `BLOCKED:`.
+- [x] Trailer z configu projektu jest w commicie; bez klucza lub pusty: brak linii.
+- [x] `--user-request` commituje przy `commit: false`, pushuje tylko przy włączonym `push` albo z `--push`, nie omija pustego `baseBranch`, braku repo ani złej gałęzi.
+- [x] Dotychczasowe zachowania `commit-artifacts` (blokada, rebase w osobnym worktree, odrzucanie sekretów, ponowny push) przechodzą testy z nowym configiem.
+- [x] Config projektu oddanego przez `move-artifacts --to project` nie ma `agents.artifactsGit`.
+- [x] `test/config-cases.json` ma przypadki nowego klucza.
+- [x] PRD, `references/` i `CHANGELOG.md` zgodne z zachowaniem; żaden tekst w zakresie nie opisuje `artifacts.commit` / `artifacts.push` inaczej niż jako stary format.
 - [ ] user consent: numer wersji (propozycja: dopisanie do nieotagowanego 5.1.0, bez podbicia; tagi pobrane z `origin` przed sprawdzeniem).
 
 ## Verification

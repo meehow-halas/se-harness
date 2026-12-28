@@ -31,13 +31,13 @@ Decisions: Q1, Q2, Q3, Q6, Q7.
 
 ## Acceptance criteria
 
-- [ ] `setit` opisuje pierwszy setup w trzech stanach: root jest repo, zgoda na `git init`, odmowa; każdy daje jednoznaczny zapis w obu plikach.
-- [ ] Opis migracji obejmuje: oba klucze, tylko `commit: false`, brak kluczy, detached HEAD, brak repo i przerwanie po zapisie configu.
-- [ ] Próba na tymczasowym workspace: stary rejestr z `commit: true, push: false`, migracja według kroków skilla, potem `commit-artifacts` commituje i nie pushuje.
-- [ ] Ta sama próba bez repo w roocie: po migracji `commit-artifacts` daje `UNCHANGED`, `git: disabled`.
-- [ ] `grep -rn "artifacts\.commit\|artifacts\.push" skills agents references docs/guide docs/prd.md` pokazuje tylko opis starego formatu i migracji.
-- [ ] `git init` nigdzie nie jest wykonywane bez zgody.
-- [ ] `CHANGELOG.md` opisuje migrację w tym samym wpisie wersji co etap 01.
+- [x] `setit` opisuje pierwszy setup w trzech stanach: root jest repo, zgoda na `git init`, odmowa; każdy daje jednoznaczny zapis w obu plikach.
+- [x] Opis migracji obejmuje: oba klucze, tylko `commit: false`, brak kluczy, detached HEAD, brak repo i przerwanie po zapisie configu.
+- [x] Próba na tymczasowym workspace: stary rejestr z `commit: true, push: false`, migracja według kroków skilla, potem `commit-artifacts` commituje i nie pushuje.
+- [x] Ta sama próba bez repo w roocie: po migracji `commit-artifacts` daje `UNCHANGED`, `git: disabled`.
+- [x] `grep -rn "artifacts\.commit\|artifacts\.push" skills agents references docs/guide docs/prd.md` pokazuje tylko opis starego formatu i migracji.
+- [x] `git init` nigdzie nie jest wykonywane bez zgody.
+- [x] `CHANGELOG.md` opisuje migrację w tym samym wpisie wersji co etap 01.
 
 ## Verification
 
