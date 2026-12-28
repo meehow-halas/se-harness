@@ -7,8 +7,8 @@ Source: "a plan for the feature (minor) with _mapit, no code changes"; the team 
 | NN | Stage | Executor | Status | Verification |
 |----|-------|----------|--------|--------------|
 | 01 | PRD: mirrored project rules | mixed | done | user accepts the PRD diff |
-| 02 | Script and tests | agent | in progress | `node --test scripts/rules-mirror.test.js` |
-| 03 | Setup, guide, version | agent | in progress | `npm test` |
+| 02 | Script and tests | agent | done | `node --test scripts/rules-mirror.test.js` |
+| 03 | Setup, guide, version | agent | done | `npm test` |
 
 ## Decisions
 - Q1: one small root rule per project rule, glob prefixed with the project directory, body points to the original (the host picks it by path, as with lessons; no user file is edited)
