@@ -201,7 +201,7 @@ function buildReturnTemplate(root) {
     json({
       jiraOffer: "declined",
       seh: { generatedFrom: "1.0.0", generatedPrefix: "_" },
-      agents: { statuses: STATUSES, contentLanguage: "pl", roles: { reviewer: { rules: ["shared rule"] } } },
+      agents: { statuses: STATUSES, contentLanguage: "pl", artifactsGit: { baseBranch: "seh-s" }, roles: { reviewer: { rules: ["shared rule"] } } },
     })
   );
   writeFile(root, "harness.config.local.json", json({ agents: { commitTrailer: "me", git: { push: false }, tracker: { user: "u@example.com" } } }));
@@ -248,6 +248,9 @@ function unregister(f, name) {
 
 // The config the scripts of the project in <dir> work with.
 // Not spawnSync: the other tests go on meanwhile.
+// A returned project: its config is the workspace's one without the git of the seh repo.
+const standalone = ({ seh, agents: { artifactsGit, ...agents }, ...config }) => ({ ...config, agents, seh: 0 });
+
 async function configOf(dir) {
   const r = await promisify(execFile)("sh", [path.join(REPO_ROOT, "scripts", "config")], { cwd: dir });
   return JSON.parse(r.stdout);
@@ -955,13 +958,14 @@ fs.renameSync = (from, to) => {
     assert.equal(team.agents.commitTrailer, undefined);
     assert.equal(team.agents.lessons, undefined);
     assert.equal(team.agents.git, undefined);
+    assert.equal(team.agents.artifactsGit, undefined);
     assert.deepEqual(JSON.parse(read(f.app, "harness.config.local.json")), {
       agents: { commitTrailer: "here", git: { push: false }, lessons: { enabled: false } },
     });
     assert.equal((await ok(f, ["plan"])).next, "install", "stopped before seh install");
     writeFile(f.app, ".seh/VERSION", "1.0.0\n");
     const after = await configOf(f.app);
-    assert.deepEqual({ ...after, seh: 0 }, { ...before, seh: 0 });
+    assert.deepEqual({ ...after, seh: 0 }, standalone(before));
     assert.equal((await ok(f, ["plan"])).next, "setup");
   });
 
@@ -1067,7 +1071,7 @@ fs.renameSync = (from, to) => {
     await ok(web, ["finish"]);
     assert.equal(read(web.app, "CHANGELOG.md"), "# web from the seh repo\n");
     assert.equal(has(web.dest, "CHANGELOG.md"), false);
-    assert.deepEqual({ ...(await configOf(web.app)), seh: 0 }, { ...wanted, seh: 0 });
+    assert.deepEqual({ ...(await configOf(web.app)), seh: 0 }, standalone(wanted));
   });
 
   test("a clone of a returned project gets its local files and changes no tracked file", async () => {

@@ -2,7 +2,7 @@
 
 Source of truth at run time is the live project-root `harness.config.json` (valid JSON). `/{{prefix}}setit` writes it from this skeleton plus answers. Agents and `.seh/scripts/` **read** it through `.seh/scripts/config`, which merges the user’s **Local override**.
 
-In a workspace whose `seh.workspace.json` has the `artifacts` key (a separate seh repo), each project’s `harness.config.project.json`, `harness.credentials.local.json` and seh `CHANGELOG.md` are in its artifacts dir, `<artifacts.dir>/<project>/` in the workspace root, and the root `harness.config.json` is shared by all projects (**Shared config**). “Project root” below then means that directory for those files, and the project repo for git, code and tests; a project’s `harness.config.json` means its composed config. Entries of `agents.docs` are looked up in the artifacts dir first, then in the project repo, where seh only reads them. `artifacts.commit` and `artifacts.push` (commits in the seh repo) are set in the registry and are independent of `agents.git` (the project repo).
+In a workspace whose `seh.workspace.json` has the `artifacts` key (a separate seh repo), each project’s `harness.config.project.json`, `harness.credentials.local.json` and seh `CHANGELOG.md` are in its artifacts dir, `<artifacts.dir>/<project>/` in the workspace root, and the root `harness.config.json` is shared by all projects (**Shared config**). “Project root” below then means that directory for those files, and the project repo for git, code and tests; a project’s `harness.config.json` means its composed config. Entries of `agents.docs` are looked up in the artifacts dir first, then in the project repo, where seh only reads them. `agents.artifactsGit` (commits in the seh repo) is independent of `agents.git` (the project repo).
 
 Parseable defaults: `harness.config.json` in this directory. External tracker shape: `harness.tracker.json` for Jira (`kind`: `"jira"`) or `harness.tracker.ado.json` for Azure DevOps Boards (`kind`: `"ado"`). Copy the matching object to `agents.tracker` only when that tracker is connected; omit `agents.tracker` on the files tracker. Exactly one external tracker per project — never Jira and ADO together. Legacy configs without `kind` are treated as Jira when `url` and `user` are present. Never put credentials in either file (tokens live in a local ignored file; never in git, never in chat).
 
@@ -30,6 +30,7 @@ The user’s own settings: a partial config next to `harness.config.json`, ignor
 | `agents.commitTrailer` | string |
 | `agents.tracker.user` | string; applies only when `harness.config.json` has `agents.tracker` |
 | `agents.gates.timeLimit` | positive number of seconds |
+| `agents.artifactsGit.commit`, `push` | booleans; only in the root of a workspace with `artifacts` |
 
 Merge: objects merge deeply, arrays and other values replace, nothing can be removed. A partial `agents.git` on a project without that block keeps the other operations on. Team keys (`product`, `agents.baseBranch`, `agents.statuses`, the rest of `agents.tracker`, `agents.docs`, `agents.gates.always`, `packsIgnored`, `agents.contentLanguage`, role `rules` / `checklist`, `seh.*`, …) stay in `harness.config.json`.
 
@@ -55,6 +56,7 @@ Where a key of the two team files belongs. A key in the wrong file is `BLOCKED:`
 | Key | Place |
 |-----|-------|
 | `seh.generatedFrom`, `seh.generatedPrefix`, `agents.harnesses`, `jiraOffer` | shared file only |
+| `agents.artifactsGit` | shared file only; the root local file may override `commit` and `push` |
 | `agents.roles.<role>.model`, `agents.brainstorm.model` | shared file only; the root local file may override |
 | `product`, `packsIgnored`, `agents.baseBranch`, `agents.docs`, `agents.brainstorm.members` | project file only |
 | `agents.contentLanguage`, `agents.statuses`, `agents.git`, `agents.reportChange`, `agents.lessons.enabled`, `agents.commitTrailer`, `agents.brainstorm.consult`, `agents.gates.timeLimit` | shared default, the project may override |
@@ -62,7 +64,9 @@ Where a key of the two team files belongs. A key in the wrong file is `BLOCKED:`
 | `agents.gates.always` | both; added, shared entries first |
 | `agents.tracker` | shared default, the project may override (below) |
 
-The local files take the keys of **Local override**. `harness.config.project.local.json` takes the same except the two model maps, which hold for the whole workspace.
+The local files take the keys of **Local override**. `harness.config.project.local.json` takes the same except the two model maps and `agents.artifactsGit`, which hold for the whole workspace.
+
+`agents.artifactsGit` is the git of the seh repo: `baseBranch` (string or `null`), `commit`, `push` (booleans). No key or no `baseBranch`: `commit-artifacts` is `BLOCKED:` until setup sets it. `""` or `null`: off, no repo needed. A missing `commit` or `push` is `true`; `push` works only with `commit` on. seh commits only on `baseBranch`, adds no worktree, branch or PR, and needs a repo in the root only to commit.
 
 A git operation that no file sets is on once any file has `agents.git`; `config where` names no file for it (exit 3).
 

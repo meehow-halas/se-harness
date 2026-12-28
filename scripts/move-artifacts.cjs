@@ -885,6 +885,8 @@ function composed(m) {
     compose(data, files);
     const { config } = compose({ shared: data.shared, project: data.project }, files);
     config.seh = { ...config.seh, generatedFrom: "", generatedPrefix: "" };
+    // The git of the seh repo means nothing in a standalone project.
+    if (config.agents) delete config.agents.artifactsGit;
     return config;
   } catch (err) {
     if (!err.hint) throw err;
@@ -899,6 +901,12 @@ function localText(m, config) {
     .filter((data) => data !== null);
   if (!layers.length) return null;
   const data = structuredClone(layers.reduce(merge));
+  if (data.agents && data.agents.artifactsGit) {
+    delete data.agents.artifactsGit;
+    // Nothing of the user's may be left for the project.
+    if (!Object.keys(data.agents).length) delete data.agents;
+    if (!Object.keys(data).length) return null;
+  }
   // A login without a tracker connects nothing.
   if (data.agents && data.agents.tracker && !(config && config.agents && config.agents.tracker)) delete data.agents.tracker;
   return asJson(data);

@@ -648,36 +648,18 @@ describe("artifacts: the registry", () => {
     ["a dir holding a project", { dir: "apps" }, /artifacts\.dir: overlaps project web/],
     ["a dir inside a project", { dir: "apps/web/notes" }, /artifacts\.dir: overlaps project web/],
     ["the root", { dir: "." }, /artifacts\.dir: overlaps project/],
-    ["a string commit", { commit: "yes" }, /artifacts\.commit: must be true or false/],
-    ["a number push", { push: 1 }, /artifacts\.push: must be true or false/],
-    ["push without commit", { commit: false, push: true }, /artifacts\.push: needs commit/],
   ]) {
     test(`${name} is BLOCKED with the field`, () => blocked({ artifacts }, message));
   }
 
-  test("commit false alone, and a missing dir, are accepted", () => {
+  test("the old commit and push, of any value, and a missing dir are accepted", () => {
     withArtifacts(({ root }) => {
-      writeFile(root, "seh.workspace.json", JSON.stringify({ artifacts: { commit: false }, projects: DIRS }));
+      writeFile(root, "seh.workspace.json", JSON.stringify({ artifacts: { commit: "yes", push: 1 }, projects: DIRS }));
       writeProjectConfig(path.join(root, "projects", "api"), { baseBranch: "from-default-dir" });
       const r = runScript("config", ["get", "agents.baseBranch", "--project", "api"], { cwd: root });
       assert.equal(r.stdout.trim(), "from-default-dir", r.stdout);
     });
   });
-
-  for (const [name, artifacts] of [
-    ["commit and push on", { commit: true, push: true }],
-    ["both left to their default", {}],
-    ["only commit on", { commit: true, push: false }],
-  ]) {
-    test(`a root that is not a git repo is BLOCKED with ${name}`, () => {
-      withArtifacts(({ root }) => {
-        fs.rmSync(path.join(root, ".git"), { recursive: true });
-        const message = /seh\.workspace\.json artifacts: the root is not a git repo/;
-        assertBlocked(runScript("config", ["--project", "api"], { cwd: root }), message);
-        assertBlocked(runScript("commit-artifacts", ["--project", "api", "--", `${ARTIFACTS}/api/${SPEC}`], { cwd: root }), message);
-      }, {}, artifacts);
-    });
-  }
 
   test("a project that is not a git repo is BLOCKED, whatever the root is", () => {
     for (const commit of [true, false]) {
@@ -699,10 +681,13 @@ describe("artifacts: the registry", () => {
   });
 });
 
-// The layout is one decision and git in the root another: with commit off the
-// seh files are only local. "around" is a repo that holds the root by accident.
-for (const around of [false, true]) {
-  describe(`artifacts: a root that is no git repo, commit off${around ? ", inside another repo" : ""}`, () => {
+// The layout is one decision and git in the root another: with git or commit off
+// the seh files are only local. "around" is a repo that holds the root by accident.
+for (const [around, off, answer] of [false, true].flatMap((a) => [
+  [a, { baseBranch: "" }, "disabled"],
+  [a, { commit: false }, "commit disabled"],
+])) {
+  describe(`artifacts: a root that is no git repo, git ${answer}${around ? ", inside another repo" : ""}`, () => {
     const withLocal = (run, agents = AGENTS) =>
       withArtifacts((ctx) => {
         const root = path.join(ctx.root, "ws");
@@ -714,7 +699,7 @@ for (const around of [false, true]) {
         const under = (dir) => path.join(root, path.relative(ctx.root, dir));
         const art = { api: under(ctx.art.api), web: under(ctx.art.web) };
         run({ outer: ctx.root, root, api: under(ctx.api), web: under(ctx.web), art });
-      }, agents, { commit: false, push: false });
+      }, agents, off);
 
     test("the registry and the config of a project are read from every place", () => {
       withLocal(({ root, api, art }) => {
@@ -743,11 +728,11 @@ for (const around of [false, true]) {
       });
     });
 
-    test("commit-artifacts leaves the files and says that commit is off", () => {
+    test("commit-artifacts leaves the files and says why", () => {
       withLocal(({ root, art }) => {
         writeTask(art.api);
         const r = runScript("commit-artifacts", ["--project", "api", TASK, "--", path.join(art.api, SPEC)], { cwd: root });
-        assertUnchanged(r, { git: "commit disabled", branch: "none", commit: "none", push: "none" });
+        assertUnchanged(r, { git: answer, branch: "none", commit: "none", push: "none" });
         assert.equal(r.stderr, "");
         assert.ok(exists(art.api, SPEC));
       });

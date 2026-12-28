@@ -57,8 +57,9 @@ const SEH_BASE = "notes-s";
 // A workspace with artifacts: the root is a git repo that holds the seh files of
 // both projects. The projects hold code, a CHANGELOG.md and an AGENTS.md of their
 // own and ignore nothing, so any seh file that reaches them shows.
-// run({ root, api, web, art: { api, web } }) with physical paths.
-function withArtifacts(run, agents = {}, artifacts = {}) {
+// run({ root, api, web, art: { api, web } }) with physical paths. <seh> goes over
+// agents.artifactsGit of the shared file: git of the root is on by default.
+function withArtifacts(run, agents = {}, seh = {}) {
   withTempDir((tmp) => {
     const root = fs.realpathSync(tmp);
     const dirs = {};
@@ -80,8 +81,8 @@ function withArtifacts(run, agents = {}, artifacts = {}) {
       art[name] = path.join(root, ARTIFACTS, name);
       writeProjectConfig(art[name], { baseBranch: BASES[name], ...agents[name] });
     }
-    writeFile(root, "seh.workspace.json", `${JSON.stringify({ artifacts: { dir: ARTIFACTS, ...artifacts }, projects: DIRS })}\n`);
-    writeConfig(root, {});
+    writeFile(root, "seh.workspace.json", `${JSON.stringify({ artifacts: { dir: ARTIFACTS }, projects: DIRS })}\n`);
+    writeConfig(root, { artifactsGit: { baseBranch: SEH_BASE, ...seh } });
     writeFile(root, ".gitignore", Object.values(DIRS).map((d) => `/${d}/\n`).join(""));
     git(root, ["add", "."]);
     git(root, ["commit", "-m", "seh"]);
