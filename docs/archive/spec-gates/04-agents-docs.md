@@ -21,12 +21,12 @@ Decisions: Q1, Q3–Q10; assumptions A2–A6, A9.
 
 ## Acceptance criteria
 
-- [ ] `grep -rnE "testCommand|project.s.{0,4} test" agents skills references docs/guide` finds only the migration in `setit`, or lines about writing a test.
-- [ ] The Implementer and the Reviewer each say in one place what they run, and the two do not overlap.
-- [ ] No agent file repeats the full gate rules of another; shared text is in `references/orchestration.md`.
-- [ ] Replaying GG-2186 on paper: the Figma link becomes a gate, the Designer's sizes come from the node, a missing Screen Recording permission changes nothing, and `implemented` is refused without a source record. The report quotes the line that causes each result.
-- [ ] Nothing in the texts assumes a language, a framework or a test tool, apart from marked examples.
-- [ ] Skill descriptions still name intent, with no word lists.
+- [x] `grep -rnE "testCommand|project.s.{0,4} test" agents skills references docs/guide` finds only the migration in `setit`, or lines about writing a test.
+- [x] The Implementer and the Reviewer each say in one place what they run, and the two do not overlap.
+- [x] No agent file repeats the full gate rules of another; shared text is in `references/orchestration.md`.
+- [x] Replaying GG-2186 on paper: the Figma link becomes a gate, the Designer's sizes come from the node, a missing Screen Recording permission changes nothing, and `implemented` is refused without a source record. The report quotes the line that causes each result.
+- [x] Nothing in the texts assumes a language, a framework or a test tool, apart from marked examples.
+- [x] Skill descriptions still name intent, with no word lists.
 
 Verification: the greps, then `node --test src/cli.test.js` (install copies and renders the files).
 

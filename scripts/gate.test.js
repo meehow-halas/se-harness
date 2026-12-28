@@ -110,6 +110,10 @@ describe("gate run", () => {
     writeFile(s.cwd, "CHANGELOG.md", "# 1.4.0\n- entry\n");
     s.log(PHASES, closeOut(), accepted);
     writeFile(s.cwd, "docs/designs/x.design.md", "d\n");
+    writeFile(s.cwd, "docs/tests/x.test.md", "t\n");
+    writeFile(s.cwd, "docs/brainstorm/x.md", "b\n");
+    writeFile(s.cwd, "docs/run-reports/x.md", "r\n");
+    writeFile(s.cwd, "docs/lessons/general/x.md", "l\n");
     assert.equal(s.state("G1"), "met");
     files("1.5.0", "1.4.0");
     assert.equal(s.state("G1"), "met");

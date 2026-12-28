@@ -105,7 +105,8 @@ In a workspace whose `seh.workspace.json` has `artifacts`, seh files live in the
 | Script | Who |
 |--------|-----|
 | `start-task` | Implementer at start; Reviewer if the worktree is missing, with `--existing` (`BLOCKED:` instead of a new branch). Creates or reuses the worktree; does not switch the caller. Copies this task’s file-tracker files into the worktree, then removes uncommitted copies of those paths from the launch tree |
-| `set-status` | Implementer (`"in progress"`, also back from `implemented` / `in review` for a recorded change; `implemented`); Reviewer (`"in review"`, `"in progress"` after ❌, `done`). The only way to change these statuses; refuses without the evidence and on red tests (`--pre-existing "<failing test>"` on `implemented` / `done`: passes when the script proves the same tests red on the base); writes a receipt in `.seh/local/receipts/` |
+| `gate` | Implementer, Reviewer (`list` also the work skills): shows, checks and records the gates of a task (`.seh/references/orchestration.md` R13) |
+| `set-status` | Implementer (`"in progress"`, also back from `implemented` / `in review` for a recorded change; `implemented`); Reviewer (`"in review"`, `"in progress"` after ❌, `done`). The only way to change these statuses; refuses without the evidence and on unsettled gates (`--pre-existing "<failing test>"` on `implemented` / `done`: passes when the script proves the same tests red on the base); writes a receipt in `.seh/local/receipts/` |
 | `close-task` | Reviewer, after acceptance: change record, spec, prompt, log and design files to `docs/archive/`. Safe to run again |
 | `record-change` | Called by `close-task` |
 | `archive-design` | Called by `close-task`: moves the task's design file to `docs/archive/designs/` when no other unfinished task uses it |
@@ -127,7 +128,7 @@ Architect and Consultant: no git writes; they do not call the git scripts, excep
 
 ## Tests
 
-Write tests that would fail if the promised behaviour broke, not tests that restate the code.
+Write tests that would fail if the promised behaviour broke, not tests that restate the code. In a seh task run only the narrowest check of what you changed, never the whole suite (`.seh/references/orchestration.md` R13).
 
 - Assert what a caller can observe: exit status, output contract, files, git refs, and command argv. Do not assert that the source matches the implementation you just wrote.
 - Vary every input the contract claims to read. If the code must use a configured value, the fixture must not be the value someone would hardcode.

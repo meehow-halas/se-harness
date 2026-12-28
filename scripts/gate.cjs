@@ -160,7 +160,7 @@ const textHash = (gate) => sha(JSON.stringify([gate.kind, gate.text, gate.comman
 
 // ---- state of the code ----
 
-const SEH_DOCS = /^docs\/(features|prompt|feature-log|designs|test|archive|backlog|plans)\//;
+const SEH_DOCS = /^docs\/(features|prompt|feature-log|designs|tests|archive|backlog|plans|brainstorm|run-reports|lessons)\//;
 
 const skipped = (rel) => rel === ".seh" || rel.startsWith(".seh/") || SEH_DOCS.test(rel) || path.posix.basename(rel) === "CHANGELOG.md";
 

@@ -6,6 +6,7 @@ All notable changes to `se-harness` (`seh`). Format: [Keep a Changelog](https://
 
 ### Added
 
+- Specs name their own checks: the Architect writes at most three gates (`command`, `source`, `human`) and you approve them with the spec. A design link becomes a `source` gate that the Implementer reads before coding that view; the Designer writes no value the design holds. A design file keeps its source links.
 - File format: a spec may have a `## Gates` section: `- G<n> command|source|human: <text>` lines, or `- none — <reason>`. A spec without it counts as one `command` gate `G1`. A project's standing gates are `agents.gates.always` (`kind`, `text`, `command`, `when`), with the ids `P1`, `P2`, …; `agents.gates.timeLimit` is in seconds (default 180).
 - File format: `agents.testCommand` is removed (an old one is ignored until `/<prefix>setit` removes it) and `agents.gates.always` / `agents.gates.timeLimit` are new. With a separate seh repo the `always` lists of the shared and the project file are added, shared first; `timeLimit` overrides, also from the local files; a local `always` is `BLOCKED:`. A wrong shape of either key is `BLOCKED:` naming the key.
 - File format: the task receipt holds `gates`, keyed by id: `kind`, `hash` of the gate, `state`, `time`, and by kind `command`, `tree` (state of the code), `exit`, `log`, `items`, `words`, `reason`; `proof` holds a failure on the base. It replaces `testExit` and `preExisting`.
@@ -30,6 +31,8 @@ All notable changes to `se-harness` (`seh`). Format: [Keep a Changelog](https://
 
 ### Changed
 
+- Implementer: checks that every gate can be checked before coding, runs only the narrowest check of what it changed, and runs each command gate once at the end. Reviewer: judges the gate results, runs only stale gates, and lists `human` gates in the acceptance question. An `unmet` gate is named in the PR, which is never auto-merged.
+- `/<prefix>doit`, `/<prefix>runit`, `/<prefix>shipit` and `/<prefix>checkit` report each gate with its state. The orchestration contract has the shared gate rules (R13).
 - `set-status implemented|done` checks the gates of the task instead of running a test command, and prints `gates:` instead of `tests:`. `done` accepts an `unmet` gate only when git and the `worktree`, `commit`, `push` and `pr` operations are on. `merge-pr` refuses a task with an `unmet` gate.
 - A red test, lint or typecheck no longer stops a run at once. Code or tests of the task, and regressions, are fixed; a stop comes after three different attempts. A failure that is already on the base is not repaired: `interactive` asks whether to go on, `critical` and `autonomous` go on, the Reviewer compares the failing tests, and the task ends with an open PR that names the failure, also under `/<prefix>shipit` (its dependents are not started).
 - `run-gate stop --blocked` requires `--kind`; a `tests` stop needs three different attempts or the output of the base.
@@ -44,9 +47,12 @@ All notable changes to `se-harness` (`seh`). Format: [Keep a Changelog](https://
 ### Removed
 
 - `set-status` no longer reads or runs `agents.testCommand`.
+- Agents no longer run a project's test suite, typecheck or lint as a matter of course, and do not start the app or take screenshots to check a design unless the spec asks. The Reviewer runs no tests of its own.
+- The run gate guide no longer has a test command section.
 
 ### Fixed
 
+- Gates: a change in `docs/tests/`, `docs/brainstorm/`, `docs/run-reports/` or `docs/lessons/` no longer makes a command gate `stale`.
 - `move-artifacts` and `/<prefix>moveit`: a `lesson-*` rule file that no lesson in `docs/lessons/` renders is listed as unsure and stays. It was removed as a generated file, with no copy anywhere.
 - An unreadable `seh.workspace.json` in a git repository is `BLOCKED:` for `config` and the scripts that read it; before, the repository was silently treated as a single project.
 - Separate artifacts repo: a merged `pr-state` answer prints `delivered: yes|no`, so a Reviewer run after a hand merge marks a task `done` only when the pull request holds all of its work. A task left closed but not `done` can be reviewed or changed again, and `/<prefix>shipit` does not count it as finished.
