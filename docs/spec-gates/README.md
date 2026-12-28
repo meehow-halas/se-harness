@@ -7,7 +7,7 @@ Source: conversation 2026-12-28. `se-harness-desktop`: 7–8 full test runs and 
 | NN | Stage | Executor | Status | Verification |
 |----|-------|----------|--------|--------------|
 | 01 | [PRD: gates](01-prd.md) | mixed | done | user accepted the PRD diff 2026-12-28 |
-| 02 | [Gate script and status checks](02-scripts.md) | agent | planned | `node --test` on the touched `scripts/*.test.js` |
+| 02 | [Gate script and status checks](02-scripts.md) | agent | done | `node --test` on the touched `scripts/*.test.js` |
 | 03 | [Config and setup](03-config-setup.md) | agent | planned | `node --test scripts/config.test.js` |
 | 04 | [Agents, skills, templates, guide](04-agents-docs.md) | agent | planned | greps of the spec; `node --test src/cli.test.js` |
 

@@ -68,6 +68,7 @@ function walk(s, run, to) {
   assertOk(s.run(["in progress", ...flag]));
   if (to === "in progress") return;
   s.log(PHASES, closeOut());
+  assertOk(s.gate());
   assertOk(s.run(["implemented", ...flag]));
   if (to === "implemented") return;
   assertOk(s.run(["in review", ...flag]));
@@ -245,6 +246,7 @@ describe("run-gate end of turn", () => {
     const wt = startWorktree(cwd, TASK);
     assertOk(s.run(["in progress", "--run", run], wt));
     s.log(PHASES, closeOut());
+    assertOk(s.gate(wt));
     assertOk(s.run(["implemented", "--run", run], wt));
     assert.equal(end(wt), null);
     assert.equal(runState(cwd, run).state, "closed");

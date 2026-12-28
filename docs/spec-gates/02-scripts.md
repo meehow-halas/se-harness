@@ -22,19 +22,19 @@ Decisions: Q1, Q3, Q5, Q6, Q7, Q12; assumptions A1, A3, A5–A8, A10.
 
 ## Acceptance criteria
 
-- [ ] `gate run` with a passing command: `met`; a second call on the same code runs nothing (the fixture counts runs); a code change makes it run again.
-- [ ] A commit of the same content, a changelog entry, a log row and a version bump do not make a gate `stale`; a change of a dependency version in the same file does.
-- [ ] A command over the limit, with a child process that ignores TERM: `timed-out` shortly after a limit set in the config (not the default), and no process of the group is left.
-- [ ] Two `gate run` calls from two different projects never overlap; a lock left by a dead process does not block.
-- [ ] `implemented` is refused for an open, `red`, `stale` or `timed-out` gate, with status and receipt unchanged, and passes when all are `met`, `waived` or `unmet`. An open `human` gate stops `done`, not `implemented`.
-- [ ] `set-status` runs no command: a fixture whose config still has `agents.testCommand` leaves no trace of it.
-- [ ] A spec without the section needs one command; `none — <reason>` needs nothing; an empty reason is refused.
-- [ ] `--pre-existing` works as before with the task's command, in a fixture whose base branch is not `main`.
-- [ ] With PRs off `done` is refused for an `unmet` gate; with all git operations on it passes.
-- [ ] A standing gate runs the command from the config; `--command` with it is refused.
-- [ ] Two red gates with different failures on the base pass with one name each, and are refused when one gate has no name.
-- [ ] `merge-pr` calls no `gh pr merge` for a task with an `unmet` gate.
-- [ ] All of it also works with git off, in a workspace and with a separate seh repo, as far as `set-status` does today.
+- [x] `gate run` with a passing command: `met`; a second call on the same code runs nothing (the fixture counts runs); a code change makes it run again.
+- [x] A commit of the same content, a changelog entry, a log row and a version bump do not make a gate `stale`; a change of a dependency version in the same file does.
+- [x] A command over the limit, with a child process that ignores TERM: `timed-out` shortly after a limit set in the config (not the default), and no process of the group is left.
+- [x] Two `gate run` calls from two different projects never overlap; a lock left by a dead process does not block.
+- [x] `implemented` is refused for an open, `red`, `stale` or `timed-out` gate, with status and receipt unchanged, and passes when all are `met`, `waived` or `unmet`. An open `human` gate stops `done`, not `implemented`.
+- [x] `set-status` runs no command: a fixture whose config still has `agents.testCommand` leaves no trace of it.
+- [x] A spec without the section needs one command; `none — <reason>` needs nothing; an empty reason is refused.
+- [x] `--pre-existing` works as before with the task's command, in a fixture whose base branch is not `main`.
+- [x] With PRs off `done` is refused for an `unmet` gate; with all git operations on it passes.
+- [x] A standing gate runs the command from the config; `--command` with it is refused.
+- [x] Two red gates with different failures on the base pass with one name each, and are refused when one gate has no name.
+- [x] `merge-pr` calls no `gh pr merge` for a task with an `unmet` gate.
+- [x] All of it also works with git off, in a workspace and with a separate seh repo, as far as `set-status` does today.
 
 Verification: `node --test scripts/gate.test.js`, then `node --test` on each other touched test file. Tests use limits of a second or two; no test waits for the default.
 

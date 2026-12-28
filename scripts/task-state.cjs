@@ -9,6 +9,9 @@ const crypto = require("crypto");
 const { spawnSync } = require("child_process");
 const { home, load } = require("./config.cjs");
 const versionFiles = require("./version-files.cjs");
+const gates = require("./gate.cjs");
+
+const { Blocked, Relay } = gates;
 
 const STEPS = ["todo", "in progress", "implemented", "in review", "done"];
 const TRACKER_STEP = {
@@ -30,15 +33,6 @@ const FOLDERS = [
   ["prompt", "prompt"],
   ["feature-log", "log"],
 ];
-
-class Blocked extends Error {
-  constructor(what, todo) {
-    super(`BLOCKED: ${what} — ${todo}`);
-  }
-}
-
-// A BLOCKED: line of another seh script is passed on as it is.
-class Relay extends Error {}
 
 const exists = (file) => fs.existsSync(file);
 const readText = (file) => (exists(file) ? fs.readFileSync(file, "utf8") : null);
@@ -135,7 +129,7 @@ function context(task) {
 
   const ctx = { task, name, common, launch, work, art: apart ? store : work, agents, base, gitOn };
   ctx.receiptFile = path.join(local, "receipts", project, `${name}.json`);
-  ctx.testLog = path.join(local, "test-output", project, `${name}.log`);
+  ctx.outputDir = path.join(local, "test-output", project);
   try {
     ctx.receipt = JSON.parse(readText(ctx.receiptFile) || "{}");
   } catch {
@@ -198,6 +192,7 @@ function item(ctx) {
     const last = text.lastIndexOf("\nEND prompt\nBEGIN log\n");
     ctx.item = {
       status: (/^status: (.*)$/m.exec(text) || [])[1] || "",
+      type: (/^issuetype: (.*)$/m.exec(text) || [])[1] || "",
       spec: section(/^issuetype: .*$/m.exec(text)?.[0] || "", "spec"),
       prompt: section("END spec", "prompt"),
       log: last === -1 ? "" : text.slice(last + "\nEND prompt\nBEGIN log\n".length).replace(/\n?END log$/, ""),
@@ -407,50 +402,17 @@ function checkVersions(ctx, entries) {
   return notes;
 }
 
-// agents.testCommand: the command, or false for a project without tests.
-function testCommand(ctx) {
-  const command = ctx.agents.testCommand;
-  if (command === false) return false;
-  if (typeof command !== "string" || !command.trim()) {
-    throw new Blocked("no test command", "run /{{prefix}}setit");
-  }
-  return command;
-}
-
-// Runs the test command in dir, with its output in log.
-function runCommand(command, dir, log) {
-  fs.mkdirSync(path.dirname(log), { recursive: true });
-  const out = fs.openSync(log, "w");
-  const env = { ...process.env };
-  delete env.SEH_WS_ROOT;
-  const r = spawnSync("sh", ["-c", command], { cwd: dir, env, stdio: ["ignore", out, out] });
-  fs.closeSync(out);
-  return r;
-}
-
-const exitOf = (r) => (r.status === null ? r.signal : r.status);
-
-// { testExit, preExisting }. preExisting only when the named tests fail on the
-// base as well; a red result is otherwise a refusal.
-async function runTests(ctx, command, names, entries) {
-  if (command === false) return { testExit: null };
-  const r = runCommand(command, ctx.work, ctx.testLog);
-  if (r.status === 0) return { testExit: 0 };
-  if (!names.length) {
-    throw new Blocked(`tests failed (exit ${exitOf(r)})`, `see ${ctx.testLog}, fix and retry`);
-  }
-  return { testExit: exitOf(r), preExisting: await proveOnBase(ctx, command, names, entries()) };
-}
-
-function checkNames(names, log, where) {
-  const text = fs.readFileSync(log, "utf8");
-  const missing = names.filter((n) => !text.includes(n));
-  if (missing.length) {
-    throw new Blocked(
-      `${missing.join(", ")} is not in the ${where} output`,
-      `see ${log}; name only tests that fail on the task and on the base`
-    );
-  }
+// Every name must be in the output of one of the gates, and every gate needs a
+// name in its own output. found: the names each gate has so far.
+function checkNames(names, runs, where, found) {
+  const texts = runs.map((r) => fs.readFileSync(r.log, "utf8"));
+  const next = runs.map((r, i) => found[i].filter((n) => texts[i].includes(n)));
+  const missing = names.filter((n) => !next.some((list) => list.includes(n)));
+  const see = `see ${runs.map((r) => r.log).join(", ")}; name only tests that fail on the task and on the base`;
+  if (missing.length) throw new Blocked(`${missing.join(", ")} is not in the ${where} output`, see);
+  const bare = runs.filter((r, i) => !next[i].length).map((r) => r.id);
+  if (bare.length) throw new Blocked(`${bare.join(", ")} has no given name in the ${where} output`, see);
+  return next;
 }
 
 // The commit the task branch started from. The local branch and origin may
@@ -463,50 +425,94 @@ function startCommit(ctx, entries) {
   return found.find(newest) || found[0];
 }
 
-// Runs the command on a clean checkout of the base, in a worktree of its own
-// beside the task worktrees. The user's checkouts are not touched.
-async function proveOnBase(ctx, command, names, entries) {
-  if (!ctx.gitOn) {
-    throw new Blocked("git is off, so there is no base to prove the failure on", `see ${ctx.testLog}`);
-  }
-  checkNames(names, ctx.testLog, "task");
+// Runs the command of each red gate on a clean checkout of the base, in a
+// worktree of its own beside the task worktrees. The user's checkouts are not
+// touched. Returns the proof of each gate by id.
+async function proveOnBase(ctx, red, names, entries) {
+  const runs = red.map(({ gate, result }) => ({ id: gate.id, command: gate.command || result.command, log: result.log }));
+  const see = `see ${runs.map((r) => r.log).join(", ")}`;
+  if (!ctx.gitOn) throw new Blocked("git is off, so there is no base to prove the failure on", see);
+  const found = checkNames(names, runs, "task", runs.map(() => names));
   const from = startCommit(ctx, entries);
-  if (!from) throw new Blocked("the base commit of the task is not found", `check agents.baseBranch; see ${ctx.testLog}`);
+  if (!from) throw new Blocked("the base commit of the task is not found", `check agents.baseBranch; ${see}`);
 
-  const dir = path.join(ctx.common, "seh-worktrees", `.base-${ctx.name}-${process.pid}`);
-  const log = ctx.testLog.replace(/\.log$/, ".base.log");
-  // Caught, so that an interrupt does not skip the removal below; it refuses
-  // the step after it.
-  const signals = ["SIGINT", "SIGTERM", "SIGHUP"];
-  let caught = null;
-  const note = (signal) => {
-    caught = signal;
+  const bases = await gates.exclusive(ctx, async (run, stopped, limit) => {
+    const done = [];
+    for (const { id, command } of runs) {
+      const dir = path.join(ctx.common, "seh-worktrees", `.base-${ctx.name}-${process.pid}`);
+      const log = gates.logFile(ctx, `${id}.base`);
+      let r;
+      try {
+        if (git(ctx.work, "worktree", "add", "--quiet", "--detach", dir, from) === null) {
+          throw new Blocked(`the base ${from} cannot be checked out`, `see git worktree list; ${see}`);
+        }
+        if (!stopped()) r = await run(command, dir, log);
+      } finally {
+        if (git(ctx.work, "worktree", "remove", "--force", dir) === null) {
+          fs.rmSync(dir, { recursive: true, force: true });
+          git(ctx.work, "worktree", "prune");
+        }
+      }
+      const signal = stopped() || (!r.timedOut && r.signal);
+      if (signal) throw new Blocked(`the test run on the base was stopped by ${signal}`, "retry set-status");
+      if (r.timedOut) throw new Blocked(`${id} on the base is over ${limit} s`, `there is no proof; see ${log}`);
+      if (r.status === 0) {
+        throw new Blocked(`${id}: the tests pass on the base ${from}`, `the failure is from this task: fix it; ${see}`);
+      }
+      done.push({ id, log });
+    }
+    return done;
+  });
+  const both = checkNames(names, bases, "base", found);
+
+  // The next run overwrites the logs, so what the receipt points to is a copy.
+  const keep = (file, id, kind) => {
+    const copy = gates.logFile(ctx, `${id}.proof-${kind}`);
+    fs.copyFileSync(file, copy);
+    return copy;
   };
-  signals.forEach((s) => process.on(s, note));
-  let r;
-  try {
-    if (git(ctx.work, "worktree", "add", "--quiet", "--detach", dir, from) === null) {
-      throw new Blocked(`the base ${from} cannot be checked out`, `see git worktree list; see ${ctx.testLog}`);
-    }
-    r = runCommand(command, dir, log);
-  } finally {
-    if (git(ctx.work, "worktree", "remove", "--force", dir) === null) {
-      fs.rmSync(dir, { recursive: true, force: true });
-      git(ctx.work, "worktree", "prune");
-    }
+  return Object.fromEntries(
+    runs.map(({ id, log }, i) => [
+      id,
+      { names: both[i], base: from, testLog: keep(log, id, "task"), baseLog: keep(bases[i].log, id, "base") },
+    ])
+  );
+}
+
+// With git or a git operation up to the PR off there is no open PR to end on.
+function endsInPr(ctx) {
+  const ops = ctx.agents.git || {};
+  return ctx.gitOn && ["worktree", "commit", "push", "pr"].every((op) => ops[op] !== false);
+}
+
+// What to do about an unsettled gate.
+function remedy(ctx, { gate, state }) {
+  const at = `${ctx.name} ${gate.id}`;
+  if (state === "unmet") return `a person meets it or runs gate waive ${at} --words "<verbatim>"`;
+  if (state === "red") return `fix it and run gate run ${at}, or prove it with --pre-existing "<failing test>"`;
+  if (state === "timed-out") return `narrow it once with gate run ${at}, else gate unmet ${at} --reason "<text>"`;
+  if (gate.kind === "command") return `run gate run ${at}${gate.standing ? "" : ' --command "<cmd>"'}`;
+  if (gate.kind === "source") return `run gate read ${at} --source <link> --took "<values>"`;
+  return `run gate accept ${at} --words "<verbatim>"`;
+}
+
+// { line, proofs }: BLOCKED unless every gate the step needs is settled.
+async function checkGates(ctx, target, names, entries) {
+  const { list } = gates.evaluate(ctx);
+  const needed = list.filter((g) => target === "done" || g.gate.kind !== "human");
+  const settled = ["met", "waived", "pre-existing"];
+  if (target === "implemented" || endsInPr(ctx)) settled.push("unmet");
+  const red = names.length ? needed.filter((g) => g.state === "red") : [];
+  const open = needed.filter((g) => !settled.includes(g.state) && !red.includes(g));
+  if (open.length) {
+    throw new Blocked(
+      open.map((g) => `gate ${g.gate.id} is ${g.state}`).join("; "),
+      open.map((g) => remedy(ctx, g)).join("; ")
+    );
   }
-  // A signal that came during a synchronous run is delivered only now.
-  await new Promise((resolve) => setTimeout(resolve, 10));
-  signals.forEach((s) => process.removeListener(s, note));
-  const stopped = caught || r.signal;
-  if (stopped) {
-    throw new Blocked(`the test run on the base was stopped by ${stopped}`, "retry set-status");
-  }
-  if (r.status === 0) {
-    throw new Blocked(`the tests pass on the base ${from}`, `the failure is from this task: fix it; see ${ctx.testLog}`);
-  }
-  checkNames(names, log, "base");
-  return { names, base: from, testLog: ctx.testLog, baseLog: log };
+  const proofs = red.length ? await proveOnBase(ctx, red, names, entries()) : {};
+  const line = needed.map((g) => `${g.gate.id} ${proofs[g.gate.id] ? "pre-existing" : g.state}`).join(", ");
+  return { line: line || "none", proofs };
 }
 
 function checkClosed(ctx) {
@@ -522,16 +528,6 @@ function checkClosed(ctx) {
       `run .seh/scripts/close-task ${ctx.task} --text <one line: what changed>`
     );
   }
-}
-
-// The next run overwrites its logs, so what the receipt points to is a copy.
-function keepProof(proof) {
-  const keep = (file, kind) => {
-    const copy = file.replace(/(\.base)?\.log$/, `.proof-${kind}.log`);
-    fs.copyFileSync(file, copy);
-    return copy;
-  };
-  return Object.assign(proof, { testLog: keep(proof.testLog, "task"), baseLog: keep(proof.baseLog, "base") });
 }
 
 async function setStatus(args) {
@@ -572,7 +568,6 @@ async function setStatus(args) {
   if (names.length && !needsTests) {
     throw new Blocked(`--pre-existing is not used by ${target}`, "pass it with implemented or done");
   }
-  const command = needsTests ? testCommand(ctx) : null;
   let log = null;
   const entries = () => {
     if (log === null) log = logText(ctx);
@@ -641,8 +636,9 @@ async function setStatus(args) {
     notes.push(...found.notes);
   }
   if (target === "implemented") notes.push(...checkVersions(ctx, entries()));
-  const { testExit, preExisting } = needsTests ? await runTests(ctx, command, names, entries) : { testExit: null };
-  if (names.length && !preExisting) notes.push("--pre-existing is not used; the tests did not fail");
+  const checked = needsTests ? await checkGates(ctx, target, names, entries) : null;
+  const proofs = checked ? Object.entries(checked.proofs) : [];
+  if (names.length && !proofs.length) notes.push("--pre-existing is not used; no command gate is red");
   const logHash = crypto.createHash("sha256").update(log === null ? logText(ctx) : log).digest("hex");
 
   // Everything passed: change the status.
@@ -660,8 +656,10 @@ async function setStatus(args) {
 
   // The step this one came from; a repeated call of the same run keeps it.
   const came = unchanged && run && ctx.receipt.run === run && ctx.receipt.from ? ctx.receipt.from : from;
+  // Read again: a gate call may have written while the base run went.
+  const held = JSON.parse(readText(ctx.receiptFile) || "{}");
   const receipt = {
-    ...ctx.receipt,
+    ...held,
     task: ctx.name,
     step: target,
     from: came,
@@ -669,14 +667,13 @@ async function setStatus(args) {
     seen: value,
     time: new Date().toISOString(),
     run,
-    testExit,
     logHash,
     versions,
   };
   if (target === "in progress") delete receipt.closed;
-  // A failure on the base stays until a test run is green.
-  if (preExisting) receipt.preExisting = keepProof(preExisting);
-  else if (testExit === 0) delete receipt.preExisting;
+  for (const [id, proof] of proofs) {
+    receipt.gates = { ...receipt.gates, [id]: { ...receipt.gates[id], state: "pre-existing", proof } };
+  }
   writeAtomic(ctx.receiptFile, `${JSON.stringify(receipt, null, 2)}\n`);
 
   return [
@@ -685,10 +682,8 @@ async function setStatus(args) {
     `step: ${target}`,
     `store: ${status.store}`,
     `status: ${value}`,
-    ...(needsTests ? [`tests: ${preExisting ? "pre-existing" : testExit === null ? "none" : "passed"}`] : []),
-    ...(preExisting
-      ? [`base: ${preExisting.base}`, `test-output: ${preExisting.testLog}`, `base-output: ${preExisting.baseLog}`]
-      : []),
+    ...(checked ? [`gates: ${checked.line}`] : []),
+    ...proofs.flatMap(([, p]) => [`base: ${p.base}`, `test-output: ${p.testLog}`, `base-output: ${p.baseLog}`]),
     ...notes.map((n) => `note: ${n}`),
     `receipt: ${ctx.receiptFile}`,
   ];
@@ -801,28 +796,33 @@ function closeTask(args) {
   ];
 }
 
-// For merge-pr: "yes" when the receipt of the task holds a failure on the base.
-function heldFailure([task]) {
+// For merge-pr: what keeps the task's PR from being merged by a script.
+function held([task]) {
   // A name set-status refuses has no receipt.
   if (!/^[A-Za-z0-9][A-Za-z0-9._-]*$/.test(task)) return [];
-  return context(task).receipt.preExisting ? ["yes"] : [];
+  const { receipt } = context(task);
+  const results = Object.entries(receipt.gates || {});
+  if (receipt.preExisting || results.some(([, r]) => r.proof)) return ["pre-existing"];
+  const unmet = results.filter(([, r]) => r.state === "unmet").map(([id]) => id);
+  return unmet.length ? [`unmet ${unmet.join(", ")}`] : [];
 }
 
 async function main([command, ...args]) {
-  const run = { "set-status": setStatus, "close-task": closeTask, "pre-existing": heldFailure }[command];
+  const run = { "set-status": setStatus, "close-task": closeTask, held }[command];
   if (!run) throw new Blocked(`unknown command ${command}`, "use set-status or close-task");
-  process.stdout.write(`${(await run(args)).join("\n")}\n`);
+  return run(args);
 }
 
-module.exports = { basename, changeOpen, frontmatter, parseLog };
+module.exports = {
+  basename,
+  changeOpen,
+  context,
+  frontmatter,
+  item,
+  parseLog,
+  specPath,
+  writeAtomic,
+  writes,
+};
 
-if (require.main === module) {
-  main(process.argv.slice(2)).catch((err) => {
-    if (err instanceof Relay || err instanceof Blocked) {
-      process.stdout.write(`${err.message}\n`);
-    } else {
-      process.stdout.write(`BLOCKED: ${err.message} — fix that and retry\n`);
-    }
-    process.exitCode = 1;
-  });
-}
+if (require.main === module) gates.cli(() => main(process.argv.slice(2)));
