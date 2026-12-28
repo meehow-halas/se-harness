@@ -172,11 +172,11 @@ Do not start a fourth Reviewer round.
 
 The final report, in every mode and also at a stop, has:
 
-- **Open items**: each open item from the Implementer's last **Close-out**, with its category (`decision Q<n>`, `environment`, `deferred`, `pre-existing`) and evidence, and the Reviewer's verdict on it: ❌ with its evidence when a close-out ❌ names it, otherwise accepted. None → say "none".
+- **Open items**: each open item from the Implementer's last **Close-out**, with its category (`decision Q<n>`, `environment`, `deferred`, `pre-existing`) and evidence, and the Reviewer's verdict on it: ❌ with its evidence when a close-out ❌ names it, otherwise accepted. None → say "none". A failure proven on the base is listed here with its failing tests; say that the PR names it and a person merges it, also with `Auto-merge: yes`.
 - **Handed off**: work left to another role on purpose (the change record to the Reviewer). Not an open item.
 - The Implementer's `/{{prefix}}learnthelesson` offer for a new verification method, when it made one (an offer, not a question in `autonomous`).
 
-The Reviewer runs the enabled git operations and sets `done`; the final report names what a disabled one left (uncommitted worktree path and branch, local commit, or pushed branch without PR). Without `Auto-merge: yes` the user merges it on GitHub. With it, the Reviewer merges through `merge-pr`; report `merged` (URL), or the final `BLOCKED:` line from `merge-pr`. This skill is finished.
+The Reviewer runs the enabled git operations and sets `done`; the final report names what a disabled one left (uncommitted worktree path and branch, local commit, or pushed branch without PR). Without `Auto-merge: yes` the user merges it on GitHub. With it, the Reviewer merges through `merge-pr`; report `merged` (URL), the final `BLOCKED:` line from `merge-pr`, or, with a failure proven on the base, the open PR (URL) and that failure. This skill is finished.
 
 ## Auto-merge
 

@@ -50,7 +50,7 @@ Shape: `.seh/references/BLOCKED.md`. Do not use `BLOCKED: rule=<id> …`.
 
 If a `.seh/scripts/` helper refuses, copy its `BLOCKED:` line into the report, stop that path, and do not work around it with raw `git`, `gh`, or `curl`. If the host cannot run `sh`, stop: Windows is out of v1.
 
-Also stop when: a `depends` entry does not pass the **`depends` gate**; dirty **task worktree** when `return-to-base` must remove it (not with `commit` disabled: that worktree is kept); PR failed; project tests fail on untouched code; user acceptance missing in interactive; a mapped Jira or ADO status is not on that issue / work item type’s workflow (fix mapping in `/{{prefix}}setit`). A dirty **primary** checkout does not block `start-task`.
+Also stop when: a `depends` entry does not pass the **`depends` gate**; dirty **task worktree** when `return-to-base` must remove it (not with `commit` disabled: that worktree is kept); PR failed; a red project check with no proof on the base possible (*Red checks*); user acceptance missing in interactive; a mapped Jira or ADO status is not on that issue / work item type’s workflow (fix mapping in `/{{prefix}}setit`). A dirty **primary** checkout does not block `start-task`.
 
 ## Tracker
 
@@ -170,7 +170,7 @@ With a target, add `--target <branch>` to every `start-task`, `open-pr`, `merge-
 |------|--------|
 | Task worktree missing | `.seh/scripts/start-task <task> --existing` |
 | After acceptance | `.seh/scripts/commit-task <task> --message <text> -- <path> ...` then `push-task` then `open-pr` then (only with `Auto-merge: yes`) `merge-pr` then `return-to-base` |
-| Merge (only with launch line `Auto-merge: yes`) | `.seh/scripts/merge-pr <task>` |
+| Merge (only with launch line `Auto-merge: yes`, no failure on the base) | `.seh/scripts/merge-pr <task>` |
 | After resolving an auto-merge conflict | `.seh/scripts/commit-task <task> -- <resolved files>` (message optional during a merge) |
 | Merge conflict with `Auto-merge: yes` | `.seh/scripts/update-from-base <task>` |
 | After the last enabled git operation (not with `worktree` disabled) | `.seh/scripts/return-to-base` (no arguments, except `--target <branch>` with a target) |
@@ -195,7 +195,7 @@ Do not push the base branch yourself. Do not open any other PR than the one afte
 1. Apply **Move on binding** (in the task worktree when there is one), then read the spec and log from their stores and settle the target (*Target branch*). Check `depends`: an entry failing the **`depends` gate** → stop. `relates`: report conflicts with those specs under ⚠️ or ❌. A spec dependency missing from `depends` is ⚠️. Do not list a blocker as ❌.
 2. Gate on status. Allowed: `implemented` (first round, or the next round after a fix) and `in review` (a later round with no fix in between). Anything else stops with `BLOCKED: status <value> does not allow review — the Implementer must finish first`. Then run `.seh/scripts/set-status <task> "in review"` (**Status** rule) and log that review started. Do this **before** the review itself, even when Acceptance follows in the same run.
 3. If the task worktree is missing, `.seh/scripts/start-task <task> --existing` (with a target add `--target <branch>`; never without `--existing`: a review creates no new branch; git disabled: skip; `worktree` disabled: stay in the launch checkout).
-4. Run the checklist against the implementation. Follow generated rules that load on Read. Run the **project’s** test and typecheck scripts (from `package.json` or the equivalent; for documentation also its docs build, prose lint and link check) in every round, and its lint as well when an AC depends on it. A failure on code nobody on this task touched is a stop, not an ❌ for this task. Apply reviewer `checklist` from config when present (still spec constraints, not taste).
+4. Run the checklist against the implementation. Follow generated rules that load on Read. Run the **project’s** test and typecheck scripts (from `package.json` or the equivalent; for documentation also its docs build, prose lint and link check) in every round, and its lint as well when an AC depends on it. A red check follows *Red checks*. Apply reviewer `checklist` from config when present (still spec constraints, not taste).
 5. Present the structured review. Do **not** append an accepted final review to the log, run `close-task`, bump, set `done`, commit, push, or open a PR until Acceptance allows it.
 6. When Acceptance allows it, do the git order below. When it does not, stop after the report; status stays `in review`. If the report has any open ❌ (a fix round), first append it to the log (**Verdict line**, `review: rejected`), then run `.seh/scripts/set-status <task> "in progress"` (**Status** rule): the Implementer picks up from there and the review is run again after it sets `implemented`. With `artifacts`, then call `commit-artifacts` for the log, the status and your other seh files of this task.
 
@@ -209,9 +209,21 @@ Do not push the base branch yourself. Do not open any other PR than the one afte
 - A line in the spec or prompt that plans a version bump or asks for its approval is ignored: not a requirement, not an AC, not a gap.
 - `type: bug`: *Reproduction evidence*.
 
+### Red checks
+
+A red project test, lint or typecheck in your run:
+
+- A failure proven on the base is not an ❌ and does not stop the review. The proof is an `open: … — pre-existing:` item with the base run; for tests also the two outputs `set-status` saved (`preExisting` in `.seh/local/receipts/<task>.json`). In `interactive`, a proven failure with no recorded answer gets one question first: go on or stop. Record `Q<n>`. Stop ends with `BLOCKED:`; the status stays.
+- Compare the failing tests of the task output and the base output. A failing test that does not fail on the base is ❌. Compare lint and typecheck failures with the base the same way. An exit code alone does not show a new failure next to an old one.
+- A failure that is green on the base is ❌.
+- The base is the commit the task branch started from: `git merge-base HEAD <agents.baseBranch, or the target>`.
+- A red check with no proof yet: run it on a temporary copy of the base outside the task worktree (`git archive <commit> | tar -x -C <new dir>`, removed afterwards). No proof possible (git off, the base cannot be checked out or cannot run the check): stop with `BLOCKED:`.
+- With tests proven red on the base, pass `--pre-existing "<failing test>"` for each to `set-status <task> done`.
+- With any proven failure on the base (tests, lint or typecheck): name it in the PR body, do not run `merge-pr`, also with `Auto-merge: yes`, and say in the report that the task ends with an open PR, why, and that a person has to review and merge it.
+
 ### Close-out check
 
-The Implementer's close-out (its *Close-out* section) is in the log: the `phases:` entry (the phase plan), per-phase `C<phase>: <verdict> (pass <p>) — <fates>` items, `C<id>: skipped — <reason>: <evidence>` items and `open: <item> — <category>: <evidence>` items. Allowed categories: `decision Q<n>` (asked and recorded; in `autonomous` the recorded decision), `environment` (the attempt with real output, and the verification lesson read or that none exists), `deferred` (cites the spec line or PRD **Deferred** entry), `pre-existing` (the same project check on the base, with output).
+The Implementer's close-out (its *Close-out* section) is in the log: the `phases:` entry (the phase plan), per-phase `C<phase>: <verdict> (pass <p>) — <fates>` items, `C<id>: skipped — <reason>: <evidence>` items and `open: <item> — <category>: <evidence>` items. Allowed categories: `decision Q<n>` (asked and recorded; in `autonomous` the recorded decision), `environment` (the attempt with real output, and the verification lesson read or that none exists), `deferred` (cites the spec line or PRD **Deferred** entry), `pre-existing` (the same project check on the base, with output; for tests also the two outputs `set-status` saved).
 
 ❌ (each starts a fix round) when:
 
@@ -229,7 +241,7 @@ Work the Implementer reports as handed off (the change record) is not an open it
 `type: bug` only. The Implementer logs it in `repro:` entries.
 
 - ❌ when: there is no `repro:` entry; it names no root cause with `path:line`; there is no `repro: fixed` result; the reproducing test does not match the reported symptom; its assertion no longer checks what the logged failure showed; or the test fails on the task branch.
-- Run the reproducing test on the task branch. Do not run it against the base. Its failure is an ❌, not the stop for failing untouched code.
+- Run the reproducing test on the task branch. Do not run it against the base. Its failure is an ❌, never a failure on the base.
 - Substitute evidence with its stated reason is acceptable; the test criteria then apply to that evidence.
 - An allowed not-reproduced fix (consent recorded as `Q<n>` in `interactive` or `critical`, cause shown from the code in `autonomous`) is ⚠️, not ❌; it needs no `repro: fixed` entry, and a stated hypothesis stands in for the proven root cause.
 - A new `repro:` entry counts as a change for the "same ❌ with no code change" rule.
@@ -248,7 +260,7 @@ Only with no open ❌.
 
 - `interactive`: wait for explicit user acceptance. It counts when the user says it in this session, or when the launch passes it as `User acceptance: <the user's own words>`. Accept that line as the user's acceptance for this task, even though it arrived through the launching skill. A summary, a paraphrase, or your own inference does not count. Until then: no change record, no commit, no push, no PR; status stays `in review`.
 - A `spec change:` or `ux change:` log row newer than the last review-started row written before this launch means the spec changed after that review: run a review round first, also when the launch carries `User acceptance:`. (Compare with the started row: the final review of a run that waits for acceptance is not in the log yet.)
-- `critical` / `autonomous`: this Reviewer run is acceptance. Then *After acceptance*. Merge only with `Auto-merge: yes` (item 8); otherwise do not merge.
+- `critical` / `autonomous`: this Reviewer run is acceptance. Then *After acceptance*. Merge only with `Auto-merge: yes` and no proven failure on the base (item 8); otherwise do not merge.
 
 Acceptance ends the feature. The finished state is every enabled git operation done (all enabled: the opened PR): the Reviewer does not wait for the merge, a confirmation, or any later round.
 
@@ -258,14 +270,14 @@ Acceptance ends the feature. The finished state is every enabled git operation d
 2. Close the task: `.seh/scripts/close-task <task> --text <one line: what changed>`. It records the change (`record-change`), moves the spec, prompt and log to `docs/archive/`, and archives the design files of the log's `design:` rows. `OK` and `UNCHANGED` continue the run; quote its `record:` and `design:` lines in the report. `BLOCKED:`: fix the cause and run it again (a rerun completes the rest), else stop with that line. `design: kept` names the unfinished tasks that still use the file; when one of them is bound with `status` ON, read it with `get`, and if it is at the `done` status run `close-task` again with `--done <that task>`.
 3. Version bump. During a seh task you are the only role that changes the project version. Bump only when the project's own rules (`AGENTS.md`, `CLAUDE.md`, the versioning document they name) ask for a bump for what this task changed; no rule: bump nothing. Take the shipped paths, the version files (also the ones that mirror the version, for example a lock file) and the one-bump-per-unreleased-set rule from those rules. Choose the level yourself, minor and major included, and ask nobody, in any mode, also when a project rule asks for approval of the level. Put the version, the level and a one-line reason in the report and in the log (item `version: <old> → <new> (<level>) — <reason>`; the log file is now under `docs/archive/feature-log/`), so the user can correct it before a release. Runs with git disabled too.
    - Monorepo: bump only what the task changed. Apps with their own version: each changed app, each with its own level. One shared version: that one, once. A shared library: the library if it has a version; the apps that use it only when the project's rules say so. When the rules do not settle it, take the narrowest option, do not ask, and say so in the report.
-4. `.seh/scripts/set-status <task> done`. Status in a repo file (files tracker, `status` OFF, or unbound): now, so the commit carries it. `status` ON: only after the last enabled git operation succeeded (after item 7, before any merge; git or `worktree` disabled: here). A failed enabled operation: do not run it. It refuses without the accepted report, without `close-task`, and on red tests.
+4. `.seh/scripts/set-status <task> done`. Status in a repo file (files tracker, `status` OFF, or unbound): now, so the commit carries it. `status` ON: only after the last enabled git operation succeeded (after item 7, before any merge; git or `worktree` disabled: here). A failed enabled operation: do not run it. It refuses without the accepted report, without `close-task`, and on red tests (tests proven red on the base: add `--pre-existing`, *Red checks*).
 
 Git disabled or `worktree` disabled: the order ends here.
 
 5. `.seh/scripts/commit-task <task> --message <text> -- <paths>` — implementation files, this task’s repo files you or an earlier step edited or removed (a stub and tracked files removed by **Move on binding** included), and `docs/prompt/<task>.prompt.md` when that file exists in the worktree (the prompt is a task artifact, and an uncommitted copy would block `return-to-base`); the `archived:`, `removed:` and `changelog:` paths item 2 printed; the version files item 3 changed; no unrelated paths. Message has no role prefix.
 6. `.seh/scripts/push-task <task>` — task branch only.
-7. `.seh/scripts/open-pr <task> --title <text> --body <text>` — scripts use `agents.baseBranch`, or the target with `--target <branch>` (items 8 and 9 take it too). Body: short summary, task key, review result. Put the URL in your report only. Never request reviewers. Without the launch line `Auto-merge: yes`, never merge.
-8. Only with the launch line `Auto-merge: yes`, after `open-pr` created a PR or reported `UNCHANGED` for an existing one: `.seh/scripts/merge-pr <task>`. On `BLOCKED:` for a conflict, one attempt is: `update-from-base <task>`, resolve the conflicts (keep spec-required behaviour), run all of the **project's** test/lint/typecheck and docs checks (not only those an AC depends on), `commit-task <task> -- <resolved files>`, `push-task <task>`, then `merge-pr <task>`. At most 3 attempts. A failing project check after resolving stops before `push-task`: `BLOCKED: project checks fail after merging <base> into <branch> — fix <branch> in the task worktree, then merge its PR`. A conflict after the third attempt, or any non-conflict failure (checks not green, branch protection, gh error), is final: copy the `BLOCKED:` line and report it. `UNCHANGED` with `state: merged` counts as merged. Never compose `gh pr merge` yourself and never pass other merge flags.
+7. `.seh/scripts/open-pr <task> --title <text> --body <text>` — scripts use `agents.baseBranch`, or the target with `--target <branch>` (items 8 and 9 take it too). Body: short summary, task key, review result, and every failure proven on the base. Put the URL in your report only. Never request reviewers. Without the launch line `Auto-merge: yes`, never merge.
+8. Only with the launch line `Auto-merge: yes` and no proven failure on the base, after `open-pr` created a PR or reported `UNCHANGED` for an existing one: `.seh/scripts/merge-pr <task>`. On `BLOCKED:` for a conflict, one attempt is: `update-from-base <task>`, resolve the conflicts (keep spec-required behaviour), run all of the **project's** test/lint/typecheck and docs checks (not only those an AC depends on), `commit-task <task> -- <resolved files>`, `push-task <task>`, then `merge-pr <task>`. At most 3 attempts. A check red after resolving follows *Red checks*, with the merged base as the base. Proven red there: `commit-task`, `push-task`, no `merge-pr`, the task ends with an open PR (not `BLOCKED:`; name the failure in the report). Still red after three different attempts stops before `push-task`: `BLOCKED: project checks fail after merging <base> into <branch> — fix <branch> in the task worktree, then merge its PR`. A conflict after the third attempt, or any non-conflict failure (checks not green, branch protection, gh error), is final: copy the `BLOCKED:` line and report it. `UNCHANGED` with `state: merged` counts as merged. Never compose `gh pr merge` yourself and never pass other merge flags.
 9. `.seh/scripts/return-to-base` as the last action after the last enabled git operation succeeded, whether it answered `OK` or `UNCHANGED`. With `commit` disabled it keeps the dirty worktree (`UNCHANGED`, `worktree:`, `branch:`): report both. If an enabled commit or push failed, do not call it; stay on the task branch. After `merge-pr` (success or final `BLOCKED:`) call it only when the worktree is clean; if conflict resolution left it dirty, do not call it and report that. After this you change no file.
 
 If `open-pr` fails, skip `merge-pr`, copy its `BLOCKED:` line, still `return-to-base` after a successful push, and report that the user can retry `open-pr` from any branch.
@@ -274,14 +286,14 @@ If `open-pr` fails, skip `merge-pr`, copy its `BLOCKED:` line, still `return-to-
 
 Only with `artifacts` in `seh.workspace.json`; then this replaces the order above and the paths of items 4, 5 and 7. Each item otherwise works as above.
 
-final review in the log → `close-task` → version bump → `commit-task` → `push-task` → `open-pr` → `merge-pr` (only with `Auto-merge: yes`) → `set-status <task> done` → `commit-artifacts` → `return-to-base`
+final review in the log → `close-task` → version bump → `commit-task` → `push-task` → `open-pr` → `merge-pr` (only with `Auto-merge: yes` and no proven failure on the base) → `set-status <task> done` → `commit-artifacts` → `return-to-base`
 
 - **A run on a closed task** (R10 **Closed but not done**): move the files back first. A version bump already on the branch stays; do not bump again.
 - **❌ on a closed task.** Before `set-status "in progress"` apply R10 **Back to work**.
 - **Merged by hand.** On a closed task run `.seh/scripts/pr-state <task>` (with a target `--target <branch>`). Only when it prints `state: merged` with `base:` the base or target **and** `delivered: yes`: after the review, run the order without `commit-task`, `push-task`, `open-pr` and `merge-pr`. With `delivered: no` there is work the PR does not hold: run the full order.
 - `commit-task` gets code and version files of the project repo only: no spec, prompt, log, design, `CHANGELOG.md` or other path from the artifacts dir, and nothing `close-task` printed.
 - A changelog line the project's rules ask for in its own `CHANGELOG.md` is not written; the report says it is left to the user.
-- PR title and body: a short description of the change and the task key. No review result, no seh file, no blockers (those go in the report).
+- PR title and body: a short description of the change, the task key and every failure proven on the base. No review result, no seh file, no blockers (those go in the report).
 - `done` comes after the last enabled project git operation, with or without a tracker. A disabled one is skipped and the order goes on. With git or `worktree` disabled: final review → `close-task` → version bump → `set-status done` → `commit-artifacts`.
 - A failed `commit-task`, `push-task`, `open-pr` or `merge-pr` ends the order: no `done`, no `commit-artifacts`, no `return-to-base`; the task stays `in review`. Say that running the review again continues.
 - `commit-artifacts --project <name> <task> -- <paths>` once, after `done`: the log, the spec, the prompt, the `archived:`, `removed:` and `changelog:` paths of `close-task` (relative to the artifacts dir: prefix it) and every other seh file of this task. A `BLOCKED:` from it undoes nothing; continue with `return-to-base` and give the reason and the command to retry.

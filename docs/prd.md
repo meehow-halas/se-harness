@@ -896,9 +896,9 @@ What an agent does with a red project check (tests, lint, typecheck). Every mode
 
 - **Different attempt:** another cause or another change, not the same command again.
 - **Base:** the commit the task branch started from (merge-base with `agents.baseBranch`, or with the target).
-- **Proof:** for `agents.testCommand`, `set-status --pre-existing` produces it (see **Task status and close**). Lint and typecheck are not part of that command: the Implementer proves those by hand on a copy of the base.
+- **Proof:** a run of the same check on a copy of the base; the `open:` item cites that run. The failing tests of both runs are compared: one that does not fail on the base is not proven. For `agents.testCommand` the step also needs `set-status --pre-existing`, which runs the command again on a clean base (see **Task status and close**); lint and typecheck are not part of that command.
 - **No proof possible** (git off, the base cannot be checked out): stop with `BLOCKED:`, at once; in a guarded run it is registered with `--kind other` (see **Run gate**).
-- `interactive`, answer go on: record the same `open:` item. Answer stop: end with `BLOCKED:`.
+- `interactive`, answer go on: record the same `open:` item; only then is `set-status --pre-existing` called. Answer stop: end with `BLOCKED:`; the status does not move.
 - A task with a proven failure on the base is never auto-merged (see **Reviewer**).
 - The expected failure of a reproducing test is not a red check (see **Reproduction before the fix**).
 

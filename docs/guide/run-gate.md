@@ -38,10 +38,12 @@ The agent registers the reason with `run-gate stop <run> …`; the run is then p
 
 | Reason | Command |
 |--------|---------|
-| Something broke and cannot be fixed here | `--blocked "<what stopped>" --evidence "<the failing line>"` |
+| Something broke and cannot be fixed here | `--blocked "<what stopped>" --evidence "<the failing line>" --kind other` |
+| A red check the agent could not fix | `--blocked "<what stopped>" --evidence "<the failing line>" --kind tests`, plus `--attempt "<what was tried>"` three times or `--base-output <file>` |
 | A decision is yours | `--question Q<n> --kind requirement\|design\|technical\|consent --text "<question>"` |
 | Keys run in other sessions (fan-out) | `--handed-off <session>…` |
 
+- `--kind` is required with `--blocked`. A `tests` stop is refused with fewer than three different attempts and no output of the base.
 - In `autonomous` mode no question is allowed; the agent decides and records it.
 - A question about the version is never allowed during a task. The Reviewer sets the version after acceptance.
 - An interrupt (Esc) is never blocked.
@@ -51,7 +53,7 @@ You can always stop yourself: close the host. Runs older than 14 days are cleane
 
 ## Test command
 
-`set-status` runs the project's tests itself before `implemented` and `done`. Set it in `/_setit` (`agents.testCommand`, team setting). `false` means the project has no tests. Until it is set, `set-status` refuses those two steps with `BLOCKED: no test command`. A project updated from 3.4.0 gets the question the next time `/_setit` runs.
+`set-status` runs the project's tests itself before `implemented` and `done`. Set it in `/_setit` (`agents.testCommand`, team setting). `false` means the project has no tests. When the tests are red on the base too, `--pre-existing "<failing test>"` lets the step pass after the script has proved it (see [Red checks](workflow.md#red-checks)); such a task is not merged automatically. Until it is set, `set-status` refuses those two steps with `BLOCKED: no test command`. A project updated from 3.4.0 gets the question the next time `/_setit` runs.
 
 ## Hosts
 

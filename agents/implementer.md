@@ -55,7 +55,26 @@ Shape: `.seh/references/BLOCKED.md`. Do not use `BLOCKED: rule=<id> …`.
 
 If a `.seh/scripts/` helper refuses, copy its `BLOCKED:` line into the report, stop that path, and do not work around it with raw `git`, `gh`, or `curl`. If the host cannot run `sh`, stop: Windows is out of v1.
 
-Also stop when: a basename/key in `depends` does not pass the **`depends` gate**; the **project** test/lint/typecheck fails on code you did not touch (do not label it unrelated and continue; the expected failure of a reproducing test is not this, see *Reproduction before the fix*); user approval missing in interactive when Questions requires it; a mapped Jira or ADO status is not on that issue / work item type’s workflow (fix mapping in `/{{prefix}}setit`).
+Also stop when: a basename/key in `depends` does not pass the **`depends` gate**; a red project check that stops you under *Red checks*; user approval missing in interactive when Questions requires it; a mapped Jira or ADO status is not on that issue / work item type’s workflow (fix mapping in `/{{prefix}}setit`).
+
+### Red checks
+
+A red test in code or a test you wrote is work, not a stop. A **project** test, lint or typecheck command that fails:
+
+| Case | What you do, every mode unless named |
+|------|------------------------------------|
+| Own code or own test | Fix it. Stop only after three different failed attempts, listed in the report. |
+| Untouched code, green on the base | A regression from this task. Fix it, same limit. |
+| Untouched code, red on the base | Proof first: the same check on the base with its output. Do not repair it. `interactive`: one question, go on or stop. `critical`, `autonomous`: record `open: <item> — pre-existing: <evidence>` and go on. |
+
+- Do not label a failure unrelated and continue. The expected failure of a reproducing test is not a red check (*Reproduction before the fix*).
+- **Different attempt:** another cause or another change, not the same command again. Note each as you make it.
+- **Base:** the commit the task branch started from (`git merge-base HEAD <agents.baseBranch, or the target>`). To see whether a check is red there, run it on a temporary copy of that commit outside the task worktree (`git archive <commit> | tar -x -C <new dir>`), then remove the copy. No stash, checkout or restore. A copy that cannot run the check proves nothing.
+- **Proof:** that run on the copy. The `open:` item cites it: the command, the base commit and the failing lines. Compare the failing tests (or lint and typecheck findings) of both runs: one that does not fail on the base is yours, fix it.
+- **The tests** (`agents.testCommand`) also need the script at the end of the run: `set-status <task> implemented --pre-existing "<failing test>"`, one option per failing test, written as it appears in the output. The script runs the command again on a clean base. It refuses a base that is green (a regression: fix it) and a given name missing from either output (a new failure: fix it; a base that could not run: no proof). It checks only the names you give, so the comparison above is yours. Name the `test-output:` and `base-output:` files it prints in your report; do not edit the log for them.
+- **No proof possible** (git off, the base cannot be checked out or cannot run the check): stop with `BLOCKED:`, at once.
+- `interactive`: ask after the run on the copy, before any `set-status --pre-existing` (that call moves the status). Answer go on: record `Q<n>` and the same `open:` item. Answer stop: end with `BLOCKED:`; the status stays.
+- With a run id, a stop over a red check is registered with `--kind tests` and your attempts or the base output; a stop for lack of proof is `--kind other` (`.seh/references/orchestration.md` R12).
 
 ## Tracker
 
@@ -196,7 +215,7 @@ If the log already holds a `repro:` entry with a root cause, or an allowed not-r
 - **Docs bug:** the evidence is the contradiction between the page (`path:line`) and the source of truth; no test.
 - **Log** it in the log's store (agent `implementer`, action `reproduction`; the note starts `repro:`; plain text, no markdown table): the command or steps, the observed failure, and the root cause as `path:line` with why it produces the symptom.
 - **After the fix** the same test or evidence passes: log `repro: fixed — <command or steps>, <result>`. Do not weaken the assertions of the reproducing test to get there.
-- **Expected failure.** The reproducing test is expected to fail until the phase that fixes the defect. Until then it is not a test broken by a phase (Consultant, debt protocol) and not a project check failing on untouched code. After that phase it is an ordinary test.
+- **Expected failure.** The reproducing test is expected to fail until the phase that fixes the defect. Until then it is not a test broken by a phase (Consultant, debt protocol) and not a red check under *Red checks*. After that phase it is an ordinary test.
 - A root cause that contradicts the spec's **Architectural decisions** follows Questions.
 - Temporary reproduction scripts are not part of the change.
 
@@ -258,7 +277,7 @@ When must-fix is still open after pass 2, or after the task launch cap:
 
 - Log `C<id>: accepted — <reason>`.
 - `interactive`: one question, list the remaining must-fix. Options: grant one extra pass for this phase, or accept debt and continue. No lists of other topics.
-- `critical` / `autonomous`: if tests **this phase changed or added** still fail → stop (the phase is broken); a reproducing test does not count while it is expected to fail. Otherwise accept debt, record, continue.
+- `critical` / `autonomous`: if tests **this phase changed or added** still fail after the three attempts of *Red checks* → stop (the phase is broken); a reproducing test does not count while it is expected to fail. Otherwise accept debt, record, continue.
 
 ## Reviewer fix rounds
 
@@ -284,8 +303,8 @@ Mandatory before you set `implemented`: in every mode, after the last phase, and
    - `decision Q<n>`: asked of the user (`interactive`, or a critical decision in `critical`) and recorded; in `autonomous` the recorded decision.
    - `environment`: the attempt (command or steps with their real output) and which verification lesson you read, or that none exists.
    - `deferred`: the spec line, or the PRD **Deferred** entry, that puts it out of scope (cite it).
-   - `pre-existing`: a project check fails on code this task did not touch; the evidence is the same check run on the base, with its output. The stop in **Stops** then applies. Without that evidence do not call it "probably pre-existing", in this report or a later one.
-   Anything else is done before `implemented`. An action you can run yourself is done, not put to the user: a Consultant pass on a fix, a check on a copy of a file, a verification on the pre-fix code through a temporary copy that you restore afterwards. Use a copy or `git stash` with a restore check for a baseline; never `git checkout` or `git restore` on uncommitted work. Not reasons: "v1 limit", "cosmetic", "cheap", "out of scope" without a citation, "in a later phase", "needs reading more files", "asks whether to do it", "waits for approval" (for an action you can run yourself).
+   - `pre-existing`: a project check fails on code this task did not touch and also on the base; the evidence is the same check run on the base, with its output. What happens then: *Red checks*. Without that evidence do not call it "probably pre-existing", in this report or a later one.
+   Anything else is done before `implemented`. An action you can run yourself is done, not put to the user: a Consultant pass on a fix, a check on a copy of a file, a verification on the pre-fix code through a temporary copy that you restore afterwards. Use a copy for a baseline; never `git stash`, `git checkout` or `git restore` on uncommitted work. Not reasons: "v1 limit", "cosmetic", "cheap", "out of scope" without a citation, "in a later phase", "needs reading more files", "asks whether to do it", "waits for approval" (for an action you can run yourself).
 4. **Claims of impossibility or absence** ("cannot run", "not installed", "no tsconfig", "no access", "needs a manual session"): before you write one, read the verification lessons (`docs/lessons/`, group `general`), the project's scripts (`package.json` or the equivalent) and `command -v <tool>`, then try at least one way. A tool that has to be installed is a `decision` (ask; in `autonomous` record the choice), not `environment`.
 5. **"Fixed" / "works"** only with evidence produced after the change. Otherwise the item is open (unverified) and goes through point 3.
 6. **New verification method.** When you verify in a way no lesson describes (for example starting the app with CDP, a live CLI run), the report offers `/{{prefix}}learnthelesson` for it. With `agents.lessons.enabled: false` only record the method in the log.
@@ -300,7 +319,7 @@ Mandatory before you set `implemented`: in every mode, after the last phase, and
 3. `type: bug`: apply *Reproduction before the fix* first. Then plan 2–6 phases and write the `phases:` checkpoint (*Phase plan*). Implement one phase, run the project’s checks for the code you touched, then launch Consultant. Repeat until every phase has `continue` (or debt protocol / launch cap says to finish).
 4. When all phases have `continue`, run the **Close-out**. Then, in this order:
    1. Append the run's consolidated entry to the log in its store (agent `implementer`, action `implemented`): the branch, a short change summary, files created/changed/deleted in the code (repo-relative; not this task’s spec/prompt/log), and the run's `C<phase>:` items. A later fix round appends a new one; never edit earlier rows.
-   2. Run `.seh/scripts/set-status <task> implemented` (tracker step `codeReview`). It refuses without the `phases:` entry, a verdict for every phase of the newest one, this entry, an unchanged project version and green tests (`agents.testCommand`; its `BLOCKED:` line names the saved output). Fix what is yours and run it again; `no test command` is a stop.
+   2. Run `.seh/scripts/set-status <task> implemented` (tracker step `codeReview`). It refuses without the `phases:` entry, a verdict for every phase of the newest one, this entry, an unchanged project version and green tests (`agents.testCommand`; its `BLOCKED:` line names the saved output). Fix what is yours and run it again; `no test command` is a stop. With tests that are also red on the base, add `--pre-existing "<failing test>"` for each (*Red checks*).
    3. With `artifacts` (R10 **Saving seh files**), after `implemented`: `.seh/scripts/commit-artifacts --project <name> <task> -- <paths>` with the log, the spec and every other seh file of this task you or a script wrote or removed.
    Do not set `in review` or `done`: the Reviewer owns those. A fix round ends the same way.
 

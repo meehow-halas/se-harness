@@ -98,9 +98,9 @@ implement MT-01
 1. `/_doit` checks that `MT-01` has a spec and a prompt. If not: `BLOCKED: run /_planit MT-01 first`.
 2. It checks `depends`: every task this one depends on must already be `done`. Otherwise `MT-01` stops, because building on missing code would fail later.
 3. `start-task` creates the worktree and branch `MT-01` from the base branch. Your checkout stays as it is.
-4. The Implementer sets `in progress`, splits the work into 2–6 phases and builds them one by one, without stopping between phases. Only a question or a `BLOCKED:` line ends the run early (a project check failing on code the task did not touch is such a stop).
+4. The Implementer sets `in progress`, splits the work into 2–6 phases and builds them one by one, without stopping between phases. Only a question or a `BLOCKED:` line ends the run early. A red test does not by itself: the agent fixes it, or proves that it was already red on the base ([Red checks](workflow.md#red-checks)).
 5. After each phase the **Consultant** checks code quality on that phase only. Serious findings (`must-fix`) are fixed before the next phase. Smaller ones (`should-fix`) are applied too; one is skipped only when it contradicts the spec, concerns a file the task does not change, or reopens an Architect decision, with that reason and its evidence (a spec line or the file path) in the log. The Implementer first writes its phase plan to the log (`phases:`), and each Consultant verdict there names the fate of every finding.
-6. Before it finishes, the Implementer runs a [close-out](workflow.md#close-out): every requirement and acceptance criterion is met with evidence, or stays an open item with a category and the evidence that category needs: `decision Q<n>` (the question and the recorded answer), `environment` (the attempt with its real output), `deferred` (the spec line or PRD **Deferred** entry), `pre-existing` (the same check run on the base; the run then stops and tells you). "Can't run the app" without a try is not an open item; it is work still to do.
+6. Before it finishes, the Implementer runs a [close-out](workflow.md#close-out): every requirement and acceptance criterion is met with evidence, or stays an open item with a category and the evidence that category needs: `decision Q<n>` (the question and the recorded answer), `environment` (the attempt with its real output), `deferred` (the spec line or PRD **Deferred** entry), `pre-existing` (the same check run on the base; `interactive` asks whether to go on, `critical` and `autonomous` go on). "Can't run the app" without a try is not an open item; it is work still to do.
 7. At the end the status is `implemented`. No review, no code commit, no PR yet. The report lists the open items with their category and evidence, and what was handed off to the Reviewer (the change record). `/_doit` suggests the review as the next step.
 
 Why: implementation and review are different jobs. The Consultant judges *how* the code is written; the Reviewer later judges *whether it matches the spec* and challenges what the Implementer left open.
@@ -128,7 +128,7 @@ review MT-01
 *Answered by `/_checkit`.*
 
 1. The status must be `implemented` (or `in review` on a later round).
-2. The Reviewer sets `in review`, runs the project's tests and typecheck, and compares the code with the spec: each requirement and acceptance criterion, met or not. It also checks the Implementer's close-out: an open item without an allowed category or evidence, a phase of the logged plan without a Consultant verdict, a finding without a fate, or a `should-fix` skipped without an allowed reason or with false evidence. It probes a claim like "cannot run" itself before it accepts it.
+2. The Reviewer sets `in review`, runs the project's tests and typecheck, and compares the code with the spec: each requirement and acceptance criterion, met or not. It also checks the Implementer's close-out: an open item without an allowed category or evidence, a phase of the logged plan without a Consultant verdict, a finding without a fate, or a `should-fix` skipped without an allowed reason or with false evidence. It probes a claim like "cannot run" itself before it accepts it. A test that was already red on the base is not an ❌; a new failure next to it is.
 3. It reports ✅ (matches), ⚠️ (note, nothing to fix) and ❌ (misses the spec or fails the close-out check). Each close-out ❌ comes with its evidence, for example "says the app cannot run: `npm run dev` starts it".
 4. With ❌, the status goes back to `in progress`; ask for `MT-01` to be implemented again to fix those items only.
 5. With no ❌, interactive mode waits for your "accept". Then the Reviewer writes the final review to the log, sets `done`, adds a `CHANGELOG.md` line, commits, pushes and opens the PR, and removes the worktree. (In a [separate seh repo](setup.md#separate-seh-repo), `done` comes after the PR.)
@@ -322,7 +322,8 @@ ship MT-01, MT-02 and MT-03, don't ask me
 3. After your yes it starts one session for `MT-01` and one for `MT-03`. Each runs `/_runit` in `autonomous` mode with auto-merge.
 4. In each session the Reviewer opens the PR and merges it itself.
    - If the base branch moved and the PR conflicts (often just `CHANGELOG.md`), it merges the base in, resolves the conflict, runs the project's tests and docs checks, and tries again, up to 3 times.
-   - A failing check after resolving stops that task with `BLOCKED`: nothing broken is merged.
+   - A failing check after resolving is fixed, or after three attempts stops that task with `BLOCKED`: nothing broken is merged.
+   - A task with a failure that is also on the base is not merged: its PR stays open for you, and tasks that depend on it are not started.
 5. When `MT-01` is merged, `MT-02` starts. Its worktree is cut from the updated base, so it already contains `MT-01`'s code.
 6. At the end `/_shipit` writes a run report to `docs/run-reports/<date>-shipit.md`. It holds what was merged, what stopped and why, the decisions agents took, open warnings, and the next steps for you. It shows a short table in chat and asks nothing.
 
@@ -423,7 +424,7 @@ Every stop is one line, `BLOCKED: <what> — <what to do>`. Common ones:
 | `MT-01 has a PR into <other>, not into <branch> — …` | The task's PR goes into another branch | Ask again naming `<other>`, or bring the code into `<branch>` yourself |
 | `task is already done — the PR is opened` | Nothing left to do for this task | Merge the PR (resolve its conflict first if it has one) |
 | `MT-01 is done but its PR is not merged` (`/_shipit`) | `/_shipit` does not merge PRs it did not open in this run | Merge it, then ask to ship again |
-| `project checks fail after merging …` | Auto-merge found red tests after a conflict | Fix the branch in its worktree, merge the PR |
+| `project checks fail after merging …` | Checks still red after a conflict was resolved and three attempts | Fix the branch in its worktree, merge the PR |
 | `/_shipit needs worktree, commit, push and pr enabled — …` | A [git operation](setup.md#git-operations) is off | Turn all four on in setup (`/_setit`), or use `/_runit` |
 | `tracker config predates 2.0 — run /_setit` | A 1.x tracker config | Run setup; it [migrates](trackers.md#upgrading-from-1x) the config |
 | `the Designer is disabled — enable it in /_setit` | `/_designit` needs the Designer | Turn the Designer on in setup (`/_setit`) |
