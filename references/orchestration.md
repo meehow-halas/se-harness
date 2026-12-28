@@ -155,7 +155,7 @@ A typed `/{{prefix}}runit`, `/{{prefix}}doit` or `/{{prefix}}checkit` may add a 
 - As soon as the task keys are known: `.seh/scripts/run-gate tasks <run> <key>... --mode <mode>`.
 - Every `set-status` of the run takes `--run <run>`; every Implementer and Reviewer launch takes `Run: <run>`. A status changed without it does not complete the run.
 - Before a turn ends short of that status, register why, then print the usual `BLOCKED:` line or question:
-  - a stop (`BLOCKED:`, a failed guard, a usage error, a task that needs nothing): `run-gate stop <run> --blocked "<what stopped>" --evidence "<the failing line>"`;
+  - a stop (`BLOCKED:`, a failed guard, a usage error, a task that needs nothing): `run-gate stop <run> --blocked "<what stopped>" --evidence "<the failing line>" --kind <tests|other>`. `tests` (a red check after the attempts) also needs `--attempt "<what you tried>"` three times, each different, or `--base-output <file>` with the output of the check on the base. Everything else, also a red check with no proof on the base possible, is `other`;
   - a question the mode allows (`autonomous`: none): `run-gate stop <run> --question Q<n> --kind <requirement|design|technical|consent> --text "<question>"`. A question about a version, its level or a release number is kind `version`, which is always refused: the Reviewer sets the version after acceptance, so go on;
   - keys that run in other sessions: `run-gate stop <run> --handed-off <session>...`.
 - When an answer arrives for a paused run: `run-gate resume <run>`.

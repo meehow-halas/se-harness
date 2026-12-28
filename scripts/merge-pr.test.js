@@ -242,3 +242,79 @@ describe("merge-pr --target", () => {
     });
   });
 });
+
+describe("merge-pr with a failure on the base", () => {
+  const { PHASES, accepted, closeOut, setup } = require("../test/task-store");
+  const { writeFile } = require("../test/helpers");
+  const KEY = "031-refunds";
+  const OLD = "suite-old-9x";
+
+  // A done task whose tests are red on the base too, as set-status leaves it.
+  function held(cwd) {
+    const s = setup(cwd, "file", { agents: { testCommand: "if [ -f failing ]; then cat failing; exit 7; fi" } });
+    writeFile(cwd, "failing", `${OLD}\n`);
+    git(cwd, ["add", "failing"]);
+    git(cwd, ["commit", "-q", "-m", "red base"]);
+    assertOk(startTask(cwd, KEY));
+    assertOk(s.run(["in progress"]));
+    s.log(PHASES, closeOut());
+    assertOk(s.run(["implemented", "--pre-existing", OLD]));
+    assertOk(s.run(["in review"]));
+    s.log(PHASES, closeOut(), accepted);
+    assertOk(s.close());
+    assertOk(s.run(["done", "--pre-existing", OLD]));
+    return s;
+  }
+
+  const merge = (cwd, over) => {
+    const { env, logFile } = withGh(cwd, {
+      prs: [pr({ headRefName: KEY, baseRefName: "trunk-q", ...over })],
+    });
+    const result = runScript("merge-pr", [KEY], { cwd, env });
+    return { result, merged: merges(argvLogArgv(logFile)) };
+  };
+
+  test("BLOCKED and no gh pr merge, also from the task worktree", () => {
+    withTempDir((cwd) => {
+      const s = held(cwd);
+      for (const at of [cwd, s.work()]) {
+        const { result, merged } = merge(at);
+        assertBlocked(result, /031-refunds has test failures that exist on trunk-q — review and merge its PR yourself/);
+        assert.deepEqual(merged, []);
+      }
+    });
+  });
+
+  test("an already merged PR stays UNCHANGED", () => {
+    withTempDir((cwd) => {
+      held(cwd);
+      assertUnchanged(merge(cwd, { state: "MERGED" }).result, { state: "merged" });
+    });
+  });
+
+  test("a receipt without the failure merges; an unreadable one does not", () => {
+    withTempDir((cwd) => {
+      const s = held(cwd);
+      const { preExisting, ...rest } = s.receipt();
+      writeFile(cwd, `.seh/local/receipts/${KEY}.json`, JSON.stringify(rest));
+      const { result, merged } = merge(cwd);
+      assertOk(result, { state: "merged" });
+      assert.equal(merged.length, 1);
+      writeFile(cwd, `.seh/local/receipts/${KEY}.json`, "{broken");
+      const broken = merge(cwd);
+      assertBlocked(broken.result, /unreadable/);
+    });
+  });
+
+  test("in a workspace the receipt of the root is read", () => {
+    const { withWorkspace } = require("../test/workspace");
+    withWorkspace(({ root }) => {
+      writeFile(root, ".seh/local/receipts/api/ABC-1.json", '{"preExisting":{"names":["x"]}}');
+      assertOk(runScript("start-task", ["api/ABC-1"], { cwd: root }));
+      const { env, logFile } = withGh(root, { prs: [pr({ baseRefName: "trunk-a" })] });
+      const result = runScript("merge-pr", ["api/ABC-1"], { cwd: root, env });
+      assertBlocked(result, /has test failures that exist on/);
+      assert.deepEqual(merges(argvLogArgv(logFile)), []);
+    });
+  });
+});

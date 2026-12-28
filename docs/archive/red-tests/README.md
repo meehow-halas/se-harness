@@ -6,9 +6,9 @@ Source: conversation 2026-12-28; an `autonomous` `/_doit` run stopped after 6 mi
 ## Stages
 | NN | Stage | Executor | Status | Verification |
 |----|-------|----------|--------|--------------|
-| 01 | PRD: red test rules | mixed | planned | user accepts the PRD diff |
-| 02 | Scripts and tests | agent | planned | `node --test` on the touched `scripts/*.test.js` |
-| 03 | Agents, skills, guide, changelog | agent | planned | `npm test` |
+| 01 | PRD: red test rules | mixed | done | user accepts the PRD diff |
+| 02 | Scripts and tests | agent | done | `node --test` on the touched `scripts/*.test.js` |
+| 03 | Agents, skills, guide, changelog | agent | done | `npm test` |
 
 ## Decisions
 - Q1: `set-status` proves a failure on the base itself: with an explicit option and a red result it runs `agents.testCommand` on a clean base; base green → refused, base red → passes and both outputs are saved; the Reviewer compares the failing tests (an exit code does not show a new failure next to an old one)

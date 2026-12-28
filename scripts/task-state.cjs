@@ -133,7 +133,7 @@ function context(task) {
     }
   }
 
-  const ctx = { task, name, launch, work, art: apart ? store : work, agents, base, gitOn };
+  const ctx = { task, name, common, launch, work, art: apart ? store : work, agents, base, gitOn };
   ctx.receiptFile = path.join(local, "receipts", project, `${name}.json`);
   ctx.testLog = path.join(local, "test-output", project, `${name}.log`);
   try {
@@ -417,18 +417,96 @@ function testCommand(ctx) {
   return command;
 }
 
-function runTests(ctx, command) {
-  if (command === false) return null;
-  fs.mkdirSync(path.dirname(ctx.testLog), { recursive: true });
-  const out = fs.openSync(ctx.testLog, "w");
+// Runs the test command in dir, with its output in log.
+function runCommand(command, dir, log) {
+  fs.mkdirSync(path.dirname(log), { recursive: true });
+  const out = fs.openSync(log, "w");
   const env = { ...process.env };
   delete env.SEH_WS_ROOT;
-  const r = spawnSync("sh", ["-c", command], { cwd: ctx.work, env, stdio: ["ignore", out, out] });
+  const r = spawnSync("sh", ["-c", command], { cwd: dir, env, stdio: ["ignore", out, out] });
   fs.closeSync(out);
-  if (r.status !== 0) {
-    throw new Blocked(`tests failed (exit ${r.status === null ? r.signal : r.status})`, `see ${ctx.testLog}, fix and retry`);
+  return r;
+}
+
+const exitOf = (r) => (r.status === null ? r.signal : r.status);
+
+// { testExit, preExisting }. preExisting only when the named tests fail on the
+// base as well; a red result is otherwise a refusal.
+async function runTests(ctx, command, names, entries) {
+  if (command === false) return { testExit: null };
+  const r = runCommand(command, ctx.work, ctx.testLog);
+  if (r.status === 0) return { testExit: 0 };
+  if (!names.length) {
+    throw new Blocked(`tests failed (exit ${exitOf(r)})`, `see ${ctx.testLog}, fix and retry`);
   }
-  return 0;
+  return { testExit: exitOf(r), preExisting: await proveOnBase(ctx, command, names, entries()) };
+}
+
+function checkNames(names, log, where) {
+  const text = fs.readFileSync(log, "utf8");
+  const missing = names.filter((n) => !text.includes(n));
+  if (missing.length) {
+    throw new Blocked(
+      `${missing.join(", ")} is not in the ${where} output`,
+      `see ${log}; name only tests that fail on the task and on the base`
+    );
+  }
+}
+
+// The commit the task branch started from. The local branch and origin may
+// differ: the newest of their merge-bases is the start.
+function startCommit(ctx, entries) {
+  const found = baseRefs(ctx, entries)
+    .map((ref) => git(ctx.work, "merge-base", "HEAD", ref))
+    .filter(Boolean);
+  const newest = (a) => found.every((b) => git(ctx.work, "merge-base", "--is-ancestor", b, a) !== null);
+  return found.find(newest) || found[0];
+}
+
+// Runs the command on a clean checkout of the base, in a worktree of its own
+// beside the task worktrees. The user's checkouts are not touched.
+async function proveOnBase(ctx, command, names, entries) {
+  if (!ctx.gitOn) {
+    throw new Blocked("git is off, so there is no base to prove the failure on", `see ${ctx.testLog}`);
+  }
+  checkNames(names, ctx.testLog, "task");
+  const from = startCommit(ctx, entries);
+  if (!from) throw new Blocked("the base commit of the task is not found", `check agents.baseBranch; see ${ctx.testLog}`);
+
+  const dir = path.join(ctx.common, "seh-worktrees", `.base-${ctx.name}-${process.pid}`);
+  const log = ctx.testLog.replace(/\.log$/, ".base.log");
+  // Caught, so that an interrupt does not skip the removal below; it refuses
+  // the step after it.
+  const signals = ["SIGINT", "SIGTERM", "SIGHUP"];
+  let caught = null;
+  const note = (signal) => {
+    caught = signal;
+  };
+  signals.forEach((s) => process.on(s, note));
+  let r;
+  try {
+    if (git(ctx.work, "worktree", "add", "--quiet", "--detach", dir, from) === null) {
+      throw new Blocked(`the base ${from} cannot be checked out`, `see git worktree list; see ${ctx.testLog}`);
+    }
+    r = runCommand(command, dir, log);
+  } finally {
+    if (git(ctx.work, "worktree", "remove", "--force", dir) === null) {
+      fs.rmSync(dir, { recursive: true, force: true });
+      git(ctx.work, "worktree", "prune");
+    }
+  }
+  // A signal that came during a synchronous run is delivered only now.
+  await new Promise((resolve) => setTimeout(resolve, 10));
+  signals.forEach((s) => process.removeListener(s, note));
+  const stopped = caught || r.signal;
+  if (stopped) {
+    throw new Blocked(`the test run on the base was stopped by ${stopped}`, "retry set-status");
+  }
+  if (r.status === 0) {
+    throw new Blocked(`the tests pass on the base ${from}`, `the failure is from this task: fix it; see ${ctx.testLog}`);
+  }
+  checkNames(names, log, "base");
+  return { names, base: from, testLog: ctx.testLog, baseLog: log };
 }
 
 function checkClosed(ctx) {
@@ -446,14 +524,30 @@ function checkClosed(ctx) {
   }
 }
 
-function setStatus(args) {
-  const usage = 'usage: set-status <task> "in progress"|implemented|"in review"|done [--run <id>]';
+// The next run overwrites its logs, so what the receipt points to is a copy.
+function keepProof(proof) {
+  const keep = (file, kind) => {
+    const copy = file.replace(/(\.base)?\.log$/, `.proof-${kind}.log`);
+    fs.copyFileSync(file, copy);
+    return copy;
+  };
+  return Object.assign(proof, { testLog: keep(proof.testLog, "task"), baseLog: keep(proof.baseLog, "base") });
+}
+
+async function setStatus(args) {
+  const usage =
+    'usage: set-status <task> "in progress"|implemented|"in review"|done [--run <id>] [--pre-existing <failing test>]...';
   const rest = [];
+  const names = [];
   let run = null;
   for (let i = 0; i < args.length; i++) {
     if (args[i] === "--run") {
       run = args[++i];
       if (!run) throw new Blocked("missing value for --run", usage);
+    } else if (args[i] === "--pre-existing") {
+      const name = args[++i];
+      if (!name || !name.trim()) throw new Blocked("missing value for --pre-existing", usage);
+      names.push(name);
     } else if (args[i].startsWith("-")) {
       throw new Blocked(`unknown option ${args[i]}`, usage);
     } else {
@@ -475,6 +569,9 @@ function setStatus(args) {
 
   const notes = [];
   const needsTests = target === "implemented" || target === "done";
+  if (names.length && !needsTests) {
+    throw new Blocked(`--pre-existing is not used by ${target}`, "pass it with implemented or done");
+  }
   const command = needsTests ? testCommand(ctx) : null;
   let log = null;
   const entries = () => {
@@ -544,7 +641,8 @@ function setStatus(args) {
     notes.push(...found.notes);
   }
   if (target === "implemented") notes.push(...checkVersions(ctx, entries()));
-  const testExit = needsTests ? runTests(ctx, command) : null;
+  const { testExit, preExisting } = needsTests ? await runTests(ctx, command, names, entries) : { testExit: null };
+  if (names.length && !preExisting) notes.push("--pre-existing is not used; the tests did not fail");
   const logHash = crypto.createHash("sha256").update(log === null ? logText(ctx) : log).digest("hex");
 
   // Everything passed: change the status.
@@ -576,6 +674,9 @@ function setStatus(args) {
     versions,
   };
   if (target === "in progress") delete receipt.closed;
+  // A failure on the base stays until a test run is green.
+  if (preExisting) receipt.preExisting = keepProof(preExisting);
+  else if (testExit === 0) delete receipt.preExisting;
   writeAtomic(ctx.receiptFile, `${JSON.stringify(receipt, null, 2)}\n`);
 
   return [
@@ -584,7 +685,10 @@ function setStatus(args) {
     `step: ${target}`,
     `store: ${status.store}`,
     `status: ${value}`,
-    ...(needsTests ? [`tests: ${testExit === null ? "none" : "passed"}`] : []),
+    ...(needsTests ? [`tests: ${preExisting ? "pre-existing" : testExit === null ? "none" : "passed"}`] : []),
+    ...(preExisting
+      ? [`base: ${preExisting.base}`, `test-output: ${preExisting.testLog}`, `base-output: ${preExisting.baseLog}`]
+      : []),
     ...notes.map((n) => `note: ${n}`),
     `receipt: ${ctx.receiptFile}`,
   ];
@@ -697,23 +801,28 @@ function closeTask(args) {
   ];
 }
 
-function main([command, ...args]) {
-  const run = { "set-status": setStatus, "close-task": closeTask }[command];
+// For merge-pr: "yes" when the receipt of the task holds a failure on the base.
+function heldFailure([task]) {
+  // A name set-status refuses has no receipt.
+  if (!/^[A-Za-z0-9][A-Za-z0-9._-]*$/.test(task)) return [];
+  return context(task).receipt.preExisting ? ["yes"] : [];
+}
+
+async function main([command, ...args]) {
+  const run = { "set-status": setStatus, "close-task": closeTask, "pre-existing": heldFailure }[command];
   if (!run) throw new Blocked(`unknown command ${command}`, "use set-status or close-task");
-  process.stdout.write(`${run(args).join("\n")}\n`);
+  process.stdout.write(`${(await run(args)).join("\n")}\n`);
 }
 
 module.exports = { basename, changeOpen, frontmatter, parseLog };
 
 if (require.main === module) {
-  try {
-    main(process.argv.slice(2));
-  } catch (err) {
+  main(process.argv.slice(2)).catch((err) => {
     if (err instanceof Relay || err instanceof Blocked) {
       process.stdout.write(`${err.message}\n`);
     } else {
       process.stdout.write(`BLOCKED: ${err.message} — fix that and retry\n`);
     }
     process.exitCode = 1;
-  }
+  });
 }
