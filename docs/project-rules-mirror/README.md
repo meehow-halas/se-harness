@@ -6,7 +6,7 @@ Source: "a plan for the feature (minor) with _mapit, no code changes"; the team 
 ## Stages
 | NN | Stage | Executor | Status | Verification |
 |----|-------|----------|--------|--------------|
-| 01 | PRD: mirrored project rules | mixed | planned | user accepts the PRD diff |
+| 01 | PRD: mirrored project rules | mixed | in progress | user accepts the PRD diff |
 | 02 | Script and tests | agent | planned | `node --test scripts/rules-mirror.test.js` |
 | 03 | Setup, guide, version | agent | planned | `npm test` |
 
