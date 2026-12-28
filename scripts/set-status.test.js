@@ -19,6 +19,7 @@ const { withWorkspace } = require("../test/workspace");
 const {
   BASE,
   PHASES,
+  accepted,
   STATUSES,
   closeOut,
   rejected,
@@ -26,6 +27,200 @@ const {
   specChange,
 } = require("../test/task-store");
 const { moves, read, refuses, toImplemented } = require("../test/set-status-store");
+
+describe("set-status --pre-existing", () => {
+  // Red when the directory holds `failing`; the output is its content.
+  const SUITE = "if [ -f failing ]; then cat failing; exit 7; fi";
+  const OLD = "suite-old-9x";
+  const flags = (...names) => names.flatMap((n) => ["--pre-existing", n]);
+
+  function commit(cwd, rel, body) {
+    writeFile(cwd, rel, body);
+    git(cwd, ["add", rel]);
+    git(cwd, ["commit", "-q", "-m", `change ${rel}`]);
+  }
+
+  // A task in its worktree, ready for implemented. base: the failure committed
+  // on the base branch before the task started.
+  function started(cwd, { base = `${OLD} fails\n`, testCommand = SUITE, before } = {}) {
+    const s = setup(cwd, "file", { agents: { testCommand } });
+    if (base) commit(cwd, "failing", base);
+    if (before) before(s);
+    const wt = startWorktree(cwd, s.task);
+    assertOk(s.run(["in progress"]));
+    s.log(PHASES, closeOut());
+    return { s, wt };
+  }
+
+  // What must survive any run: no extra worktree, the checkout as it was.
+  function snapshot(cwd) {
+    writeFile(cwd, "mine.txt", "uncommitted\n");
+    const state = () => [
+      git(cwd, ["worktree", "list", "--porcelain"]).stdout,
+      git(cwd, ["status", "--porcelain"]).stdout,
+      git(cwd, ["rev-parse", "HEAD", "--abbrev-ref", "HEAD"]).stdout,
+      git(cwd, ["stash", "list"]).stdout,
+      fs.readFileSync(path.join(cwd, "mine.txt"), "utf8"),
+    ];
+    const first = state();
+    return () => assert.deepEqual(state(), first);
+  }
+
+  test("a failure on both passes, keeps both outputs and stays until a green run", () => {
+    withTempDir((cwd) => {
+      const { s, wt } = started(cwd);
+      const from = git(cwd, ["rev-parse", BASE]).stdout.trim();
+      // The base moves on and is fixed; the proof still runs on the task's start.
+      git(cwd, ["rm", "-q", "failing"]);
+      git(cwd, ["commit", "-q", "-m", "fixed later"]);
+      refuses(s, ["implemented"], /tests failed \(exit 7\)/);
+      const unchanged = snapshot(cwd);
+      const out = assertOk(s.run(["implemented", ...flags(OLD)]), { tests: "pre-existing", status: "built", base: from });
+      unchanged();
+      assert.equal(s.status(), "built");
+      const held = s.receipt().preExisting;
+      assert.deepEqual([held.names, held.base, s.receipt().testExit], [[OLD], from, 7]);
+      assert.equal(out.fields["test-output"], held.testLog);
+      assert.equal(out.fields["base-output"], held.baseLog);
+      assert.notEqual(held.testLog, held.baseLog);
+      for (const file of [held.testLog, held.baseLog]) assert.match(fs.readFileSync(file, "utf8"), new RegExp(OLD));
+
+      assertOk(s.run(["in review"]));
+      assert.deepEqual(s.receipt().preExisting, held);
+      s.log(PHASES, closeOut(), accepted);
+      assertOk(s.close());
+      fs.rmSync(path.join(wt, "failing"));
+      const done = assertOk(s.run(["done", ...flags(OLD)]), { tests: "passed" });
+      assert.match(done.fields.note, /not used/);
+      assert.equal("preExisting" in s.receipt(), false);
+    });
+  });
+
+  test("a later refused run does not overwrite the proof", () => {
+    withTempDir((cwd) => {
+      const { s, wt } = started(cwd);
+      assertOk(s.run(["implemented", ...flags(OLD)]));
+      assertOk(s.run(["in review"]));
+      s.log(PHASES, closeOut(), accepted);
+      assertOk(s.close());
+      const { testLog, baseLog } = s.receipt().preExisting;
+      const proof = () => [testLog, baseLog].map((file) => fs.readFileSync(file, "utf8"));
+      const before = proof();
+      writeFile(wt, "failing", "suite-later-2p fails\n");
+      refuses(s, ["done"], /tests failed/);
+      refuses(s, ["done", ...flags("suite-later-2p")], /not in the base output/);
+      assert.deepEqual(proof(), before);
+    });
+  });
+
+  test("green on the base is refused; status and receipt stay", () => {
+    withTempDir((cwd) => {
+      const { s, wt } = started(cwd, { base: null });
+      writeFile(wt, "failing", `${OLD} fails\n`);
+      const unchanged = snapshot(cwd);
+      refuses(s, ["implemented", ...flags(OLD)], /pass on the base/);
+      unchanged();
+    });
+  });
+
+  test("a name missing in an output is refused", () => {
+    withTempDir((cwd) => {
+      const { s, wt } = started(cwd);
+      writeFile(wt, "failing", `${OLD} fails\nsuite-new-4k fails\n`);
+      const unchanged = snapshot(cwd);
+      refuses(s, ["implemented", ...flags(OLD, "suite-new-4k")], /suite-new-4k is not in the base output/);
+      refuses(s, ["implemented", ...flags("suite-none")], /suite-none is not in the task output/);
+      unchanged();
+    });
+  });
+
+  test("a base that cannot run the tests is refused", () => {
+    withTempDir((cwd) => {
+      // The dependency is in the task worktree only.
+      const testCommand = `if [ -f deps ]; then echo ${OLD}; else echo 'no deps'; fi; exit 3`;
+      const { s, wt } = started(cwd, { base: null, testCommand });
+      writeFile(wt, "deps", "");
+      refuses(s, ["implemented", ...flags(OLD)], /is not in the base output/);
+    });
+  });
+
+  test("a killed base run and a signal to set-status leave no worktree", () => {
+    // The last runner traps the interrupt and exits red, names already printed.
+    const cases = [
+      ["kill -9 $$", /stopped by SIGKILL/],
+      ["kill -TERM $PPID", /stopped by SIGTERM/],
+      ["kill -INT $PPID; exit 130", /stopped by SIGINT/],
+    ];
+    for (const [signal, expected] of cases) {
+      withTempDir((cwd) => {
+        const testCommand = `echo ${OLD}; case "$PWD" in *.base-*) ${signal};; esac; exit 7`;
+        const { s } = started(cwd, { testCommand });
+        const unchanged = snapshot(cwd);
+        refuses(s, ["implemented", ...flags(OLD)], expected);
+        unchanged();
+      });
+    }
+  });
+
+  test("the base of a task with a target is the target", () => {
+    withTempDir((cwd) => {
+      const target = "collect/refunds-7";
+      const s = setup(cwd, "file", { agents: { testCommand: SUITE } });
+      git(cwd, ["checkout", "-q", "-b", target]);
+      commit(cwd, "failing", `${OLD} fails\n`);
+      git(cwd, ["checkout", "-q", BASE]);
+      assertOk(runScript("start-task", [s.task, "--target", target], { cwd }));
+      assertOk(s.run(["in progress"]));
+      s.log({ agent: "implementer", action: "target", items: [`target: ${target}`] }, PHASES, closeOut());
+      assertOk(s.run(["implemented", ...flags(OLD)]), {
+        tests: "pre-existing",
+        base: git(cwd, ["rev-parse", target]).stdout.trim(),
+      });
+    });
+  });
+
+  test("a base branch ahead of origin is the start of the task", () => {
+    withTempDir((cwd) => {
+      const { s } = started(cwd, {
+        base: null,
+        before: () => {
+          git(cwd, ["update-ref", `refs/remotes/origin/${BASE}`, BASE]);
+          commit(cwd, "failing", `${OLD} fails\n`);
+        },
+      });
+      assertOk(s.run(["implemented", ...flags(OLD)]), { base: git(cwd, ["rev-parse", BASE]).stdout.trim() });
+    });
+  });
+
+  test("git off: refused", () => {
+    withTempDir((cwd) => {
+      const s = setup(cwd, "file", { git: false, agents: { testCommand: SUITE } });
+      assertOk(s.run(["in progress"]));
+      s.log(PHASES, closeOut());
+      writeFile(cwd, "failing", `${OLD}\n`);
+      refuses(s, ["implemented", ...flags(OLD)], /git is off/);
+    });
+  });
+
+  test("only implemented and done take it, with a name", () => {
+    withTempDir((cwd) => {
+      const s = setup(cwd, "file");
+      refuses(s, ["in progress", ...flags(OLD)], /not used by in progress/);
+      refuses(s, ["in review", ...flags(OLD)], /not used by in review|cannot go to/);
+      for (const name of ["", "  "]) refuses(s, ["implemented", ...flags(name)], /missing value for --pre-existing/);
+      refuses(s, ["implemented", "--pre-existing"], /missing value for --pre-existing/);
+    });
+  });
+
+  test("in a workspace the option may come before the task", () => {
+    withWorkspace(({ root, api }) => {
+      writeFile(api, "docs/features/005-x.feature.md", "---\nstatus: queued\n---\n");
+      writeFile(api, "docs/prompt/005-x.prompt.md", "# p\n");
+      const result = runScript("set-status", ["--pre-existing", "pkg/suite", "api/005-x", "in progress"], { cwd: root });
+      assertBlocked(result, /not used by in progress/);
+    }, { api: { statuses: STATUSES } });
+  });
+});
 
 describe("set-status, stores", () => {
   test("ADO comments answered newest first are read oldest first", () => {

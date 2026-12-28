@@ -290,7 +290,42 @@ describe("run-gate stop and resume", () => {
     const run = arm(cwd);
     refused(cwd, ["stop", run, "--blocked", "no credentials"], /evidence/);
     assertBlocks(end(cwd));
-    ok(cwd, "stop", run, "--blocked", "no credentials", "--evidence", "HTTP 401");
+    ok(cwd, "stop", run, "--blocked", "no credentials", "--evidence", "HTTP 401", "--kind", "other");
+    assert.equal(end(cwd), null);
+    assert.equal(runState(cwd, run).state, "paused");
+  }));
+
+  const blocked = (run, ...more) => ["stop", run, "--blocked", "red suite", "--evidence", "1 failing", ...more];
+  const attempts = (...list) => list.flatMap((a) => ["--attempt", a]);
+
+  test("--blocked needs a kind; the block hint shows the form", inTask((cwd) => {
+    const run = arm(cwd);
+    refused(cwd, blocked(run), /missing --kind.*tests.*other/);
+    refused(cwd, blocked(run, "--kind", "design"), /unknown kind design/);
+    const reason = end(cwd).reason;
+    assert.match(reason, /--kind tests\|other/);
+    assert.match(reason, /--attempt.*--base-output/);
+    assert.equal(runState(cwd, run).state, "armed");
+  }));
+
+  test("a test stop needs three different attempts or the output of the base", inTask((cwd) => {
+    const run = arm(cwd);
+    const tests = (...more) => blocked(run, "--kind", "tests", ...more);
+    writeFile(cwd, "empty.log", "");
+    refused(cwd, tests(), /--attempt.*--base-output/);
+    refused(cwd, tests(...attempts("fix the assert", "mock the clock")), /2 different attempts/);
+    refused(cwd, tests(...attempts("rerun", "rerun ", " rerun")), /1 different attempts/);
+    refused(cwd, tests("--base-output", "no-such.log"), /no output of the base/);
+    refused(cwd, tests("--base-output", "empty.log"), /no output of the base/);
+    refused(cwd, tests("--base-output", "."), /no output of the base/);
+    assert.equal(runState(cwd, run).state, "armed");
+    ok(cwd, ...tests(...attempts("fix the assert", "mock the clock", "pin the seed")));
+    assert.equal(end(cwd), null);
+    assert.equal(runState(cwd, run).state, "paused");
+
+    ok(cwd, "resume", run);
+    writeFile(cwd, "base.log", "1 failing\n");
+    ok(cwd, ...tests("--base-output", "base.log"));
     assert.equal(end(cwd), null);
     assert.equal(runState(cwd, run).state, "paused");
   }));

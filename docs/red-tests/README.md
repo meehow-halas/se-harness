@@ -7,7 +7,7 @@ Source: conversation 2026-12-28; an `autonomous` `/_doit` run stopped after 6 mi
 | NN | Stage | Executor | Status | Verification |
 |----|-------|----------|--------|--------------|
 | 01 | PRD: red test rules | mixed | done | user accepts the PRD diff |
-| 02 | Scripts and tests | agent | planned | `node --test` on the touched `scripts/*.test.js` |
+| 02 | Scripts and tests | agent | done | `node --test` on the touched `scripts/*.test.js` |
 | 03 | Agents, skills, guide, changelog | agent | planned | `npm test` |
 
 ## Decisions
