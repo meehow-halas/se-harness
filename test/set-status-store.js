@@ -42,6 +42,7 @@ function moves(s, step) {
 function toImplemented(s) {
   moves(s, "in progress");
   s.log(PHASES, closeOut());
+  assertOk(s.gate());
   moves(s, "implemented");
 }
 
@@ -56,7 +57,8 @@ function transitions(kind) {
       moves(s, "in progress");
       assertUnchanged(s.run(["in progress"]), { status: s.expected("in progress") });
       s.log(PHASES, closeOut());
-      assertOk(s.run(["implemented"]), { tests: "passed" });
+      assertOk(s.gate());
+      assertOk(s.run(["implemented"]), { gates: "G1 met" });
       moves(s, "in review");
       assertUnchanged(s.run(["in review"]));
       s.log(PHASES, closeOut(), started, rejected);
@@ -199,58 +201,47 @@ function evidence(kind) {
       moves(s, "done");
     }));
 
-    test("red tests refuse implemented and done and name the saved output", inTask((s) => {
+    test("a red gate refuses implemented and done; its output is saved", inTask((s) => {
       moves(s, "in progress");
       s.log(PHASES, closeOut());
+      refuses(s, ["implemented"], /gate G1 is open — run gate run/);
       writeFile(s.cwd, "red", "");
-      const result = refuses(s, ["implemented"], /tests failed \(exit 7\)/);
-      const log = path.join(fs.realpathSync(s.cwd), ".seh", "local", "test-output", `${s.task}.log`);
-      assert.ok(result.stdout.includes(log), result.stdout);
+      const log = path.join(fs.realpathSync(s.cwd), ".seh", "local", "test-output", `${s.task}.G1.log`);
+      const run = s.gate();
+      assertBlocked(run, /G1 is red \(exit 7\)/);
+      assert.ok(run.stdout.includes(log), run.stdout);
       assert.match(fs.readFileSync(log, "utf8"), /boom-7q/);
+      refuses(s, ["implemented"], /gate G1 is red/);
       fs.rmSync(path.join(s.cwd, "red"));
+      // Back to the code of no run: the red result says nothing about it.
+      refuses(s, ["implemented"], /gate G1 is stale/);
+      assertOk(s.gate());
       moves(s, "implemented");
       moves(s, "in review");
       s.log(PHASES, closeOut(), accepted);
       assertOk(s.close());
       writeFile(s.cwd, "red", "");
-      refuses(s, ["done"], /tests failed \(exit 7\)/);
+      refuses(s, ["done"], /gate G1 is stale/);
     }));
-
-    test("a missing test command refuses, false passes with tests: none", () => {
-      for (const testCommand of [undefined, "", 3]) {
-        withTempDir((cwd) => {
-          const s = setup(cwd, kind, { agents: { testCommand } });
-          moves(s, "in progress");
-          s.log(PHASES, closeOut());
-          refuses(s, ["implemented"], /no test command — run \/\{\{prefix\}\}setit/);
-        });
-      }
-      withTempDir((cwd) => {
-        const s = setup(cwd, kind, { agents: { testCommand: false } });
-        moves(s, "in progress");
-        s.log(PHASES, closeOut());
-        assertOk(s.run(["implemented"]), { tests: "none" });
-        assert.equal(s.receipt().testExit, null);
-      });
-    });
 
     test("in progress needs the spec and the prompt", inTask((s) => {
       fs.rmSync(path.join(s.cwd, s.prompt));
       refuses(s, ["in progress"], /has no prompt/);
     }));
 
-    test("a call from the task worktree writes the receipt in the launch checkout and tests in the worktree", inTask((s) => {
+    test("a call from the task worktree writes the receipt in the launch checkout and runs the gate in the worktree", inTask((s) => {
       const wt = startWorktree(s.cwd, s.task);
       assertOk(s.run(["in progress", "--run", "run-77"], wt));
       s.log(PHASES, closeOut());
+      assertOk(s.gate(wt));
       const parsed = assertOk(s.run(["implemented", "--run", "run-77"], wt));
       assert.equal(parsed.fields.receipt, fs.realpathSync(s.receiptFile));
       assert.equal(fs.existsSync(path.join(wt, ".seh", "local")), false);
       assert.equal(read(wt, "tested-in").trim(), fs.realpathSync(wt));
       const receipt = s.receipt();
       assert.deepEqual(
-        [receipt.task, receipt.step, receipt.store, receipt.run, receipt.testExit],
-        [s.task, "implemented", kind, "run-77", 0]
+        [receipt.task, receipt.step, receipt.store, receipt.run, receipt.gates.G1.state],
+        [s.task, "implemented", kind, "run-77", "met"]
       );
       assert.match(receipt.logHash, /^[0-9a-f]{64}$/);
       assert.ok(!Number.isNaN(Date.parse(receipt.time)));
@@ -260,7 +251,8 @@ function evidence(kind) {
       moves(s, "in review");
       moves(s, "in progress");
       s.log(PHASES, closeOut(), rejected, closeOut());
-      refuses(s, ["implemented"], /tests failed/);
+      assertBlocked(s.gate(), /G1 is red/);
+      refuses(s, ["implemented"], /gate G1 is red/);
     }));
   });
 }

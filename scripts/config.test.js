@@ -160,6 +160,62 @@ describe("config", () => {
   });
 });
 
+describe("agents.gates", () => {
+  const gate = { kind: "command", text: "types", command: "tsc" };
+
+  test("a local time limit wins over the team's; a local always is refused", () => {
+    withTempDir((cwd) => {
+      project(cwd, { gates: { timeLimit: 60, always: [gate] } }, { agents: { gates: { timeLimit: 600 } } });
+      assert.equal(get(cwd, "agents.gates.timeLimit"), "600");
+      assert.deepEqual(JSON.parse(get(cwd, "agents.gates.always")), [gate]);
+      for (const always of [[], [gate]]) {
+        json(cwd, LOCAL, { agents: { gates: { always } } });
+        assertBlocked(config(cwd), /agents\.gates\.always cannot be set locally/);
+      }
+      for (const timeLimit of [0, -1, "600", null]) {
+        json(cwd, LOCAL, { agents: { gates: { timeLimit } } });
+        assertBlocked(config(cwd), /agents\.gates\.timeLimit must be a positive number/);
+      }
+    });
+  });
+
+  test("each invalid shape in the team config is BLOCKED naming the key", () => {
+    withTempDir((cwd) => {
+      project(cwd, {});
+      for (const [gates, key] of [
+        [[], "agents.gates"],
+        [{ timeLimit: 0 }, "agents.gates.timeLimit"],
+        [{ timeLimit: "180" }, "agents.gates.timeLimit"],
+        [{ timeLimit: 2147484 }, "agents.gates.timeLimit"],
+        [{ always: [{ kind: "source", text: "match the design" }] }, "agents.gates.always[0].text"],
+        [{ always: gate }, "agents.gates.always"],
+        [{ always: ["tsc"] }, "agents.gates.always[0]"],
+        [{ always: [gate, { ...gate, kind: "test" }] }, "agents.gates.always[1].kind"],
+        [{ always: [{ ...gate, text: " " }] }, "agents.gates.always[0].text"],
+        [{ always: [{ kind: "command", text: "types" }] }, "agents.gates.always[0].command"],
+        [{ always: [{ ...gate, when: "api" }] }, "agents.gates.always[0].when"],
+      ]) {
+        json(cwd, "harness.config.json", { agents: { baseBranch: "trunk", gates } });
+        const r = config(cwd);
+        assertBlocked(r, /harness\.config\.json: agents\.gates/);
+        assert.ok(r.stdout.includes(`${key} must`), `${key}: ${r.stdout}`);
+      }
+      const valid = [{ kind: "human", text: "wording", when: "ui" }, { kind: "source", text: "docs/api.md", when: "bug" }, gate];
+      json(cwd, "harness.config.json", { agents: { baseBranch: "trunk", gates: { always: valid, timeLimit: 2147483 } } });
+      assert.deepEqual(JSON.parse(get(cwd, "agents.gates.always")), valid);
+    });
+  });
+
+  test("an old config with agents.testCommand still loads", () => {
+    withTempDir((cwd) => {
+      for (const testCommand of ["npm test", false, ""]) {
+        json(cwd, "harness.config.json", { product: "P", agents: { testCommand } });
+        assert.equal(get(cwd, "product"), "P");
+      }
+    });
+  });
+});
+
 describe("local override in git scripts", () => {
   function commit(wt, task) {
     writeFile(wt, "a.txt", "a\n");

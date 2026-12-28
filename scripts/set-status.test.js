@@ -42,13 +42,14 @@ describe("set-status --pre-existing", () => {
 
   // A task in its worktree, ready for implemented. base: the failure committed
   // on the base branch before the task started.
-  function started(cwd, { base = `${OLD} fails\n`, testCommand = SUITE, before } = {}) {
-    const s = setup(cwd, "file", { agents: { testCommand } });
+  function started(cwd, { base = `${OLD} fails\n`, command = SUITE, before } = {}) {
+    const s = setup(cwd, "file", { command });
     if (base) commit(cwd, "failing", base);
     if (before) before(s);
     const wt = startWorktree(cwd, s.task);
     assertOk(s.run(["in progress"]));
     s.log(PHASES, closeOut());
+    s.gate();
     return { s, wt };
   }
 
@@ -73,26 +74,28 @@ describe("set-status --pre-existing", () => {
       // The base moves on and is fixed; the proof still runs on the task's start.
       git(cwd, ["rm", "-q", "failing"]);
       git(cwd, ["commit", "-q", "-m", "fixed later"]);
-      refuses(s, ["implemented"], /tests failed \(exit 7\)/);
+      refuses(s, ["implemented"], /gate G1 is red/);
       const unchanged = snapshot(cwd);
-      const out = assertOk(s.run(["implemented", ...flags(OLD)]), { tests: "pre-existing", status: "built", base: from });
+      const out = assertOk(s.run(["implemented", ...flags(OLD)]), { gates: "G1 pre-existing", status: "built", base: from });
       unchanged();
       assert.equal(s.status(), "built");
-      const held = s.receipt().preExisting;
-      assert.deepEqual([held.names, held.base, s.receipt().testExit], [[OLD], from, 7]);
+      const held = s.receipt().gates.G1.proof;
+      assert.deepEqual([held.names, held.base, s.receipt().gates.G1.exit], [[OLD], from, 7]);
       assert.equal(out.fields["test-output"], held.testLog);
       assert.equal(out.fields["base-output"], held.baseLog);
       assert.notEqual(held.testLog, held.baseLog);
       for (const file of [held.testLog, held.baseLog]) assert.match(fs.readFileSync(file, "utf8"), new RegExp(OLD));
 
       assertOk(s.run(["in review"]));
-      assert.deepEqual(s.receipt().preExisting, held);
+      assert.deepEqual(s.receipt().gates.G1.proof, held);
       s.log(PHASES, closeOut(), accepted);
       assertOk(s.close());
       fs.rmSync(path.join(wt, "failing"));
-      const done = assertOk(s.run(["done", ...flags(OLD)]), { tests: "passed" });
+      refuses(s, ["done", ...flags(OLD)], /gate G1 is stale/);
+      assertOk(s.gate());
+      const done = assertOk(s.run(["done", ...flags(OLD)]), { gates: "G1 met" });
       assert.match(done.fields.note, /not used/);
-      assert.equal("preExisting" in s.receipt(), false);
+      assert.equal("proof" in s.receipt().gates.G1, false);
     });
   });
 
@@ -103,11 +106,13 @@ describe("set-status --pre-existing", () => {
       assertOk(s.run(["in review"]));
       s.log(PHASES, closeOut(), accepted);
       assertOk(s.close());
-      const { testLog, baseLog } = s.receipt().preExisting;
+      const { testLog, baseLog } = s.receipt().gates.G1.proof;
       const proof = () => [testLog, baseLog].map((file) => fs.readFileSync(file, "utf8"));
       const before = proof();
       writeFile(wt, "failing", "suite-later-2p fails\n");
-      refuses(s, ["done"], /tests failed/);
+      refuses(s, ["done"], /gate G1 is stale/);
+      assertBlocked(s.gate(), /G1 is red/);
+      refuses(s, ["done"], /gate G1 is red/);
       refuses(s, ["done", ...flags("suite-later-2p")], /not in the base output/);
       assert.deepEqual(proof(), before);
     });
@@ -117,6 +122,7 @@ describe("set-status --pre-existing", () => {
     withTempDir((cwd) => {
       const { s, wt } = started(cwd, { base: null });
       writeFile(wt, "failing", `${OLD} fails\n`);
+      s.gate();
       const unchanged = snapshot(cwd);
       refuses(s, ["implemented", ...flags(OLD)], /pass on the base/);
       unchanged();
@@ -127,6 +133,7 @@ describe("set-status --pre-existing", () => {
     withTempDir((cwd) => {
       const { s, wt } = started(cwd);
       writeFile(wt, "failing", `${OLD} fails\nsuite-new-4k fails\n`);
+      s.gate();
       const unchanged = snapshot(cwd);
       refuses(s, ["implemented", ...flags(OLD, "suite-new-4k")], /suite-new-4k is not in the base output/);
       refuses(s, ["implemented", ...flags("suite-none")], /suite-none is not in the task output/);
@@ -137,9 +144,10 @@ describe("set-status --pre-existing", () => {
   test("a base that cannot run the tests is refused", () => {
     withTempDir((cwd) => {
       // The dependency is in the task worktree only.
-      const testCommand = `if [ -f deps ]; then echo ${OLD}; else echo 'no deps'; fi; exit 3`;
-      const { s, wt } = started(cwd, { base: null, testCommand });
+      const command = `if [ -f deps ]; then echo ${OLD}; else echo 'no deps'; fi; exit 3`;
+      const { s, wt } = started(cwd, { base: null, command });
       writeFile(wt, "deps", "");
+      s.gate();
       refuses(s, ["implemented", ...flags(OLD)], /is not in the base output/);
     });
   });
@@ -153,8 +161,8 @@ describe("set-status --pre-existing", () => {
     ];
     for (const [signal, expected] of cases) {
       withTempDir((cwd) => {
-        const testCommand = `echo ${OLD}; case "$PWD" in *.base-*) ${signal};; esac; exit 7`;
-        const { s } = started(cwd, { testCommand });
+        const command = `echo ${OLD}; case "$PWD" in *.base-*) ${signal};; esac; exit 7`;
+        const { s } = started(cwd, { command });
         const unchanged = snapshot(cwd);
         refuses(s, ["implemented", ...flags(OLD)], expected);
         unchanged();
@@ -165,15 +173,16 @@ describe("set-status --pre-existing", () => {
   test("the base of a task with a target is the target", () => {
     withTempDir((cwd) => {
       const target = "collect/refunds-7";
-      const s = setup(cwd, "file", { agents: { testCommand: SUITE } });
+      const s = setup(cwd, "file", { command: SUITE });
       git(cwd, ["checkout", "-q", "-b", target]);
       commit(cwd, "failing", `${OLD} fails\n`);
       git(cwd, ["checkout", "-q", BASE]);
       assertOk(runScript("start-task", [s.task, "--target", target], { cwd }));
       assertOk(s.run(["in progress"]));
       s.log({ agent: "implementer", action: "target", items: [`target: ${target}`] }, PHASES, closeOut());
+      assertBlocked(s.gate(), /G1 is red/);
       assertOk(s.run(["implemented", ...flags(OLD)]), {
-        tests: "pre-existing",
+        gates: "G1 pre-existing",
         base: git(cwd, ["rev-parse", target]).stdout.trim(),
       });
     });
@@ -194,10 +203,11 @@ describe("set-status --pre-existing", () => {
 
   test("git off: refused", () => {
     withTempDir((cwd) => {
-      const s = setup(cwd, "file", { git: false, agents: { testCommand: SUITE } });
+      const s = setup(cwd, "file", { git: false, command: SUITE });
       assertOk(s.run(["in progress"]));
       s.log(PHASES, closeOut());
       writeFile(cwd, "failing", `${OLD}\n`);
+      assertBlocked(s.gate(), /G1 is red/);
       refuses(s, ["implemented", ...flags(OLD)], /git is off/);
     });
   });
@@ -228,6 +238,7 @@ describe("set-status, stores", () => {
       const s = setup(cwd, "ado");
       moves(s, "in progress");
       s.log(PHASES, closeOut());
+      assertOk(s.gate());
       moves(s, "implemented");
       moves(s, "in review");
       // Newest first, as dated: phases, close-out, then the rejection.
@@ -249,6 +260,7 @@ describe("set-status, stores", () => {
         assert.equal(s.status(), "Q Queued");
         assert.equal(s.receipt().step, "in progress");
         s.log(PHASES, closeOut());
+        assertOk(s.gate());
         assertOk(s.run(["implemented"]), { status: "Q Built" });
       });
     }
@@ -356,7 +368,8 @@ const KNOWN = [
 
 // The files are committed on the base, then the task starts.
 function versionTask(cwd, files, options) {
-  const s = setup(cwd, "file", { agents: { testCommand: false }, ...options });
+  const s = setup(cwd, "file", options);
+  writeFile(cwd, s.spec, `${s.specText("queued")}\n## Gates\n\n- none — nothing to run\n`);
   for (const [rel, body] of Object.entries(files)) writeFile(cwd, rel, body);
   if (options?.git !== false) {
     git(cwd, ["add", ...Object.keys(files)]);

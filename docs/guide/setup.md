@@ -255,7 +255,7 @@ Create the root, put the project repos in subdirectories, run `seh install` ther
 What differs from the steps above:
 
 - One question for the whole seh repo: `commit` and `push` of SE Harness files, both on by default. `commit` off turns `push` off too. They are independent of `agents.git`, which is about project repos. Without `origin` in the seh repo, commits stay local; add one yourself to start pushing.
-- Shared values (harnesses, role models, content language, git operations, change record, an optional project rule) are asked once. Each project is asked its base branch, test command, packs and PRD, then one question: what differs in it.
+- Shared values (harnesses, role models, content language, git operations, change record, an optional project rule) are asked once. Each project is asked its base branch, packs and PRD, then one question: what differs in it.
 - The tracker is asked after the files are generated: once for the team, then each other project uses the same one, another or none.
 - The registry gets `artifacts` (`dir` defaults to `projects`; setup does not ask about it):
 
@@ -354,6 +354,21 @@ Change `commit` or `push` only by asking. Adding a project also adds its two ign
 - Codex was not run: search and writes under a project's `.git/` are not promised.
 
 How the work goes: [Separate seh repo in a workspace](workflow.md#separate-seh-repo).
+
+## Gates
+
+Each task names its own checks ([gates](workflow.md#gates)), so setup asks for none. A project may add **standing gates** that apply to every task, or only to `ui` or `bug` tasks; the default is none. Ask `/_setit`, or edit `harness.config.json`:
+
+```json
+"agents": {
+  "gates": {
+    "timeLimit": 180,
+    "always": [{ "kind": "command", "text": "the types check", "command": "npm run typecheck", "when": "ui" }]
+  }
+}
+```
+
+The command above is only an example: use your project's own. `timeLimit` is in seconds; it depends on the machine, so you may also set it in `harness.config.local.json`. A standing gate counts toward the three gates of a task.
 
 ## Uninstall
 

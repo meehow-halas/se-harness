@@ -2,10 +2,15 @@
 
 All notable changes to `se-harness` (`seh`). Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions: [Semantic Versioning](https://semver.org/).
 
-## [4.0.0] - 2026-12-23
+## [5.0.0] - 2026-12-28
 
 ### Added
 
+- Specs name their own checks: the Architect writes at most three gates (`command`, `source`, `human`) and you approve them with the spec. A design link becomes a `source` gate that the Implementer reads before coding that view; the Designer writes no value the design holds. A design file keeps its source links.
+- File format: a spec may have a `## Gates` section: `- G<n> command|source|human: <text>` lines, or `- none — <reason>`. A spec without it counts as one `command` gate `G1`. A project's standing gates are `agents.gates.always` (`kind`, `text`, `command`, `when`), with the ids `P1`, `P2`, …; `agents.gates.timeLimit` is in seconds (default 180).
+- File format: `agents.testCommand` is removed (an old one is ignored until `/<prefix>setit` removes it) and `agents.gates.always` / `agents.gates.timeLimit` are new. With a separate seh repo the `always` lists of the shared and the project file are added, shared first; `timeLimit` overrides, also from the local files; a local `always` is `BLOCKED:`. A wrong shape of either key is `BLOCKED:` naming the key.
+- File format: the task receipt holds `gates`, keyed by id: `kind`, `hash` of the gate, `state`, `time`, and by kind `command`, `tree` (state of the code), `exit`, `log`, `items`, `words`, `reason`; `proof` holds a failure on the base. It replaces `testExit` and `preExisting`.
+- `.seh/scripts/gate list|run|read|accept|waive|unmet <task>`: shows, checks and records the gates. `run` runs the command once per state of the code, ends its process group at the time limit, and holds a lock so that one gate command runs at a time on a machine.
 - File format: separate artifacts repo, `.seh/scripts/rules-mirror [--root <dir>]` writes `mirror-<project>-<path-slug><rulesExt>` into every `rulesDir` of the workspace root, one per rule file of a registered project: globs prefixed with the project directory, or the package that holds a nested rule directory (none: all of it), a body that points at the source, no copied text. It removes mirrors without a source, keeps those of a project whose directory is missing, lists them in the seh-managed `AGENTS.md` section and writes nothing in a project. `lessons-render` and `rules-section` keep those entries. `/<prefix>setit` runs it in a separate seh repo on every run, `/<prefix>moveit` deletes the mirrors with the last project, and the setup guide describes it. `commit-artifacts` accepts `mirror-*` rules and takes, with the root `AGENTS.md`, every change of them.
 - `.seh/scripts/move-artifacts plan|copy|clean <project dir> <artifacts dir>`: finds, copies and removes the seh files of a project that moves to a separate seh repo. `plan` is read-only and lists the files, open and unknown tasks, unsure and remaining files, generated files, warnings and the next step. `copy` writes only the destination and a record under `.seh/local/move/`; `clean` removes nothing while a copy differs from its source, takes out recognised generated files and seh lines, leaves the user's files, and can be run again after it stopped (`--keep-prd`, `--with-old`, `--closed <task>`). A clone that pulled a move moves only its ignored credentials, and removes `.seh/local/` and the untracked agents that match the agent templates of the root's `.seh/`, also once the pulled `.gitignore` no longer lists them; other agent files stay and are listed. Credentials are never printed.
 - `move-artifacts … <artifacts dir> <project dir> --to project` (`plan`, `copy`, `clean`, `finish`): moves a project back out of the seh repo. `copy` writes the team's two config files composed as the project's `harness.config.json`, the documents, the credentials and, only into a gap, `CHANGELOG.md`, and adds the local file names to the project's `.gitignore`; `finish` writes the user's `harness.config.local.json` once the project has left the registry. Uncommitted files of the project in the seh repo, an outdated seh repo, open tasks and conflicts are `BLOCKED:`. `plan` also lists `mentions:` of the artifacts path. A clone of a returned project gets only its ignored files.
@@ -21,11 +26,14 @@ All notable changes to `se-harness` (`seh`). Format: [Keep a Changelog](https://
 - Separate artifacts repo: the `BLOCKED:` for a missing `agents.baseBranch` names `harness.config.project.json`, the file the key belongs to.
 - File format: with `artifacts`, a project's config is `harness.config.project.json` (formerly a full `harness.config.json` in its artifacts dir, now not read) over the shared root `harness.config.json`, then `harness.config.local.json`, then `harness.config.project.local.json`. Keys, places and merging: `references/harness.config.md`, **Shared config**.
 - Change round: a correction to a task in `implemented` or `in review` goes through `/<prefix>planit` (spec plus a `spec change:` log row) or `/<prefix>designit` (`ux change:`), and `/<prefix>doit` / `/<prefix>runit` then build only that change.
-- `set-status <task> implemented|done --pre-existing "<failing test>"` (repeatable): when the tests are red, the script runs `agents.testCommand` on a clean base in a temporary worktree and passes only if the base is red too and every named test is in both outputs; it prints `tests: pre-existing`, keeps both outputs and records the failure in the receipt until a green run. `merge-pr` refuses such a task.
+- `set-status <task> implemented|done --pre-existing "<failing test>"` (repeatable): for a `red` command gate, the script runs the gate's command on a clean base in a temporary worktree and passes only if the base is red too and a named test of that gate is in both outputs; it keeps both outputs and records the failure in the receipt until a green run of the gate. `merge-pr` refuses such a task.
 - `run-gate stop --blocked` takes `--kind tests|other`, `--attempt <text>` and `--base-output <file>`.
 
 ### Changed
 
+- Implementer: checks that every gate can be checked before coding, runs only the narrowest check of what it changed, and runs each command gate once at the end. Reviewer: judges the gate results, runs only stale gates, and lists `human` gates in the acceptance question. An `unmet` gate is named in the PR, which is never auto-merged.
+- `/<prefix>doit`, `/<prefix>runit`, `/<prefix>shipit` and `/<prefix>checkit` report each gate with its state. The orchestration contract has the shared gate rules (R13).
+- `set-status implemented|done` checks the gates of the task instead of running a test command, and prints `gates:` instead of `tests:`. `done` accepts an `unmet` gate only when git and the `worktree`, `commit`, `push` and `pr` operations are on. `merge-pr` refuses a task with an `unmet` gate.
 - A red test, lint or typecheck no longer stops a run at once. Code or tests of the task, and regressions, are fixed; a stop comes after three different attempts. A failure that is already on the base is not repaired: `interactive` asks whether to go on, `critical` and `autonomous` go on, the Reviewer compares the failing tests, and the task ends with an open PR that names the failure, also under `/<prefix>shipit` (its dependents are not started).
 - `run-gate stop --blocked` requires `--kind`; a `tests` stop needs three different attempts or the output of the base.
 - `/<prefix>setit` offers `/<prefix>moveit` for a project that has a `harness.config.json`, also one with its own `.seh/`, with one start screen for `git init`, `commit` / `push` and the move; writes the ignore lines before the registry, also for a project left out of the move; switches a workspace with files in the projects to a separate seh repo (formerly refused); finishes a started move first; and, when the old configs answer everything, asks one table question instead of the interview.
@@ -36,8 +44,15 @@ All notable changes to `se-harness` (`seh`). Format: [Keep a Changelog](https://
 - The run gate names the Implementer, not the Reviewer, as the next stage for a task with an open change in its log file (a log kept on a tracker is not read).
 - `jira`, `ado` and `set-status` start about two thirds fewer processes per call, and other scripts start fewer too: the search for the workspace root no longer runs `dirname` for every parent directory.
 
+### Removed
+
+- `set-status` no longer reads or runs `agents.testCommand`.
+- Agents no longer run a project's test suite, typecheck or lint as a matter of course, and do not start the app or take screenshots to check a design unless the spec asks. The Reviewer runs no tests of its own.
+- The run gate guide no longer has a test command section.
+
 ### Fixed
 
+- Gates: a change in `docs/tests/`, `docs/brainstorm/`, `docs/run-reports/` or `docs/lessons/` no longer makes a command gate `stale`.
 - `move-artifacts` and `/<prefix>moveit`: a `lesson-*` rule file that no lesson in `docs/lessons/` renders is listed as unsure and stays. It was removed as a generated file, with no copy anywhere.
 - An unreadable `seh.workspace.json` in a git repository is `BLOCKED:` for `config` and the scripts that read it; before, the repository was silently treated as a single project.
 - Separate artifacts repo: a merged `pr-state` answer prints `delivered: yes|no`, so a Reviewer run after a hand merge marks a task `done` only when the pull request holds all of its work. A task left closed but not `done` can be reviewed or changed again, and `/<prefix>shipit` does not count it as finished.

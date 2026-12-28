@@ -111,7 +111,7 @@ Exactly six product agents. Brainstorm members are not agents and are not `@`-ad
 
 | Agent | Job | Must not |
 |-------|-----|----------|
-| **Architect** | Spec + prompt + first log row, each on the tracker or in repo files per [write action](trackers.md#write-actions). Status stays `todo`. Read-only on application code. No worktrees. | Write app code; git; a file-by-file recipe |
+| **Architect** | Spec + prompt + first log row, each on the tracker or in repo files per [write action](trackers.md#write-actions). Status stays `todo`. Read-only on application code. No worktrees. Writes the [gates](#gates). | Write app code; git; a file-by-file recipe |
 | **Designer** | Only for a spec with `ui: true` when `agents.designer.enabled` is `true`. Adds the **UX/UI decisions** section and `UX:` acceptance criteria to the spec, plus `D<n>` log rows. Same modes as the Architect. Through `/_designit`: changes these parts of an unfinished task's spec when your request is about its UI (log row `ux change:`); otherwise writes one design file `docs/designs/<slug>.design.md` instead, with no tracker. Reads `docs/designs/ux-conventions.md` when it exists: it wins over the generic WCAG / HIG baseline in what it describes. `/_designit` "learn conventions" writes that file (about 50 rules with `path:line` evidence; `draft` → `ready`; deviations from `ux-a11y` only after you accept them). Read-only on application code; status unchanged. | Change requirements or Architect decisions; write app code; git |
 | **Critic** | Fresh-eyes review of the Designer's draft (design file, or a spec's UX section), launched by `/_designit` and `/_planit`, never by the Designer. Positives and `must` / `should` / `nit` findings with evidence, `VERDICT: ready \| revise`. On `revise` the Designer revises once; an open `must` keeps a design file `draft`. Reads no Designer log or conversation. | Edit any file; talk to the user; git; tracker |
 | **Implementer** | Implements the spec (`feature` or `bug`; a bug is reproduced before the fix). Own 2–6 phase plan. After each phase, launches Consultant, without stopping between phases. Before `implemented`, runs a close-out: every requirement met with evidence, or an open item in an allowed category. Calls `.seh/scripts/start-task` (worktree; does not switch your checkout; skipped with `worktree` off). Works under `Worktree:`. | Edit `CHANGELOG.md`; open the PR; invent architecture past Questions |
@@ -154,7 +154,7 @@ A wrong result on valid input is `must-fix`, also for rare input. "Acceptable fo
 
 #### Close-out
 
-Before `implemented` (in every mode, and again after every Reviewer fix round) the Implementer walks every requirement and acceptance criterion of the spec. Each one is `met`, with evidence produced after the last change (a test name, a command with its output, a measurement), or it stays an **open item** in one of four categories:
+Before `implemented` (in every mode, and again after every Reviewer fix round) the Implementer runs the command of each `command` [gate](#gates), and walks every requirement and acceptance criterion of the spec. Each one is `met`, with evidence produced after the last change (a test name, a command with its output, a measurement), or it stays an **open item** in one of four categories:
 
 | Category | Evidence |
 |----------|----------|
@@ -167,7 +167,7 @@ Anything else is done before `implemented`. "Cosmetic", "v1 limit", "in a later 
 
 #### Red checks
 
-A red test, lint or typecheck does not end a run at once. A red test in code or a test the agent wrote is work, not a stop.
+A red [gate](#gates) or check does not end a run at once. A red test in code or a test the agent wrote is work, not a stop.
 
 | Case | What happens, every mode unless named |
 |------|---------------------------------------|
@@ -175,7 +175,7 @@ A red test, lint or typecheck does not end a run at once. A red test in code or 
 | Untouched code, green on the base | A regression from the task. The agent fixes it, same limit. |
 | Untouched code, red on the base | Proof first: the same check on the base with its output. No repair. `interactive`: one question, go on or stop. `critical`, `autonomous`: recorded as an open item (`pre-existing`), and the run goes on. |
 
-The base is the commit the task branch started from. The agent runs the check on a copy of the base and compares the failing tests of both runs. For tests, `set-status --pre-existing "<failing test>"` confirms it: it runs the test command on a clean base in a temporary worktree and refuses when the base is green or a named test is missing from either output. Your checkout is not touched. With no proof possible (git off, the base cannot run the check) the run stops.
+The base is the commit the task branch started from. The agent runs the check on a copy of the base and compares the failing tests of both runs. For a `command` gate, `set-status --pre-existing "<failing test>"` confirms it: it runs the gate's command on a clean base in a temporary worktree and refuses when the base is green or a named test is missing from either output. Your checkout is not touched. With no proof possible (git off, the base cannot run the check) the run stops.
 
 A task with a failure on the base is never merged automatically: the PR stays open, names the failure, and you merge it.
 
@@ -187,11 +187,11 @@ When the defect cannot be reproduced: `interactive` asks for data or your consen
 
 ### Reviewer
 
-A different axis from Consultant: **does this match the spec** (requirements + acceptance criteria), not how the code is written. It does not judge the content of a Consultant `should-fix`, only that each one was applied or skipped with an allowed reason and true evidence. Leftover `must-fix` may be ❌ only when it actually misses an acceptance criterion. For a bug it also checks the `repro:` entries and runs the reproducing test on the task branch; missing or unconvincing evidence is ❌, an allowed not-reproduced fix is ⚠️.
+A different axis from Consultant: **does this match the spec** (requirements + acceptance criteria), not how the code is written. It does not judge the content of a Consultant `should-fix`, only that each one was applied or skipped with an allowed reason and true evidence. Leftover `must-fix` may be ❌ only when it actually misses an acceptance criterion. For a bug it also checks the `repro:` entries and the gate result that holds the reproducing test; missing or unconvincing evidence is ❌, an allowed not-reproduced fix is ⚠️.
 
-The Reviewer is also the **challenger** of the close-out. It runs the project's test and typecheck scripts in every round (in a docs task also the docs build, prose lint and link check); a red check follows [Red checks](#red-checks): a failure proven on the base is not an ❌, and for tests the Reviewer compares both outputs, so a new failure next to an old one is ❌. It gives ❌ (a fix round) when an open item has no allowed category or lacks the evidence its category needs, when a requirement is neither met with evidence nor an open item, when there is no `phases:` entry or a phase of the logged plan has no Consultant verdict, when a finding has no fate or the numbering has a gap, or when a `should-fix` was skipped without an allowed reason, or with false evidence (a spec line that does not say it, or a file the task changed). The log cannot show a skipped last finding of a phase. Before the verdict it probes a claim cheaply (`command -v`, the project's scripts, the verification lessons); a disproved claim is ❌ with that evidence, for example "says X cannot run: `<command>` shows it is available". The `/_doit` report shows the status, the Consultant verdict per phase, the open items with category and evidence (an item without them is shown marked so), and what was handed off; `/_checkit` and `/_runit` list each of these ❌ with its evidence, and `/_runit` also lists the open items with the Reviewer's verdict on each.
+The Reviewer is also the **challenger** of the close-out. It runs no tests of its own: it reads the [gate](#gates) results, checks that each command covers its criteria and each source was noted, and runs again only a gate that went stale; a red one follows [Red checks](#red-checks): a failure proven on the base is not an ❌, and the Reviewer compares both outputs, so a new failure next to an old one is ❌. It gives ❌ (a fix round) when an open item has no allowed category or lacks the evidence its category needs, when a requirement is neither met with evidence nor an open item, when there is no `phases:` entry or a phase of the logged plan has no Consultant verdict, when a finding has no fate or the numbering has a gap, or when a `should-fix` was skipped without an allowed reason, or with false evidence (a spec line that does not say it, or a file the task changed). The log cannot show a skipped last finding of a phase. Before the verdict it probes a claim cheaply (`command -v`, the project's scripts, the verification lessons); a disproved claim is ❌ with that evidence, for example "says X cannot run: `<command>` shows it is available". The `/_doit`, `/_runit` and `/_shipit` reports list each gate with its state. The `/_doit` report shows the status, the Consultant verdict per phase, the open items with category and evidence (an item without them is shown marked so), and what was handed off; `/_checkit` and `/_runit` list each of these ❌ with its evidence, and `/_runit` also lists the open items with the Reviewer's verdict on each.
 
-The Reviewer starts from `implemented` (or from `in review` on a later round without a fix in between) and sets `in review`. ❌ sets `in progress` and sends those items back to the Implementer, who sets `implemented` again. After acceptance: changelog (when on), `done`, then commit, push, PR from the worktree (those [enabled](setup.md#git-operations); with `status` on, the tracker moves to `done` after them); `return-to-base` removes that worktree. You merge on GitHub, except in `/_shipit`, where the Reviewer merges (not a task with a [failure on the base](#red-checks)); on a conflict it merges the base in, resolves it, runs the project's checks, and retries (at most 3 attempts). Max three Reviewer rounds.
+The Reviewer starts from `implemented` (or from `in review` on a later round without a fix in between) and sets `in review`. ❌ sets `in progress` and sends those items back to the Implementer, who sets `implemented` again. After acceptance: changelog (when on), `done`, then commit, push, PR from the worktree (those [enabled](setup.md#git-operations); with `status` on, the tracker moves to `done` after them); `return-to-base` removes that worktree. You merge on GitHub, except in `/_shipit`, where the Reviewer merges (not a task with a [failure on the base](#red-checks)); on a conflict it merges the base in, resolves it, runs the stale gates again, and retries (at most 3 attempts). Max three Reviewer rounds.
 
 **Change round.** A correction after the implementation goes through `/_planit` (or `/_designit` for the UI): the spec changes, the log gets a `spec change:` or `ux change:` row and the status stays. `/_doit` then builds only that change (`implemented` again); `/_runit` also reviews it. The three-round limit starts over. Without such a row `/_doit` refuses to re-implement. A `done` task takes no change: plan a new task.
 
@@ -237,6 +237,45 @@ One task has the same basename on all its files (example `001-feature-example-na
 - When a worktree starts, the three task files move into it and live on the task branch from then on ([Worktrees](worktrees.md)). In a [separate seh repo](#separate-seh-repo) they stay in `projects/<name>/`.
 - The status strings in the spec come from `agents.statuses` in config ([Statuses](trackers.md#statuses)).
 
+## Gates
+
+A task names its own checks. The Architect writes them in the spec, under `## Gates`, and you approve them with the spec. There is no project-wide test command.
+
+| Kind | Met when |
+|------|----------|
+| `command` | a command picked for this task exits 0, on the current files |
+| `source` | the agent read every linked original before building from it, and noted what it took |
+| `human` | a person accepted it, in their own words |
+
+A software task, for example:
+
+```markdown
+## Gates
+
+- G1 command: the tests of the Active Events tile pass
+- G2 source: tile layout, https://www.figma.com/design/…?node-id=536-7707
+```
+
+A task with no code, for example a customer leaflet:
+
+```markdown
+## Gates
+
+- G1 source: tone and terms, `docs/style-guide.md`
+- G2 human: legal accepts the consent text
+```
+
+At most three gates, a project's [standing gates](setup.md#gates) included. A task with nothing to check says `- none — <reason>`. A spec without the section (written before 5.0.0) has one `command` gate for the change.
+
+- **Only the narrow check.** While it works, an agent runs the smallest check of what it just changed, and none if the tool cannot narrow it. It does not run your whole test suite; that is for CI, or for when you ask.
+- **Design.** A design you give is the original. The agent reads the linked node before it builds that view. It does not start the app or take screenshots to compare, unless the spec asks.
+- **Once per state of the code.** A passed command is not run again until the code changes. The Reviewer runs no tests of its own, only gates whose result went stale.
+- **Time limit.** 180 seconds by default ([`agents.gates.timeLimit`](setup.md#gates)). At the limit the command and its process group are killed. Processes that left the group, such as Docker containers or a build daemon like the Nx daemon, keep running: stop them yourself. Gate commands run one at a time on a machine, with a lower priority.
+- **A gate that cannot be checked** is found before coding. You are asked to help, waive it or go on without it (`autonomous`: nothing is asked). Only a person can waive a gate. A task with an unmet gate is never merged automatically: its PR stays open and names the gate. Without a PR the task stays `in review` until you meet or waive the gate.
+- **What it does not prove.** A passed gate shows that a command ran or that a source was noted, not that the source was read carefully. A regression elsewhere is found by CI or a full run you ask for.
+
+Every mode has the same rules and limits.
+
 ## When a run stops
 
 A run you typed (`/_runit`, `/_doit`, `/_checkit`) also cannot end before its status unless a script registered why: [Run gate](run-gate.md).
@@ -255,7 +294,7 @@ Common `BLOCKED:` causes:
 | `.seh/VERSION` does not match `seh.generatedFrom` | Run `/_setit`; to force it, see [Force a reinstall](setup.md#force-a-reinstall-when-the-version-did-not-change). |
 | Open blocker task (`depends` gate) | Finish the task it depends on first. `/_runit` stops after the Architect, before the worktree is created. |
 | Dirty task worktree when the worktree must be removed | Commit or discard the changes in that worktree yourself, then ask again ([Worktrees](worktrees.md)). |
-| A test, lint or typecheck still red after three attempts | Read the attempts in the report and fix it, or say how, then ask again. |
+| A gate or check still red after three attempts | Read the attempts in the report and fix it, or say how, then ask again. |
 | A red check with no proof on the base possible | Turn git on, or make the check runnable on a clean checkout of the base (for example its dependencies), or fix it on the base branch first. |
 | Tracker comment or log with a markdown table | Remove the table, or put it in a code fence. The write is refused even with `--user-request`. |
 | `<task> targets <branch>` (launch target differs from the logged one) | Run again with the logged branch, or without a branch. |

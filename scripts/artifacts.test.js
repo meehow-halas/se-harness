@@ -22,7 +22,7 @@ const { ARTIFACTS, BASES, DIRS, repoState, withArtifacts, writeConfig, writeProj
 
 const TASK = "001-login";
 const STATUSES = { todo: "queued", "in progress": "building", implemented: "built", "in review": "checking", done: "shipped" };
-const AGENTS = { api: { statuses: STATUSES, testCommand: "test -f src.js" } };
+const AGENTS = { api: { statuses: STATUSES } };
 const SPEC = `docs/features/${TASK}.feature.md`;
 const PROMPT = `docs/prompt/${TASK}.prompt.md`;
 const LOG = `docs/feature-log/${TASK}.log.md`;
@@ -133,7 +133,9 @@ describe("artifacts: one task from start to return", () => {
       assertOk(run("set-status", [...at, "in progress"]));
       log(art.api, PLAN, CLOSE_OUT);
       // From inside the worktree, with no flags.
-      assertOk(run("set-status", [TASK, "implemented"], wt), { tests: "passed" });
+      // The spec is in the artifacts dir, the command runs in the worktree.
+      assertOk(run("gate", ["run", TASK, "G1", "--command", "test -f src.js"], wt));
+      assertOk(run("set-status", [TASK, "implemented"], wt), { gates: "G1 met" });
       assertOk(run("set-status", [...at, "in review"]));
       log(art.api, PLAN, CLOSE_OUT, ACCEPTED);
       const closed = assertOk(run("close-task", [...at, "--text", "add login"]));

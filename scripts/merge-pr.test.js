@@ -251,13 +251,14 @@ describe("merge-pr with a failure on the base", () => {
 
   // A done task whose tests are red on the base too, as set-status leaves it.
   function held(cwd) {
-    const s = setup(cwd, "file", { agents: { testCommand: "if [ -f failing ]; then cat failing; exit 7; fi" } });
+    const s = setup(cwd, "file", { command: "if [ -f failing ]; then cat failing; exit 7; fi" });
     writeFile(cwd, "failing", `${OLD}\n`);
     git(cwd, ["add", "failing"]);
     git(cwd, ["commit", "-q", "-m", "red base"]);
     assertOk(startTask(cwd, KEY));
     assertOk(s.run(["in progress"]));
     s.log(PHASES, closeOut());
+    assertBlocked(s.gate(), /G1 is red/);
     assertOk(s.run(["implemented", "--pre-existing", OLD]));
     assertOk(s.run(["in review"]));
     s.log(PHASES, closeOut(), accepted);
@@ -295,7 +296,8 @@ describe("merge-pr with a failure on the base", () => {
   test("a receipt without the failure merges; an unreadable one does not", () => {
     withTempDir((cwd) => {
       const s = held(cwd);
-      const { preExisting, ...rest } = s.receipt();
+      const { gates, ...rest } = s.receipt();
+      assert.ok(gates.G1.proof);
       writeFile(cwd, `.seh/local/receipts/${KEY}.json`, JSON.stringify(rest));
       const { result, merged } = merge(cwd);
       assertOk(result, { state: "merged" });
@@ -303,6 +305,20 @@ describe("merge-pr with a failure on the base", () => {
       writeFile(cwd, `.seh/local/receipts/${KEY}.json`, "{broken");
       const broken = merge(cwd);
       assertBlocked(broken.result, /unreadable/);
+    });
+  });
+
+  test("a task with an unmet gate is BLOCKED and no gh pr merge", () => {
+    withTempDir((cwd) => {
+      const s = setup(cwd, "file");
+      assertOk(startTask(cwd, KEY));
+      assertOk(s.run(["in progress"]));
+      s.log(PHASES, closeOut());
+      assertOk(runScript("gate", ["unmet", KEY, "G1", "--reason", "no device"], { cwd }));
+      assertOk(s.run(["implemented"]), { gates: "G1 unmet" });
+      const { result, merged } = merge(cwd);
+      assertBlocked(result, /031-refunds has an unmet gate: G1 — review and merge its PR yourself/);
+      assert.deepEqual(merged, []);
     });
   });
 

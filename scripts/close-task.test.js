@@ -54,6 +54,7 @@ function reviewed(cwd, { git: withGit = true, committed = false, tasks } = {}) {
     }
     startWorktree(cwd, s.task);
   }
+  assertOk(s.gate());
   s.files = [s.spec, s.prompt, s.logFile];
   s.content = Object.fromEntries(s.files.map((rel) => [rel, read(s.work(), rel)]));
   return s;
@@ -149,6 +150,7 @@ describe("close-task", () => {
     withTempDir((cwd) => {
       const s = setup(cwd, "file", { step: "in review", agents: { reportChange: false } });
       s.log(PHASES, closeOut(), accepted);
+      assertOk(s.gate());
       const result = s.close();
       assertOk(result);
       assert.match(result.stdout, /record: UNCHANGED, report: disabled/);
@@ -178,6 +180,7 @@ describe("close-task", () => {
         const s = setup(cwd, kind, { step: "in review", trackerOver: { write } });
         fs.rmSync(path.join(cwd, s.prompt));
         s.log(PHASES, closeOut(), accepted);
+        assertOk(s.gate());
         assertOk(s.close());
         assert.deepEqual(s.receipt().closed.archived, []);
         assertUnchanged(s.close());
@@ -205,7 +208,7 @@ describe("close-task", () => {
       assertBlocked(s.close(), /already exists with other content/);
       assert.equal(read(cwd, archived(s.spec)), "older spec\n");
       assert.equal(read(cwd, s.spec), s.content[s.spec]);
-      assert.equal(s.receipt(), null);
+      assert.equal(s.receipt().closed, undefined);
     });
   });
 
