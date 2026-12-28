@@ -213,7 +213,7 @@ The seh source is `.seh/references/AGENTS.md`.
 
 Treat a symlink as the target’s body, read once. If `CLAUDE.md` already links to `AGENTS.md` (or the reverse), that is one existing document, not two. If a named path exists but the symlink is broken, treat that path as missing and use the other file if it exists.
 
-Build the **proposed** `AGENTS.md` in this order; **do not write yet**. When a host row has `rulesIndex` `agents-md` and its `rulesDir` holds `seh-*` or `lesson-*` rule files, append the seh-managed rules section from **Rule packs** to the proposed body:
+Build the **proposed** `AGENTS.md` in this order; **do not write yet**. When a host row has `rulesIndex` `agents-md` and its `rulesDir` holds `seh-*`, `lesson-*` or `mirror-*` rule files, append the seh-managed rules section from **Rule packs** to the proposed body:
 
 | What exists at project root | Merge input (then always merge with the seh template) |
 |-----------------------------|--------------------------------------------------------|
@@ -552,17 +552,17 @@ When the host `id` is `opencode`, after writing that host’s `seh-*` rule files
 **`rulesIndex` `agents-md`** (today Codex reads only `AGENTS.md`, so a rules directory alone is never loaded). After writing that host’s `seh-*` rule files and running **Lesson rules**, keep one seh-managed section in project-root `AGENTS.md`. Build the new text with
 
 ```text
-node .seh/references/codex-adapters.cjs rules-section AGENTS.md <rulesDir> <the seh-* rule files just written>
+node .seh/references/codex-adapters.cjs rules-section AGENTS.md <rulesDir> <every seh-* rule file now in rulesDir>
 ```
 
-(stdout is the full new `AGENTS.md`; the helper also lists the `lesson-*` files in `<rulesDir>`, and with no rule files of either kind it removes the section). Text outside the `<!-- seh:rules:start -->` … `<!-- seh:rules:end -->` markers is never changed; rerun with the same rules changes nothing. Pointers are advisory (Codex does not scope by `paths`). **Show the managed section to the user and wait for acceptance before writing**, the same way as the rest of `AGENTS.md`:
+(stdout is the full new `AGENTS.md`; pass every `seh-*` file that is there, also on a run that wrote none, or its entry is lost. The helper itself adds the `lesson-*` and `mirror-*` files of `<rulesDir>`, and with no rule file of any of these kinds it removes the section). Text outside the `<!-- seh:rules:start -->` … `<!-- seh:rules:end -->` markers is never changed; rerun with the same rules changes nothing. Pointers are advisory (Codex does not scope by `paths`). **Show the managed section to the user and wait for acceptance before writing**, the same way as the rest of `AGENTS.md`:
 
 - First run: add it to the proposed `AGENTS.md` of step 5 (rule files are generated before that step), so the user accepts it with the rest.
 - Later run: only when the helper’s output differs from the current file, show just the section and write it after acceptance. This is the one exception to “Do not remake or re-merge `AGENTS.md`”. An `AGENTS.md` that does not exist yet is created from the section alone only after the same acceptance. If the helper reports an unbalanced marker, stop with `BLOCKED: unbalanced seh:rules marker in AGENTS.md — fix the file, then /{{prefix}}setit again`.
 
 Codex caps combined `AGENTS.md` size (32 KiB by default); mention it only if the file is near that.
 
-On regenerate: in **each** `rulesDir`, delete existing `seh-*` files this skill wrote, then write the current filtered set. Do not delete rule files that are not `seh-` prefixed. Leave the OpenCode `instructions` glob in place. Never delete or edit `lesson-*` files here. When a regenerate leaves a `rulesIndex` host with no `seh-*` and no `lesson-*` files, remove its managed section (same acceptance step).
+On regenerate: in **each** `rulesDir`, delete existing `seh-*` files this skill wrote, then write the current filtered set. Do not delete rule files that are not `seh-` prefixed. Leave the OpenCode `instructions` glob in place. Never delete or edit `lesson-*` files here. When a regenerate leaves a `rulesIndex` host with no `seh-*`, `lesson-*` or `mirror-*` files, remove its managed section (same acceptance step).
 
 ### Lesson rules
 
@@ -816,6 +816,9 @@ As in **Root generation** above, with these differences:
 - **Pointer rules** on **every** row of `hosts.json`, whatever its `projectPointer` says: Claude Code does not load the artifacts `AGENTS.md` by itself either. Also replace `{{artifacts}}` with the artifacts dir relative to the root. Frontmatter by `rulesExt` as for packs; on OpenCode the `instructions` glob covers the files.
 - **Rule packs** are detected in, and scoped to, the project directory. Do not ask the docs directory exclusion question: no seh file is in the project's docs, and its generator config is not touched.
 - **Lesson rules**: `lessons-render` reads the lessons from the artifacts dirs and scopes them to the project directories.
+- **Mirrored project rules**: run `.seh/scripts/rules-mirror` in the root, after the `seh-*` rules and `lessons-render` and before the seh-managed `AGENTS.md` section. It writes the `mirror-*` rules from the projects’ own rule files and removes those without a source, so a removed project loses its mirrors. Only this script writes them.
+
+**Running `rules-mirror`** (first run, every later run, repair, add project, remove project). Like `lessons-render`, it can rewrite the seh-managed section of `AGENTS.md`: note whether the file exists and what it holds before the run, put it back when the script changed it, then do the acceptance step of **`rulesIndex` `agents-md`** (pass every `seh-*` file now in `<rulesDir>`, also when this run wrote none; the helper lists the mirrors). `OK` and `UNCHANGED`: continue, and relay every `warning:` line. `BLOCKED:`: relay the line, do not write mirrors yourself, finish the rest of setup, and tell the user to fix the cause and run the script again in the root.
 
 #### Later run
 
@@ -845,6 +848,7 @@ Also:
 
 - Both ignore lines of every project are there, and `.gitignore` has `harness.config.project.local.json`; add a missing one and say so. Run the **Tracked project** check first.
 - Repair looks for the pointer rule of every project on every row.
+- **Mirrored project rules**: on every later run, also one that regenerates and repairs nothing, run `rules-mirror` (**Running `rules-mirror`**): a project’s rules change with no seh version change. Say what it wrote or removed.
 - The `CLAUDE.md` step is about the root only.
 - **Change `commit` or `push`** of the seh repo, only when the user asks: show the current and the new values, write `seh.workspace.json` after confirmation, validate it. `commit` off turns `push` off. Nothing is regenerated.
 - **Add a project**: **Detection** step 4, the **Tracked project** check, both ignore lines, **Moving a project's files** when it has a `harness.config.json` (or its artifacts dir has one and it still has `.seh/`), the registry (not for a project that stays out), then **First run** step 1 (leftovers) and step 3 for it, **Root generation**, its `AGENTS.md`, its row in the `## Workspace` table of the root `AGENTS.md` (show the changed section, write after acceptance), **Team tracker** and its PRD step. No answered shared question is asked again.

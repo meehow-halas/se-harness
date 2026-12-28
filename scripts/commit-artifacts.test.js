@@ -162,6 +162,29 @@ describe("commit-artifacts: commit", () => {
     });
   });
 
+  test("with AGENTS.md takes every change of the mirror rules, of every host", () => {
+    withArtifacts((ctx) => {
+      const { root } = ctx;
+      const { hosts } = JSON.parse(read(REPO_ROOT, "references/hosts.json"));
+      const rules = hosts.map((h) => `${h.rulesDir}/mirror-web-a${h.rulesExt}`);
+      const gone = `${hosts[0].rulesDir}/mirror-web-gone${hosts[0].rulesExt}`;
+      const ignored = `${hosts[0].rulesDir}/mirror-web-ignored${hosts[0].rulesExt}`;
+      const own = `${hosts[0].rulesDir}/own${hosts[0].rulesExt}`;
+      writeFile(root, gone, "old\n");
+      commitAll(root);
+      fs.rmSync(path.join(root, gone));
+      writeFile(root, ".gitignore", `${read(root, ".gitignore")}${ignored}\n`);
+      for (const rel of [...rules, ignored, own]) writeFile(root, rel, "a\n");
+      writeFile(root, "AGENTS.md", "# Root\n");
+
+      assertOk(save(ctx, ["--project", "api", "--", "AGENTS.md"]));
+      assert.deepEqual(filesOf(root, "HEAD"), [...rules, gone, "AGENTS.md"].sort());
+      writeFile(root, rules[0], "b\n");
+      assertOk(save(ctx, ["--project", "api", "--", rules[0]]));
+      assert.deepEqual(filesOf(root, "HEAD"), [rules[0]]);
+    });
+  });
+
   test("works from a project worktree; paths resolve against the root; the task may name the project", () => {
     withArtifacts((ctx) => {
       const wt = assertOk(runScript("start-task", ["api/001-login"], { cwd: ctx.root })).fields.worktree;

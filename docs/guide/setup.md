@@ -319,6 +319,18 @@ With a protected base branch, commit the project change on a branch and open a P
 
 A project with its own `.seh/` needs no `seh uninstall` first: the move runs it at the end. It does not remove files of an earlier setup that it does not recognise as generated; they are listed.
 
+### Project rules
+
+An assistant opened on the root does not load the rules a project keeps for its host, such as `app/.cursor/rules/`. `.seh/scripts/rules-mirror` adds one small rule in the root per project rule, `mirror-<project>-…`, scoped to the files of that project. A mirror holds no rule text: it only asks the agent to read the original and follow it, so whether it is followed depends on the agent, and on Codex the scope is advisory.
+
+`/_setit` runs the script on every run. After a pull in a project, run it yourself in the root:
+
+```sh
+.seh/scripts/rules-mirror
+```
+
+It picks up the rule directories of every host, in subdirectories of the project too, and from each only the files its hosts load (`.md` or `.mdc`). The rules of a nested package apply to that package only. It skips `seh-*` files, links that lead outside the project, `node_modules`, directories git ignores, nested repos, submodules included, and your own git-ignored files in a shared rule directory. It writes nothing in a project and commits nothing: commit the mirrors in the seh repo (`commit-artifacts` takes all their changes, removals too, when the root `AGENTS.md` is among its paths). A project whose directory is missing keeps its mirrors.
+
 ### Fresh clone
 
 The clone of the seh repo holds no project code, no credentials and no live agent files. SE Harness clones nothing.
