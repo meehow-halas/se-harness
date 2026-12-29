@@ -201,7 +201,7 @@ function buildReturnTemplate(root) {
     json({
       jiraOffer: "declined",
       seh: { generatedFrom: "1.0.0", generatedPrefix: "_" },
-      agents: { statuses: STATUSES, contentLanguage: "pl", roles: { reviewer: { rules: ["shared rule"] } } },
+      agents: { statuses: STATUSES, contentLanguage: "pl", artifactsGit: { baseBranch: "seh-s" }, roles: { reviewer: { rules: ["shared rule"] } } },
     })
   );
   writeFile(root, "harness.config.local.json", json({ agents: { commitTrailer: "me", git: { push: false }, tracker: { user: "u@example.com" } } }));
@@ -248,6 +248,9 @@ function unregister(f, name) {
 
 // The config the scripts of the project in <dir> work with.
 // Not spawnSync: the other tests go on meanwhile.
+// A returned project: its config is the workspace's one without the git of the seh repo.
+const standalone = ({ seh, agents: { artifactsGit, ...agents }, ...config }) => ({ ...config, agents, seh: 0 });
+
 async function configOf(dir) {
   const r = await promisify(execFile)("sh", [path.join(REPO_ROOT, "scripts", "config")], { cwd: dir });
   return JSON.parse(r.stdout);
@@ -595,6 +598,13 @@ describe("move-artifacts", { concurrency: true }, () => {
       await blocked(f, ["copy"], ...row.expected);
       assert.deepEqual([snapshot(f.root), has(f.root, ".seh/local")], before, row.name);
     }));
+
+    // A root in no repo commits nothing: there is nothing to ignore them from.
+    const local = fixture();
+    writeFile(local.root, ".gitignore", "/app/\n");
+    fs.rmSync(path.join(local.root, ".git"), { recursive: true });
+    await ok(local, ["copy"]);
+    assert.ok(has(local.dest, "harness.credentials.local.json"));
 
     const f = fixture();
     await ok(f, ["copy"]);
@@ -948,15 +958,74 @@ fs.renameSync = (from, to) => {
     assert.equal(team.agents.commitTrailer, undefined);
     assert.equal(team.agents.lessons, undefined);
     assert.equal(team.agents.git, undefined);
+    assert.equal(team.agents.artifactsGit, undefined);
     assert.deepEqual(JSON.parse(read(f.app, "harness.config.local.json")), {
       agents: { commitTrailer: "here", git: { push: false }, lessons: { enabled: false } },
     });
     assert.equal((await ok(f, ["plan"])).next, "install", "stopped before seh install");
     writeFile(f.app, ".seh/VERSION", "1.0.0\n");
     const after = await configOf(f.app);
-    assert.deepEqual({ ...after, seh: 0 }, { ...before, seh: 0 });
+    assert.deepEqual({ ...after, seh: 0 }, standalone(before));
     assert.equal((await ok(f, ["plan"])).next, "setup");
   });
+
+  // A fixture whose app has no repo; root repo and the other project vary.
+  const plainReturn = (rootRepo, alone) => {
+    const f = returnFixture();
+    fs.rmSync(path.join(f.app, ".git"), { recursive: true });
+    writeFile(f.dest, "harness.config.project.json", `${JSON.stringify({ agents: { baseBranch: "" } })}\n`);
+    if (alone) unregister(f, "web");
+    if (rootRepo) commit(f.root);
+    else fs.rmSync(path.join(f.root, ".git"), { recursive: true });
+    return f;
+  };
+
+  // The last project takes the registry file with it.
+  const leave = (f, alone) => (alone ? fs.rmSync(path.join(f.root, "seh.workspace.json")) : unregister(f, "app"));
+
+  test("a move back to a project without a repo writes its ignore lines once", async () => {
+    const f = plainReturn(false, true);
+    await ok(f, ["copy"]);
+    const again = await ok(f, ["copy"]);
+    assert.equal(again.lines[0], "UNCHANGED", again.stdout);
+    assert.deepEqual(again.all("ignored"), []);
+    const ignore = read(f.app, ".gitignore").split("\n");
+    for (const name of ["harness.credentials.local.json", "harness.config.local.json"]) {
+      assert.equal(ignore.filter((line) => line === name).length, 1, `${name}: ${ignore.join()}`);
+    }
+    await ok(f, ["clean"]);
+    leave(f, true);
+    await ok(f, ["finish"]);
+    assert.equal(has(f.app, ".git"), false);
+    writeFile(f.app, ".seh/VERSION", "1.0.0\n");
+    assert.equal((await configOf(f.app)).agents.contentLanguage, "pl");
+  });
+
+  for (const [rootRepo, alone, why] of [
+    [true, true, "a repo is around it"],
+    [true, false, "a repo is around it and projects remain"],
+    [false, false, "projects remain"],
+  ]) {
+    test(`a move back of a project without a repo is blocked while ${why}, until git init`, async () => {
+      const f = plainReturn(rootRepo, alone);
+      const state = () => ["for-each-ref", "ls-files -s", "rev-parse HEAD"].map((c) => git(f.root, c.split(" ")).stdout);
+      const before = { root: rootRepo && state(), app: snapshot(f.app), dest: snapshot(f.dest) };
+      for (const command of ["plan", "copy"]) {
+        await blocked(f, [command], /app has no git repository of its own .+ run git init in .+app, then retry/);
+      }
+      assert.deepEqual(snapshot(f.app), before.app);
+      assert.deepEqual(snapshot(f.dest), before.dest);
+      if (rootRepo) assert.deepEqual(state(), before.root);
+
+      init(f.app, BASE);
+      await ok(f, ["copy"]);
+      await ok(f, ["clean"]);
+      leave(f, alone);
+      assert.equal((await ok(f, ["finish"])).next, "install");
+      writeFile(f.app, ".seh/VERSION", "1.0.0\n");
+      assert.equal((await configOf(f.app)).agents.contentLanguage, "pl");
+    });
+  }
 
   test("a move back is blocked with nothing written", async () => {
     const spec9 = "docs/features/009-open.feature.md";
@@ -1060,7 +1129,7 @@ fs.renameSync = (from, to) => {
     await ok(web, ["finish"]);
     assert.equal(read(web.app, "CHANGELOG.md"), "# web from the seh repo\n");
     assert.equal(has(web.dest, "CHANGELOG.md"), false);
-    assert.deepEqual({ ...(await configOf(web.app)), seh: 0 }, { ...wanted, seh: 0 });
+    assert.deepEqual({ ...(await configOf(web.app)), seh: 0 }, standalone(wanted));
   });
 
   test("a clone of a returned project gets its local files and changes no tracked file", async () => {

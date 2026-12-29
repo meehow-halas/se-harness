@@ -57,8 +57,9 @@ const SEH_BASE = "notes-s";
 // A workspace with artifacts: the root is a git repo that holds the seh files of
 // both projects. The projects hold code, a CHANGELOG.md and an AGENTS.md of their
 // own and ignore nothing, so any seh file that reaches them shows.
-// run({ root, api, web, art: { api, web } }) with physical paths.
-function withArtifacts(run, agents = {}, artifacts = {}) {
+// run({ root, api, web, art: { api, web } }) with physical paths. <seh> goes over
+// agents.artifactsGit of the shared file: git of the root is on by default.
+function withArtifacts(run, agents = {}, seh = {}) {
   withTempDir((tmp) => {
     const root = fs.realpathSync(tmp);
     const dirs = {};
@@ -80,13 +81,38 @@ function withArtifacts(run, agents = {}, artifacts = {}) {
       art[name] = path.join(root, ARTIFACTS, name);
       writeProjectConfig(art[name], { baseBranch: BASES[name], ...agents[name] });
     }
-    writeFile(root, "seh.workspace.json", `${JSON.stringify({ artifacts: { dir: ARTIFACTS, ...artifacts }, projects: DIRS })}\n`);
-    writeConfig(root, {});
+    writeFile(root, "seh.workspace.json", `${JSON.stringify({ artifacts: { dir: ARTIFACTS }, projects: DIRS })}\n`);
+    writeConfig(root, { artifactsGit: { baseBranch: SEH_BASE, ...seh } });
     writeFile(root, ".gitignore", Object.values(DIRS).map((d) => `/${d}/\n`).join(""));
     git(root, ["add", "."]);
     git(root, ["commit", "-m", "seh"]);
     run({ root, ...dirs, art });
   });
+}
+
+// The layouts a project without its own repo can be in.
+const PLAIN_LAYOUTS = {
+  "a root that is no repo, with artifacts": { artifacts: true, rootRepo: false },
+  "a root that is a repo, with artifacts": { artifacts: true, rootRepo: true },
+  "a root that is no repo, without artifacts": { artifacts: false, rootRepo: false },
+};
+
+// A workspace whose projects in <plain> have no git repo. run() gets
+// { root, api, web, art, config(name, agents) }: art is where the seh files of
+// each project are, config writes that project's own config file.
+function withPlainProjects({ artifacts, rootRepo }, run, { agents = {}, plain = ["api"], seh } = {}) {
+  const setup = artifacts ? withArtifacts : withWorkspace;
+  setup((ctx) => {
+    for (const name of plain) fs.rmSync(path.join(ctx[name], ".git"), { recursive: true });
+    if (artifacts && !rootRepo) fs.rmSync(path.join(ctx.root, ".git"), { recursive: true });
+    const art = ctx.art || { api: ctx.api, web: ctx.web };
+    const config = (name, own) =>
+      artifacts
+        ? writeProjectConfig(art[name], { baseBranch: BASES[name], ...own })
+        : writeConfig(art[name], { baseBranch: BASES[name], ...own });
+    for (const name of plain) config(name, { baseBranch: "", ...agents[name] });
+    run({ ...ctx, art, config });
+  }, agents, seh);
 }
 
 // Everything a script could change in a repo's git state.
@@ -103,11 +129,13 @@ module.exports = {
   ARTIFACTS,
   BASES,
   DIRS,
+  PLAIN_LAYOUTS,
   SEH_BASE,
   initProject,
   register,
   repoState,
   withArtifacts,
+  withPlainProjects,
   withWorkspace,
   writeConfig,
   writeProjectConfig,

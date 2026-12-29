@@ -20,7 +20,17 @@ const {
   withTempDir,
   writeFile,
 } = require("../test/helpers");
-const { ARTIFACTS, SEH_BASE, initProject, repoState, withArtifacts, withWorkspace } = require("../test/workspace");
+const {
+  ARTIFACTS,
+  BASES,
+  SEH_BASE,
+  initProject,
+  repoState,
+  withArtifacts,
+  withWorkspace,
+  writeConfig,
+  writeProjectConfig,
+} = require("../test/workspace");
 
 const API = `${ARTIFACTS}/api`;
 const WEB = `${ARTIFACTS}/web`;
@@ -77,7 +87,7 @@ function assertNoLeftovers(root) {
 
 // run(ctx) with ctx.bare as origin and ctx.elsewhere(change) as another machine
 // that commits and pushes.
-function withOrigin(run, artifacts) {
+function withOrigin(run, seh) {
   withArtifacts((ctx) => {
     writeFile(ctx.root, SPEC, "spec\n");
     writeFile(ctx.root, OTHER, "other spec\n");
@@ -95,7 +105,7 @@ function withOrigin(run, artifacts) {
       };
       run({ ...ctx, bare, clone, elsewhere });
     });
-  }, {}, artifacts);
+  }, {}, seh);
 }
 
 const API_SPEC = ["--project", "api", "001-login", "--", SPEC];
@@ -310,7 +320,7 @@ describe("commit-artifacts: refusals", () => {
       for (const f of files) writeFile(ctx.root, f, "x\n");
       assertOk(save(ctx, ["--project", "api", "--", ...files]));
       assert.deepEqual(filesOf(ctx.root, "HEAD"), files.sort());
-      writeFile(ctx.root, "harness.config.json", '{"agents":{}}');
+      writeConfig(ctx.root, { artifactsGit: { baseBranch: SEH_BASE }, contentLanguage: "pl" });
       assertOk(save(ctx, ["--project", "api", "--", "harness.config.json"]));
       assert.deepEqual(filesOf(ctx.root, "HEAD"), ["harness.config.json"]);
     });
@@ -385,6 +395,194 @@ describe("commit-artifacts: switches", () => {
   });
 });
 
+// Not the branch the fixture is on, and no default name.
+const BASE = "trunk-seh";
+
+describe("commit-artifacts: agents.artifactsGit", () => {
+  const refused = (ctx, args, why) => {
+    const before = checkout(ctx.root);
+    assertBlocked(save(ctx, args), why);
+    assert.deepEqual(checkout(ctx.root), before);
+  };
+  const change = (root) => writeFile(root, SPEC, "changed\n");
+  const asked = ["--project", "api", "--user-request", "commit it", "--", SPEC];
+  const askedPush = ["--project", "api", "--user-request", "commit and push", "--push", "--", SPEC];
+  // The same files, with no repo of their own, inside a repo that is not theirs.
+  const withoutRepo = (seh, run) =>
+    withArtifacts((ctx) => {
+      fs.rmSync(path.join(ctx.root, ".git"), { recursive: true });
+      change(ctx.root);
+      run(ctx, (args) => runScript("commit-artifacts", args, { cwd: ctx.root }));
+    }, {}, seh);
+
+  test("without the key or its baseBranch it sends to setup, whatever the registry says", () => {
+    for (const artifactsGit of [undefined, null, {}, { commit: true, push: true }]) {
+      withOrigin((ctx) => {
+        const { root } = ctx;
+        writeConfig(root, artifactsGit === undefined ? {} : { artifactsGit });
+        const registry = JSON.parse(read(root, "seh.workspace.json"));
+        registry.artifacts = { ...registry.artifacts, commit: true, push: true };
+        writeFile(root, "seh.workspace.json", JSON.stringify(registry));
+        change(root);
+        for (const args of [API_SPEC, asked]) refused(ctx, args, /artifactsGit\.baseBranch is not set.*setit/);
+      });
+    }
+  });
+
+  test("an old commit: false and push: false in the registry switch nothing off", () => {
+    withOrigin((ctx) => {
+      const { root, bare } = ctx;
+      const registry = JSON.parse(read(root, "seh.workspace.json"));
+      registry.artifacts = { ...registry.artifacts, commit: false, push: false };
+      writeFile(root, "seh.workspace.json", JSON.stringify(registry));
+      change(root);
+      assertOk(save(ctx, API_SPEC), { push: `origin/${SEH_BASE}` });
+      assert.equal(out(bare, ["rev-parse", SEH_BASE]), head(root));
+    });
+  });
+
+  test("an empty baseBranch switches git off, also on request and with no repo", () => {
+    for (const baseBranch of ["", null]) {
+      withOrigin((ctx) => {
+        change(ctx.root);
+        const before = checkout(ctx.root);
+        for (const args of [API_SPEC, asked, askedPush]) {
+          assertUnchanged(save(ctx, args), { git: "disabled", commit: "none", push: "none" });
+        }
+        assert.deepEqual(checkout(ctx.root), before);
+      }, { baseBranch });
+    }
+    withoutRepo({ baseBranch: "" }, (ctx, run) => {
+      assertUnchanged(run(asked), { git: "disabled", branch: "none" });
+    });
+  });
+
+  test("a missing repo stops a commit only when one is to be made", () => {
+    withoutRepo({ commit: false }, (ctx, run) => {
+      assertUnchanged(run(API_SPEC), { git: "commit disabled", branch: "none" });
+      assertBlocked(run(asked), /the root is not a git repo/);
+    });
+    withoutRepo({}, (ctx, run) => {
+      assertBlocked(run(API_SPEC), /the root is not a git repo/);
+      assert.equal(runScript("config", ["get", "agents.baseBranch", "--project", "api"], { cwd: ctx.root }).stdout.trim(), BASES.api);
+      writeProjectConfig(ctx.art.api, { baseBranch: BASES.api, statuses: { todo: "queued", "in progress": "building", implemented: "built", "in review": "checking", done: "shipped" } });
+      writeFile(ctx.root, SPEC, "---\nstatus: queued\n---\n");
+      writeFile(ctx.root, `${API}/docs/prompt/001-login.prompt.md`, "# prompt\n");
+      assertOk(runScript("set-status", ["api/001-login", "in progress"], { cwd: ctx.root }));
+    });
+    // A repo around the root is not the seh repo.
+    withArtifacts((ctx) => {
+      const root = path.join(ctx.root, "ws");
+      fs.mkdirSync(root);
+      for (const name of fs.readdirSync(ctx.root)) {
+        if (name !== "ws" && name !== ".git") fs.renameSync(path.join(ctx.root, name), path.join(root, name));
+      }
+      change(root);
+      const outer = [head(ctx.root), out(ctx.root, ["ls-files", "-s"])];
+      assertBlocked(runScript("commit-artifacts", API_SPEC, { cwd: root }), /the root is not a git repo/);
+      assert.deepEqual([head(ctx.root), out(ctx.root, ["ls-files", "-s"])], outer);
+    });
+  });
+
+  test("another branch than baseBranch is refused with both names and never switched", () => {
+    withOrigin((ctx) => {
+      const { root, bare } = ctx;
+      const remote = out(bare, ["rev-parse", SEH_BASE]);
+      change(root);
+      for (const args of [API_SPEC, asked, askedPush]) {
+        refused(ctx, args, new RegExp(`is on ${SEH_BASE}, not on ${BASE}`));
+      }
+      git(root, ["checkout", "-q", "--detach"]);
+      refused(ctx, API_SPEC, new RegExp(`detached HEAD .*not on ${BASE}`));
+      assert.equal(out(bare, ["rev-parse", SEH_BASE]), remote);
+      git(root, ["checkout", "-q", "-b", BASE]);
+      assertOk(save(ctx, API_SPEC), { branch: BASE, push: `origin/${BASE}` });
+    }, { baseBranch: BASE });
+  });
+
+  test("the local file switches commit and push for one user", () => {
+    for (const [git_, fields] of [
+      [{ commit: false }, { git: "commit disabled", commit: "none" }],
+      [{ push: false }, { git: "push disabled" }],
+    ]) {
+      withOrigin((ctx) => {
+        const { root, bare } = ctx;
+        const remote = out(bare, ["rev-parse", SEH_BASE]);
+        const at = head(root);
+        writeConfig(root, { artifactsGit: git_ }, "harness.config.local.json");
+        change(root);
+        const check = git_.commit === false ? assertUnchanged : assertOk;
+        check(save(ctx, API_SPEC), fields);
+        assert.equal(head(root) === at, git_.commit === false);
+        assert.equal(out(bare, ["rev-parse", SEH_BASE]), remote);
+      });
+    }
+  });
+
+  test("baseBranch stays the team's, and no project file has the key", () => {
+    withArtifacts((ctx) => {
+      const { root, art } = ctx;
+      change(root);
+      writeConfig(root, { artifactsGit: { baseBranch: SEH_BASE } }, "harness.config.local.json");
+      refused(ctx, API_SPEC, /artifactsGit\.baseBranch cannot be set locally/);
+      fs.rmSync(path.join(root, "harness.config.local.json"));
+      writeConfig(art.api, { artifactsGit: { commit: false } }, "harness.config.project.local.json");
+      assertBlocked(save(ctx, API_SPEC), /artifactsGit cannot be set for one project/);
+      fs.rmSync(path.join(art.api, "harness.config.project.local.json"));
+      writeProjectConfig(art.api, { baseBranch: BASES.api, artifactsGit: { commit: false } });
+      assertBlocked(save(ctx, API_SPEC), /artifactsGit belongs in .*harness\.config\.json/);
+    });
+  });
+
+  test("the commit carries the trailer of the project it is for", () => {
+    withArtifacts((ctx) => {
+      const { root, art } = ctx;
+      const commit = (project, file, text) => {
+        writeFile(root, file, text);
+        assertOk(save(ctx, ["--project", project, "--message", "save it", "--", file]));
+        return git(root, ["log", "-1", "--format=%B"]).stdout.trim();
+      };
+      writeConfig(root, { artifactsGit: { baseBranch: SEH_BASE }, commitTrailer: "Team: shared" });
+      writeProjectConfig(art.api, { baseBranch: BASES.api, commitTrailer: "Team: api only" });
+      assert.equal(commit("api", SPEC, "one\n"), "save it\n\nTeam: api only");
+      assert.equal(commit("web", OTHER, "one\n"), "save it\n\nTeam: shared");
+      writeProjectConfig(art.api, { baseBranch: BASES.api, commitTrailer: "" });
+      assert.equal(commit("api", SPEC, "two\n"), "save it");
+      writeConfig(root, { artifactsGit: { baseBranch: SEH_BASE } });
+      assert.equal(commit("web", OTHER, "two\n"), "save it");
+    });
+  });
+
+  test("--user-request commits once with commit off; push follows its setting or --push", () => {
+    for (const [push, args, pushed] of [
+      [true, asked, true],
+      [false, asked, false],
+      [false, askedPush, true],
+    ]) {
+      withOrigin((ctx) => {
+        const { root, bare } = ctx;
+        const remote = out(bare, ["rev-parse", SEH_BASE]);
+        const config = read(root, "harness.config.json");
+        change(root);
+        assertOk(save(ctx, args), pushed ? { push: `origin/${SEH_BASE}` } : { git: "push disabled" });
+        assert.deepEqual(filesOf(root, "HEAD"), [SPEC]);
+        assert.equal(out(bare, ["rev-parse", SEH_BASE]), pushed ? head(root) : remote);
+        assert.equal(read(root, "harness.config.json"), config);
+        writeFile(root, SPEC, "again\n");
+        assertUnchanged(save(ctx, API_SPEC), { git: "commit disabled" });
+      }, { commit: false, push });
+    }
+  });
+
+  test("--push needs --user-request, and the words may not be empty", () => {
+    withArtifacts((ctx) => {
+      change(ctx.root);
+      refused(ctx, ["--project", "api", "--push", "--", SPEC], /--push needs --user-request/);
+      refused(ctx, ["--project", "api", "--user-request", "", "--", SPEC], /missing value for --user-request/);
+    }, {}, { commit: false });
+  });
+});
+
 describe("commit-artifacts: push", () => {
   test("goes to origin/<branch>, or to the upstream when there is one", () => {
     withOrigin((ctx) => {
@@ -395,6 +593,7 @@ describe("commit-artifacts: push", () => {
       assertUnchanged(save(ctx, API_SPEC), { commit: "none", push: "none" });
 
       git(root, ["checkout", "-q", "-b", "fresh"]);
+      writeConfig(root, { artifactsGit: { baseBranch: "fresh" } });
       writeFile(root, SPEC, "three\n");
       assertOk(save(ctx, API_SPEC), { push: "origin/fresh" });
       assert.equal(out(bare, ["rev-parse", "fresh"]), head(root));

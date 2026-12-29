@@ -245,5 +245,14 @@
     "shared": {},
     "project": { "agents": { "testCommand": false } },
     "expect": { "agents": { "testCommand": false } }
-  }
+  },
+  {"name": "artifactsGit: local commit and push go over the shared ones, the base branch stays", "shared": {"agents": {"artifactsGit": {"baseBranch": "seh-trunk", "commit": true, "push": true}}}, "project": {}, "local": {"agents": {"artifactsGit": {"commit": false, "push": false}}}, "expect": {"agents": {"artifactsGit": {"baseBranch": "seh-trunk", "commit": false, "push": false}}}},
+  {"name": "artifactsGit: an empty or null baseBranch is kept", "shared": {"agents": {"artifactsGit": {"baseBranch": null, "push": false}}}, "project": {}, "expect": {"agents": {"artifactsGit": {"baseBranch": null, "push": false}}}},
+  {"name": "artifactsGit: baseBranch is not local", "shared": {"agents": {"artifactsGit": {"baseBranch": "a"}}}, "project": {}, "local": {"agents": {"artifactsGit": {"baseBranch": "b"}}}, "error": {"file": "local", "key": "agents.artifactsGit.baseBranch"}},
+  {"name": "artifactsGit: not in a project file", "shared": {}, "project": {"agents": {"artifactsGit": {"commit": false}}}, "error": {"file": "project", "key": "agents.artifactsGit"}},
+  {"name": "artifactsGit: not in a project local file", "shared": {}, "project": {}, "projectLocal": {"agents": {"artifactsGit": {"commit": false}}}, "error": {"file": "projectLocal", "key": "agents.artifactsGit"}},
+  {"name": "artifactsGit: not an object", "shared": {"agents": {"artifactsGit": true}}, "project": {}, "error": {"file": "shared", "key": "agents.artifactsGit"}},
+  {"name": "artifactsGit: baseBranch of a wrong type", "shared": {"agents": {"artifactsGit": {"baseBranch": 1}}}, "project": {}, "error": {"file": "shared", "key": "agents.artifactsGit.baseBranch"}},
+  {"name": "artifactsGit: commit of a wrong type", "shared": {"agents": {"artifactsGit": {"baseBranch": "a", "commit": "yes"}}}, "project": {}, "error": {"file": "shared", "key": "agents.artifactsGit.commit"}},
+  {"name": "artifactsGit: push of a wrong type in the local file", "shared": {"agents": {"artifactsGit": {"baseBranch": "a"}}}, "project": {}, "local": {"agents": {"artifactsGit": {"push": 0}}}, "error": {"file": "local", "key": "agents.artifactsGit.push"}}
 ]
