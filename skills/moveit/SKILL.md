@@ -17,6 +17,8 @@ BLOCKED: <what stopped> — <what the user or another skill must do>
 
 **Git of the seh repo is optional.** The root is a git repository when `git -C <root> rev-parse --show-toplevel` prints `<root>` itself; a repository around it does not count. Only then run or give a git command on `<root>` (`fetch`, `status`, `add`, `commit`, `push`, `pull`) or ask for the seh repo to be pulled, cloned or committed. Otherwise leave those out of every step, screen, end summary and team message, and say that the seh files in `<root>` are the only copies and have no history: on a move back, what is removed from there cannot be restored.
 
+**A project without its own repo** is one where `git -C <dir> rev-parse --show-toplevel` does not print `<dir>`. Run and give no other git command on `<dir>` (`fetch`, `pull`, `switch`, `add`, `commit`, `push`), because it would act on the repository around it: leave those out of every step, screen, end summary and team message, and say that the files in `<dir>` are not in git.
+
 In the commands below: `<root>` = the root of the existing or future seh repo (the current directory, with `.seh/`); `<dir>` = a project directory; `<art>` = its artifacts dir, `<artifacts.dir>/<name>` from `seh.workspace.json`, else `<the line in .seh/local/move/artifacts-dir, else projects>/<name>` (moving back with no registry and no such directory: ask). Quote paths that have spaces.
 
 ---
@@ -25,7 +27,7 @@ In the commands below: `<root>` = the root of the existing or future seh repo (t
 
 **Former seh repo**, checked first: `.seh/` here, no `seh.workspace.json`, and `git log -1 --format=%h -- '*/harness.config.project.json'` prints a commit (the last project has returned; the shared `harness.config.json` may still be here). It is the root, never a project.
 
-**Inside a project**: no `seh.workspace.json` here, not a former seh repo, and here is a `harness.config.json` (one that holds more than `agents.artifactsGit`), or a git repository under a directory that has `.seh/`. Print commands with the real paths, run none of them, and stop. In a linked git worktree, take the primary checkout as the project.
+**Inside a project**: no `seh.workspace.json` here, not a former seh repo, and here is a `harness.config.json` (one that holds more than `agents.artifactsGit`), or a git repository under a directory that has `.seh/`, or a directory the registry of a parent names. Print commands with the real paths, run none of them, and stop. In a linked git worktree, take the primary checkout as the project.
 
 - A directory above the project's repository holds `.seh/`: open the assistant there and run `/{{prefix}}moveit`.
 - Otherwise one block to paste, then one sentence: close this session, paste the block into a terminal, open the assistant in the new directory and run `/{{prefix}}setit`. Moving keeps the ignored files; a fresh clone would not.
@@ -141,6 +143,8 @@ The team already moved the project; this clone has leftovers.
 From the seh repo into the project: its own `.seh/`, config and files; it leaves the workspace and the other projects keep working. `<art>` is the source and `<dir>` the destination, in that order in every command, with `--to project`. Sections 3–8 above are for the other direction; what holds here:
 
 **Consent to move.** The project was not named: ask which one first. Then one question: what will happen, in one sentence; that nothing is removed before a second yes; and the reminder of step 3.
+
+**A project without its own repo** returns as it is only when it is the last project of the registry and no repository is around `<dir>` (the root's counts too). Otherwise `plan` is `BLOCKED:`: the user runs `git init` in `<dir>` (never run it yourself) and the move goes on, or the project stays in the workspace.
 
 **Plan.** `git fetch` in `<root>` (a git repository) and in `<dir>` (each with `origin`), then
 

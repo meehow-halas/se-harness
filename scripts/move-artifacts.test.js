@@ -969,6 +969,64 @@ fs.renameSync = (from, to) => {
     assert.equal((await ok(f, ["plan"])).next, "setup");
   });
 
+  // A fixture whose app has no repo; root repo and the other project vary.
+  const plainReturn = (rootRepo, alone) => {
+    const f = returnFixture();
+    fs.rmSync(path.join(f.app, ".git"), { recursive: true });
+    writeFile(f.dest, "harness.config.project.json", `${JSON.stringify({ agents: { baseBranch: "" } })}\n`);
+    if (alone) unregister(f, "web");
+    if (rootRepo) commit(f.root);
+    else fs.rmSync(path.join(f.root, ".git"), { recursive: true });
+    return f;
+  };
+
+  // The last project takes the registry file with it.
+  const leave = (f, alone) => (alone ? fs.rmSync(path.join(f.root, "seh.workspace.json")) : unregister(f, "app"));
+
+  test("a move back to a project without a repo writes its ignore lines once", async () => {
+    const f = plainReturn(false, true);
+    await ok(f, ["copy"]);
+    const again = await ok(f, ["copy"]);
+    assert.equal(again.lines[0], "UNCHANGED", again.stdout);
+    assert.deepEqual(again.all("ignored"), []);
+    const ignore = read(f.app, ".gitignore").split("\n");
+    for (const name of ["harness.credentials.local.json", "harness.config.local.json"]) {
+      assert.equal(ignore.filter((line) => line === name).length, 1, `${name}: ${ignore.join()}`);
+    }
+    await ok(f, ["clean"]);
+    leave(f, true);
+    await ok(f, ["finish"]);
+    assert.equal(has(f.app, ".git"), false);
+    writeFile(f.app, ".seh/VERSION", "1.0.0\n");
+    assert.equal((await configOf(f.app)).agents.contentLanguage, "pl");
+  });
+
+  for (const [rootRepo, alone, why] of [
+    [true, true, "a repo is around it"],
+    [true, false, "a repo is around it and projects remain"],
+    [false, false, "projects remain"],
+  ]) {
+    test(`a move back of a project without a repo is blocked while ${why}, until git init`, async () => {
+      const f = plainReturn(rootRepo, alone);
+      const state = () => ["for-each-ref", "ls-files -s", "rev-parse HEAD"].map((c) => git(f.root, c.split(" ")).stdout);
+      const before = { root: rootRepo && state(), app: snapshot(f.app), dest: snapshot(f.dest) };
+      for (const command of ["plan", "copy"]) {
+        await blocked(f, [command], /app has no git repository of its own .+ run git init in .+app, then retry/);
+      }
+      assert.deepEqual(snapshot(f.app), before.app);
+      assert.deepEqual(snapshot(f.dest), before.dest);
+      if (rootRepo) assert.deepEqual(state(), before.root);
+
+      init(f.app, BASE);
+      await ok(f, ["copy"]);
+      await ok(f, ["clean"]);
+      leave(f, alone);
+      assert.equal((await ok(f, ["finish"])).next, "install");
+      writeFile(f.app, ".seh/VERSION", "1.0.0\n");
+      assert.equal((await configOf(f.app)).agents.contentLanguage, "pl");
+    });
+  }
+
   test("a move back is blocked with nothing written", async () => {
     const spec9 = "docs/features/009-open.feature.md";
     const rows = [

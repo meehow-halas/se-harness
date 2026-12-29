@@ -246,7 +246,8 @@ function hasArtifacts(dir) {
 }
 
 // { ws, project, byRepo } of a registered project: <root> is its directory or a
-// worktree of it (byRepo), or its artifacts dir. { ws } in the root of a
+// worktree of it (byRepo), a directory of a project without a repo, or its
+// artifacts dir. { ws } in the root of a
 // workspace with artifacts, which is no project. Else null.
 function locate(root) {
   const real = fs.realpathSync(root);
@@ -260,9 +261,7 @@ function locate(root) {
     dir = up;
   }
   const common = gitDir(root, "--git-common-dir");
-  // With artifacts the root, and so an artifacts dir, may be in no repo.
-  if (!common && !hasArtifacts(dir)) return null;
-  const { projects } = require("./workspace.cjs");
+  const { projects, plainProject } = require("./workspace.cjs");
   let list;
   try {
     list = projects(dir);
@@ -271,7 +270,9 @@ function locate(root) {
   }
   const own = common ? list.find((p) => p.common === common) : undefined;
   const project =
-    own || list.find((p) => p.artifacts !== p.dir && (real === p.artifacts || real.startsWith(p.artifacts + path.sep)));
+    own ||
+    plainProject(list, real) ||
+    list.find((p) => p.artifacts !== p.dir && (real === p.artifacts || real.startsWith(p.artifacts + path.sep)));
   if (project) return { ws: dir, project, byRepo: Boolean(own) };
   return hasArtifacts(dir) && common === gitDir(dir, "--git-common-dir") ? { ws: dir } : null;
 }

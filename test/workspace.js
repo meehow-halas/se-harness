@@ -90,6 +90,31 @@ function withArtifacts(run, agents = {}, seh = {}) {
   });
 }
 
+// The layouts a project without its own repo can be in.
+const PLAIN_LAYOUTS = {
+  "a root that is no repo, with artifacts": { artifacts: true, rootRepo: false },
+  "a root that is a repo, with artifacts": { artifacts: true, rootRepo: true },
+  "a root that is no repo, without artifacts": { artifacts: false, rootRepo: false },
+};
+
+// A workspace whose projects in <plain> have no git repo. run() gets
+// { root, api, web, art, config(name, agents) }: art is where the seh files of
+// each project are, config writes that project's own config file.
+function withPlainProjects({ artifacts, rootRepo }, run, { agents = {}, plain = ["api"], seh } = {}) {
+  const setup = artifacts ? withArtifacts : withWorkspace;
+  setup((ctx) => {
+    for (const name of plain) fs.rmSync(path.join(ctx[name], ".git"), { recursive: true });
+    if (artifacts && !rootRepo) fs.rmSync(path.join(ctx.root, ".git"), { recursive: true });
+    const art = ctx.art || { api: ctx.api, web: ctx.web };
+    const config = (name, own) =>
+      artifacts
+        ? writeProjectConfig(art[name], { baseBranch: BASES[name], ...own })
+        : writeConfig(art[name], { baseBranch: BASES[name], ...own });
+    for (const name of plain) config(name, { baseBranch: "", ...agents[name] });
+    run({ ...ctx, art, config });
+  }, agents, seh);
+}
+
 // Everything a script could change in a repo's git state.
 function repoState(dir) {
   return [
@@ -104,11 +129,13 @@ module.exports = {
   ARTIFACTS,
   BASES,
   DIRS,
+  PLAIN_LAYOUTS,
   SEH_BASE,
   initProject,
   register,
   repoState,
   withArtifacts,
+  withPlainProjects,
   withWorkspace,
   writeConfig,
   writeProjectConfig,

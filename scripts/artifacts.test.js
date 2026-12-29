@@ -661,16 +661,6 @@ describe("artifacts: the registry", () => {
     });
   });
 
-  test("a project that is not a git repo is BLOCKED, whatever the root is", () => {
-    for (const commit of [true, false]) {
-      withArtifacts(({ root, web }) => {
-        fs.rmSync(path.join(web, ".git"), { recursive: true });
-        if (!commit) fs.rmSync(path.join(root, ".git"), { recursive: true });
-        assertBlocked(runScript("config", ["--project", "api"], { cwd: root }), /entry web: .* is not the top level of a git repo/);
-      }, {}, { commit });
-    }
-  });
-
   test("a git root without artifacts is no workspace", () => {
     withArtifacts(({ root, api }) => {
       writeFile(root, "seh.workspace.json", JSON.stringify({ projects: DIRS }));

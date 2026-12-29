@@ -11,6 +11,8 @@ All notable changes to `se-harness` (`seh`). Format: [Keep a Changelog](https://
 
 ### Added
 
+- A workspace project may have no git repo: its `agents.baseBranch` switches git, as in a single project. Empty: the task runs as with git disabled. Set without a repo: only its git scripts are `BLOCKED:`. No script acts on a repo around the project, such as the seh repo. `rules-mirror` finds its rules without git, leaving `node_modules` and build directories out. `/<prefix>setit` adds such a directory only when you name it, also when a workspace holds no other kind; `/<prefix>moveit` returns such a project only when it is the last one and no repo is around it; else it is `BLOCKED:` until `git init` there.
+- File format: a directory of `seh.workspace.json` `projects` may be in no repo, or only in the root's; the root itself is refused. `workspace.cjs projects` prints an empty git common dir for it.
 - `seh install` names the subdirectories that are git repositories with their own `.seh/` and `harness.config.json`, so that their settings are not missed.
 - `node .seh/scripts/workspace.cjs own-seh <root>` lists those directories.
 

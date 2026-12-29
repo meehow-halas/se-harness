@@ -32,7 +32,7 @@ This sequence is the product contract. Templates, CLI, and skills must implement
 
 The user is in **their** project directory. The assistant is open on that project. Nothing is installed on the machine.
 
-**Second layout: workspace.** The same flow (steps 1–4) is also run in a **workspace**: a directory that is not a git repo and holds git repos, each a project. `seh install` and `/<prefix>setit` run in that root. Everything that differs is in **Workspace**; without a workspace this document reads as written. A workspace can also keep every seh file in the root, which is then a git repo of its own (**Separate artifacts repo**, under **Workspace**).
+**Second layout: workspace.** The same flow (steps 1–4) is also run in a **workspace**: a directory that is not a git repo and holds projects, each in a directory of its own, usually a git repo (**Projects without a repo**). `seh install` and `/<prefix>setit` run in that root. Everything that differs is in **Workspace**; without a workspace this document reads as written. A workspace can also keep every seh file in the root, which is then a git repo of its own (**Separate artifacts repo**, under **Workspace**).
 
 ### 1. Bootstrap
 
@@ -139,15 +139,27 @@ One seh install for several projects. Without `seh.workspace.json` nothing in th
 ### Layout
 
 - The **workspace root** is not a git repo (except in **Separate artifacts repo**, below). It holds `.seh/`, the host files (skills, agents, rules, hooks, commands), `seh.workspace.json`, a root `AGENTS.md` / `CLAUDE.md`, and the projects as subdirectories. The root is never a project: no `harness.config.json`, task files, PRD, `CHANGELOG.md` or lessons there. In **Separate artifacts repo** the root holds a `harness.config.json`, but it is the team’s shared file (**Shared config**), not a project’s.
-- Each **project** is a separate git repo with its own `origin`, base branch, worktrees and PRs. Its `harness.config.json`, `harness.credentials.local.json`, `docs/features/`, `docs/prompt/`, `docs/feature-log/`, `docs/designs/`, `docs/tests/`, `docs/brainstorm/`, `docs/run-reports/`, PRD, `CHANGELOG.md` and `docs/lessons/` stay in that repo, as in a single project (except in **Separate artifacts repo**).
+- Each **project** is a separate git repo with its own `origin`, base branch, worktrees and PRs, or a directory without git (**Projects without a repo**). Its `harness.config.json`, `harness.credentials.local.json`, `docs/features/`, `docs/prompt/`, `docs/feature-log/`, `docs/designs/`, `docs/tests/`, `docs/brainstorm/`, `docs/run-reports/`, PRD, `CHANGELOG.md` and `docs/lessons/` stay in that repo, as in a single project (except in **Separate artifacts repo**).
 - The assistant is opened on the workspace root. A project works with seh only through the workspace: a subdirectory with its own `.seh/` is not a workspace project.
 - `seh install` and `seh uninstall` are unchanged and run in the root; uninstall removes the root install-owned set and nothing inside projects.
+
+#### Projects without a repo
+
+A project may have no git repo, in both variants. Git is switched by its `agents.baseBranch`, as in a single project; `agents.git` does not decide whether a repo is needed, because the user can set it locally.
+
+- **Recognised** by path: a project with a repo by its git common dir first, then by the longest registry directory that holds the current one, both before “this is the root”. A repo inside such a project that is not registered is a repo of its own. The project root of a subdirectory is the project directory.
+- **Empty `baseBranch`:** as **Git disabled**. Tasks run one by one, also in `fanout-plan`.
+- **`baseBranch` set and no repo:** only the git scripts of that project are `BLOCKED:` (`this directory is not a git repository`). `config`, `set-status` and the other projects work; `next-task` numbers from the task directories, `dep-state` reads the checkout, `fanout-plan` answers sequential.
+- **Never the repo around it.** Every git operation of a project first checks that the project directory is the top level of its own repo, so that nothing acts on the seh repo, also with `--user-request`.
+- Receipts and test output are in the root `.seh/local/`, under the project name. Mirrored rules are found without git; `node_modules` and build directories are left out.
+- **Setup:** such a directory is a project only when the user names it; its `baseBranch` stays empty and it gets the ignore lines of any project. `/<prefix>moveit` gives no git command for it.
+- **Return:** such a project returns by `/<prefix>moveit` only when it is the last one of the registry and no repo is around its directory; else `plan` and `copy` are `BLOCKED:` with nothing written, until the user runs `git init` there. Elsewhere it would be taken for a part of the repo around it, or for no project of the workspace.
 
 #### Separate artifacts repo
 
 A second variant of the workspace. It is on only when `seh.workspace.json` has the `artifacts` key; without the key the workspace and the single project work as described everywhere else. It applies to the whole workspace, not to single projects. Elsewhere in this document “in this mode” means with the key.
 
-The **workspace root** is the **seh repo**. It holds all seh files; each project repo holds only code. The layout and git are separate decisions: the root must be a git repo only to commit there (`agents.artifactsGit`, **Git of the seh repo** below). Otherwise the seh files are local, without history. A repo around the root is not the seh repo. The projects are git repos in either case.
+The **workspace root** is the **seh repo**. It holds all seh files; each project repo holds only code. The layout and git are separate decisions: the root must be a git repo only to commit there (`agents.artifactsGit`, **Git of the seh repo** below). Otherwise the seh files are local, without history. A repo around the root is not the seh repo. Whether a project has a repo of its own is independent of the root (**Projects without a repo**).
 
 ```text
 shop-seh/                     seh repo (workspace root)
@@ -166,7 +178,7 @@ shop-seh/                     seh repo (workspace root)
 └── app/                      project repo: code only, its own origin
 ```
 
-- **Project directory**: the project’s own git repo, the directory the registry names. Code, tests, checks, version files, worktrees, task branches and PRs are there.
+- **Project directory**: the directory the registry names, the project’s own git repo when it has one. Code, tests, checks, version files, worktrees, task branches and PRs are there.
 - **Artifacts dir**: `<root>/<artifacts.dir>/<project name>`. It is a plain directory of the seh repo, not a repo, and it is never taken from a task worktree.
 
 **Where each file is.** Every path this document gives relative to a project (`docs/…`, `harness.credentials.local.json`, `CHANGELOG.md`, the PRD) means a path in that project’s artifacts dir. A project’s config is split between files there and in the root: elsewhere in this document a value in a project’s `harness.config.json` means, in this mode, that value in the project’s composed config, and a write to it goes to the file that **Shared config** names.
@@ -224,6 +236,7 @@ Only in **Separate artifacts repo**. Shared team values are written once; each p
 - It is read from the shared file, with `commit` and `push` overridden by the root local file; never from a project file.
 - No key or no `baseBranch`: not set up. `""` or `null`: off. Else a missing `commit` or `push` is `true`, and `push` counts only with `commit` on.
 - Require a repo in the root only when `baseBranch` is set and `commit` is on; commit only on `baseBranch` and switch no branch.
+- A project may have no repo of its own. It needs one only for git on it (`agents.baseBranch` set); run no git command in such a directory, because git there acts on the repo around it.
 
 **Where a key belongs.** A key of the two team files is in one of three groups: shared file only (what the generated files, one set for all projects, depend on, and the tracker offer), project file only (what describes one project), or a shared default that the project may override or extend. The table of keys is in [`references/harness.config.md`](../references/harness.config.md) and nowhere else. A key in the wrong file is `BLOCKED:` naming the file, the key and the right file: in the shared file it stops every project, in a project file only that one. A key the table does not know is not an error, in either team file.
 
@@ -279,7 +292,8 @@ Written in the root by `/<prefix>setit` after the user accepts the list; changed
 ```
 
 - Key = **project name**: letters, digits, `.`, `_`, `-`, starting with a letter or digit; unique. Default: the directory name.
-- Value = **project directory**: relative to the root, without `..`; unique; an existing directory that is the top level of its own git repo, with no `.seh/` of its own. Setup lists first-level repos; a deeper one only when the user names it.
+- Value = **project directory**: relative to the root, without `..`; unique; an existing directory below the root, with no `.seh/` of its own, that is the top level of its own git repo or is in no repo but the root’s. A directory inside any other repo is an error. Setup lists first-level repos; a deeper one, or one without a repo, only when the user names it.
+- `.seh/scripts/workspace.cjs projects <root>` prints one line per project, tab-separated: name, directory, git common dir (empty for a project without a repo), artifacts dir.
 - Unreadable JSON, an empty `projects` map or an entry that breaks a rule: `BLOCKED:` naming the file and the entry — run `/<prefix>setit`.
 
 **`artifacts`** (optional, turns on **Separate artifacts repo**):
@@ -307,7 +321,7 @@ Each wrong entry is `BLOCKED: <reason> — run /<prefix>setit in the workspace r
 ### Setup
 
 - **Projects with their own seh.** Without `seh.workspace.json`, a first-level subdirectory that is the top level of its own git repository (not a submodule) and has `.seh/` and `harness.config.json` is such a project. `seh install` names them and says not to set the directory up as a new project. `/<prefix>setit` asks about them before any other question, also when the root has a `harness.config.json`, and writes no config before the answer. A yes moves a root `harness.config.json` aside to `.seh/local/replaced-config.json` and goes on with **Detection**.
-- **Detection.** A root without `harness.config.json` that is not a git repo and has first-level subdirectories that are git repos: `/<prefix>setit` lists them and offers the workspace. A subdirectory with its own `.seh/` and a `harness.config.json` is listed with a note that its seh files must move first (**Moving seh files**); without that file setup advises `seh uninstall`; with files in the projects it is left out with a warning. Declined: the single-project flow runs unchanged.
+- **Detection.** A root without `harness.config.json` that is not a git repo and has first-level subdirectories that are git repos: `/<prefix>setit` lists them and offers the workspace. A subdirectory with its own `.seh/` and a `harness.config.json` is listed with a note that its seh files must move first (**Moving seh files**); without that file setup advises `seh uninstall`; with files in the projects it is left out with a warning. Declined: the single-project flow runs unchanged. A workspace of projects without a repo only is made when the user asks for it and names the directories; a named one with its own `.seh/` is treated like a git repository with one.
 - **Projects, one by one**, in list order: the single-project first-run questions for that repo (project PRD, content language, base branch, git operations, change record, project rule, tracker, and the closing `/<prefix>scopeit` step when it has no PRD), with the previous project’s answers offered as defaults (with `artifacts` the questions are split, see **Separate artifacts repo** below). Without `artifacts`, each project gets its own `harness.config.json` with `seh.generatedFrom` = the root `.seh/VERSION`, and its `.gitignore` ensures `harness.credentials.local.json`. There is then no shared or inherited team config (the user’s root local file is not one, see **Local user settings**).
 - **Role models** are asked once, because the live agent files are shared. With `artifacts`, **Shared config** says where each key lives. Without it they are written with the same values (`agents.roles.<role>.model`) into every project’s config, and so is `agents.brainstorm.model`; configs that disagree: a later setup asks which value holds and writes it to all; other `agents.roles.<role>` keys (`rules`, `checklist`) stay per project and are read at run time.
 - **Generation, once, into the root host trees**: agents, work skills, hooks and host commands (all rows, as in **Runtime config and generated files**). Rule packs are detected per project: one file per pack, scoped to `<project dir>/**` (plus the pack’s own narrowing) of the projects that use it, each project’s `packsIgnored` removing only that project. Every generated rule names its projects in its body, because scope is advisory or absent on some hosts.
@@ -364,6 +378,7 @@ A separate skill moves a project’s seh files between the project and a separat
 - The project checkout is on `agents.baseBranch`.
 - Neither the project nor the seh repo is behind its upstream.
 - Credentials are ignored at the destination.
+- On a return, a project without its own repo is the last one of the registry and has no repo around it (**Projects without a repo**).
 - No symlink among the moved files points outside the source.
 
 With an existing workspace one project’s obstacle stops all of them. When new projects are added and only some have obstacles, one question offers to move the others now.
@@ -390,7 +405,7 @@ With an existing workspace one project’s obstacle stops all of them. When new 
 
 - **Guard.** For each project a run touches: listed in the registry, `harness.config.json` present, `seh.generatedFrom` = root `.seh/VERSION`; otherwise the usual stop (run `/<prefix>setit` in the root). A work skill reads all project values from that project’s config.
 - **Project selection.** A work skill takes the project from the request (its name or content) and the registry. Ambiguous: one question; `autonomous`: `BLOCKED:`. An existing task is named `<project>/<basename>` (or `<project>/<issue key>`). Branch, worktree and file names use the basename only; numbers are per project, so equal basenames in two projects are two tasks.
-- **Launch.** Agents get `Project: <name>` and `Project dir: <abs>`. Task files are read and written in that repo (or its task worktree), checks are that project’s own and run there, and git is addressed as `git -C <dir>`, never `cd <dir> && git`. Search hits under `.seh/` are not project code.
+- **Launch.** Agents get `Project: <name>` and `Project dir: <abs>`. Task files are read and written in that repo (or its task worktree), checks are that project’s own and run there, and git is addressed as `git -C <dir>` (only a project with its own repo), never `cd <dir> && git`. Search hits under `.seh/` are not project code.
 - **Cross-project work.** The Architect splits it into one task per project; it writes into no project the user did not name or accept. `depends` accepts `<project>/<key>`; an unqualified key means the same project. The gate for a qualified key reads the dependency from **its** project’s store and config (`dep-state`); an unknown project is `BLOCKED:`.
 - **Target branch.** The same name is used in every repo of the run (`start-target` once per project). A dependency in a project outside the run is judged without a target.
 - **Many tasks.** Keys may span projects. `fanout-plan` orders them by `depends`, across projects too, and decides parallel or sequential per project from that project’s config: keys of a project with git or `worktree` off run one after another in the parent. A fan-out child starts in the root with the qualified key (`/<prefix>runit api/<KEY>`).

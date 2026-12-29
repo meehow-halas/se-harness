@@ -43,7 +43,7 @@ An explicit user request does not satisfy this requirement. A disabled tracker a
 
 Only in a workspace root (R10). Keys are `<project>/<key>` and may span projects; the rules below hold per project, with that project's config, and scripts take `--project <name>` (`fanout-plan` takes qualified keys instead). Differences:
 
-- **Guard:** select the keys first. Every project with a key in the run must pass the guard and have git with all four operations; the `BLOCKED:` line names the project. A project without a key needs neither.
+- **Guard:** select the keys first. Every project with a key in the run must pass the guard, be a git repository of its own and have git with all four operations; the `BLOCKED:` line names the project. A project without a key needs neither.
 - **Key selection** without keys: every `todo` task with spec and prompt of **all** projects. A project whose tracker has `status` ON needs keys: `BLOCKED: /{{prefix}}shipit needs keys for project <name> — name the keys`.
 - **`depends`:** cross-project edges are `--depends p1/K1:p2/K2`. A dependency outside the invocation is judged in its own project: **Resolve** as written, with that `--project`; with a target, `--target` only when that project has a key in the run. When that project has git or the `pr` operation off, there is no pull request to read: judge it with `.seh/scripts/dep-state <project>/<key>` without `--target` (`satisfied: yes`).
 - **Target branch:** the same name in every project with a key (a generated one must be free in all of them, section 7); `start-target` once per such project, before any session. A final pull request, when asked, is one per such project.

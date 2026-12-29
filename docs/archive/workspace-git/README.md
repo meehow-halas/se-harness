@@ -10,7 +10,7 @@ Source: prompt agenta se-harness-desktop, wklejony w rozmowie 2026-12-28
 |----|-------|----------|--------|--------------|
 | 01 | [Git w roocie: format i skrypty](01-root-git.md) | agent | done | testy `commit-artifacts`, `artifacts`, `config`, `workspace`, `move-artifacts`, `lib` |
 | 02 | [Setup i migracja](02-setup-migration.md) | agent | done | `src/cli.test.js`, dwie próby migracji w katalogu tymczasowym |
-| 03 | [Projekt bez repo](03-project-without-repo.md) | agent | planned | nowe testy projektu bez repo, potem testy workspace i zadań |
+| 03 | [Projekt bez repo](03-project-without-repo.md) | agent | done | nowe testy projektu bez repo, potem testy workspace i zadań; 550/550 pass, po ostatniej poprawce `setit` `artifacts` i `src` 146/146; pełne `npm test` nieuruchomione |
 
 ## Decisions
 

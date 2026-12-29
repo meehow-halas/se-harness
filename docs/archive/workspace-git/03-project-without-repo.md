@@ -27,16 +27,16 @@ Problemy potwierdzone próbą 2026-12-28 (samo wyłączenie sprawdzenia repo): p
 
 ## Acceptance criteria
 
-- [ ] Projekt bez repo przechodzi zadanie od `next-task` do `close-task`: root bez repo i root z repo, z `artifacts`; root bez repo, bez `artifacts`.
-- [ ] Przy roocie z repo i projekcie bez repo żaden skrypt projektu nie zmienia refów, indeksu, worktree ani HEAD repo rootu; także przy `baseBranch` projektu ustawionym na gałąź, która istnieje w repo rootu, i z `--user-request`.
-- [ ] Dwa projekty bez repo w jednym roocie: skrypt z podkatalogu drugiego wybiera drugi.
-- [ ] Projekt z `baseBranch` i bez repo: skrypty gita dają `BLOCKED:`, `config` i `set-status` działają, inne projekty działają w pełni.
-- [ ] W projekcie z `artifacts` nie powstaje `.seh/` ani żaden plik seh.
-- [ ] Podkatalog cudzego repo jest nadal błędem rejestru.
-- [ ] `rules-mirror` tworzy wpisy dla projektu bez repo i pomija `node_modules`.
-- [ ] Testy projektów z repo przechodzą bez zmian ich oczekiwań, poza testem odrzucającym projekt bez repo.
-- [ ] PRD, `references/`, `setit` i `CHANGELOG.md` opisują zachowanie; lista reguł dla desktopu ma nową regułę projektu.
-- [ ] user consent: wersja (nowe zachowanie, poziom minor, jeśli 01 i 02 są już wydane).
+- [x] Projekt bez repo przechodzi zadanie od `next-task` do `close-task`: root bez repo i root z repo, z `artifacts`; root bez repo, bez `artifacts`. — `scripts/project-without-repo.test.js`, testy cyklu w 3 układach
+- [x] Przy roocie z repo i projekcie bez repo żaden skrypt projektu nie zmienia refów, indeksu, worktree ani HEAD repo rootu; także przy `baseBranch` projektu ustawionym na gałąź, która istnieje w repo rootu, i z `--user-request`. — `scripts/project-without-repo.test.js`, test izolacji gita rootu; `scripts/lib.sh:35,93`
+- [x] Dwa projekty bez repo w jednym roocie: skrypt z podkatalogu drugiego wybiera drugi. — `scripts/project-without-repo.test.js`, testy selekcji
+- [x] Projekt z `baseBranch` i bez repo: skrypty gita dają `BLOCKED:`, `config` i `set-status` działają, inne projekty działają w pełni. — `scripts/lib.sh:35,93`, test izolacji i „the other projects work in full”
+- [x] W projekcie z `artifacts` nie powstaje `.seh/` ani żaden plik seh. — test cyklu porównuje drzewo plików projektu
+- [x] Podkatalog cudzego repo jest nadal błędem rejestru. — `scripts/workspace.cjs:90`, testy rejestru
+- [x] `rules-mirror` tworzy wpisy dla projektu bez repo i pomija `node_modules`. — `scripts/project-without-repo.test.js`, testy mirrored rules
+- [x] Testy projektów z repo przechodzą bez zmian ich oczekiwań, poza testem odrzucającym projekt bez repo. — diff testów: usunięty tylko test odrzucający projekt bez repo; 550/550
+- [x] PRD, `references/`, `setit` i `CHANGELOG.md` opisują zachowanie; lista reguł dla desktopu ma nową regułę projektu. — `docs/prd.md:146,381`, `CHANGELOG.md:14`, `skills/setit/SKILL.md`
+- [x] user consent: wersja (nowe zachowanie, poziom minor, jeśli 01 i 02 są już wydane). — nie dotyczy: 01 i 02 niewydane (ostatni tag v3.6.0), wpis w 5.1.0 bez nowego numeru
 
 ## Verification
 

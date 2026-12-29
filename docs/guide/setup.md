@@ -141,7 +141,7 @@ Then ask the assistant, in the project, to set it up (`/_setit`). This one skill
 
 ## Workspace: several projects
 
-One install for several projects. Each project below the **workspace root** is its own git repo with its own `origin`, base branch, worktrees and PRs. There are two variants, one per workspace:
+One install for several projects. Each project below the **workspace root** is its own git repo with its own `origin`, base branch, worktrees and PRs. A project may also have no git repo: setup adds it only when you name it, and its tasks run without git. There are two variants, one per workspace:
 
 | Variant | Root | SE Harness files of a project | Choose it when |
 |---------|------|-------------------------------|----------------|
@@ -293,7 +293,7 @@ What differs from the steps above:
 
 ### Move seh files (`/_moveit`)
 
-`/_moveit` moves the seh files of a project (config, specs, prompts, logs, designs, PRD, lessons, credentials) into a separate seh repo, or back into the project. It takes the direction from what it finds; you are not asked for it. Setup offers it when a project has files to move. It moves files only, without their git history, and it never commits. When the root is not a git repo, the commit and pull steps below do not apply to it: its files are the only copies, without history.
+`/_moveit` moves the seh files of a project (config, specs, prompts, logs, designs, PRD, lessons, credentials) into a separate seh repo, or back into the project. A project without a git repo goes back only when it is the last one and no repo is around it; otherwise run `git init` in it first. It takes the direction from what it finds; you are not asked for it. Setup offers it when a project has files to move. It moves files only, without their git history, and it never commits. When the root is not a git repo, the commit and pull steps below do not apply to it: its files are the only copies, without history.
 
 **Before you start**
 

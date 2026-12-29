@@ -4,7 +4,10 @@
 // runs inside a project whose package.json may say "type": "module".
 //   projects <root>        validated registry:
 //                          name<TAB>dir<TAB>git common dir<TAB>artifacts dir
-//                          (the project dir without the artifacts key)
+//                          (the project dir without the artifacts key); the git
+//                          common dir is empty for a project without its own repo
+//   at <root> <dir>        directory of the project without its own repo that
+//                          holds <dir>, or nothing
 //   dependency <dir> <key> where the status of task <key> of project <dir> lives
 //   basename <dir> <key>   branch name of that task
 //   own-seh <root>         name of every first-level git repo that has its own
@@ -65,6 +68,7 @@ function projects(root, { allowMissing = false } = {}) {
   }
   const artifacts = artifactsSetting(root, data);
   const seen = new Set();
+  const top = fs.realpathSync(root);
   const list = Object.entries(map).map(([name, value]) => {
     const bad = (why) => new Invalid(`${REGISTRY} entry ${name}: ${why}`);
     if (!NAME.test(name)) throw bad("bad project name");
@@ -78,11 +82,17 @@ function projects(root, { allowMissing = false } = {}) {
     }
     if (!fs.existsSync(full) || !fs.statSync(full).isDirectory()) throw bad(`${value} is not a directory`);
     const dir = fs.realpathSync(full);
-    if (gitPath(dir, "--show-toplevel") !== dir) throw bad(`${value} is not the top level of a git repo`);
+    if (dir === top) throw bad(`${value} is the workspace root`);
+    // No repo is fine, also inside the root's one; inside any other repo is not.
+    const repo = gitPath(dir, "--show-toplevel");
+    const own = repo === dir;
+    if (!own && (fs.existsSync(path.join(dir, ".git")) || (repo !== null && repo !== top))) {
+      throw bad(`${value} is not the top level of a git repo`);
+    }
     if (fs.existsSync(path.join(dir, ".seh"))) throw bad(`${value} has its own .seh/`);
     if (seen.has(dir)) throw bad(`${value} is listed twice`);
     seen.add(dir);
-    return { name, dir, common: gitPath(dir, "--git-common-dir"), rel: path.relative(fs.realpathSync(root), dir) };
+    return { name, dir, common: own ? gitPath(dir, "--git-common-dir") : null, rel: path.relative(top, dir) };
   });
   return placeArtifacts(root, artifacts, list);
 }
@@ -112,6 +122,15 @@ function physical(dir) {
 
 const within = (dir, parent) => dir === parent || dir.startsWith(parent + path.sep);
 const overlap = (a, b) => within(a, b) || within(b, a);
+
+// The project without a repo of its own that holds <dir> (a physical path): the
+// longest directory wins, and a repo inside the project answers for itself.
+function plainProject(list, dir) {
+  const repo = gitPath(dir, "--show-toplevel");
+  return list
+    .filter((p) => !p.missing && p.common === null && within(dir, p.dir) && !(repo && within(repo, p.dir)))
+    .sort((a, b) => b.dir.length - a.dir.length)[0];
+}
 
 // Adds each project's artifacts dir: the project dir without the key.
 function placeArtifacts(root, setting, list) {
@@ -217,7 +236,11 @@ function dependency(dir, key, ref) {
 
 function main([command, dir, key, ...refs]) {
   if (command === "projects") {
-    return projects(dir).map((p) => `${p.name}\t${p.dir}\t${p.common}\t${p.artifacts}`);
+    return projects(dir).map((p) => `${p.name}\t${p.dir}\t${p.common || ""}\t${p.artifacts}`);
+  }
+  if (command === "at") {
+    const hit = plainProject(projects(dir, { allowMissing: true }), fs.realpathSync(key));
+    return hit ? [hit.dir] : [];
   }
   if (command === "own-seh") {
     return ownSeh(dir);
@@ -234,7 +257,7 @@ function main([command, dir, key, ...refs]) {
   throw new Invalid(`unknown command ${command}`);
 }
 
-module.exports = { projects, ownSeh };
+module.exports = { projects, plainProject, ownSeh };
 
 if (require.main === module) {
   try {
