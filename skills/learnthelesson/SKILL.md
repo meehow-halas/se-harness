@@ -27,7 +27,7 @@ In a workspace root (`seh.workspace.json` here) select the project first and run
 
 - Each lesson belongs to one project: its `docs/lessons/`, `harness.config.json` role rules and `docs/designs/`; "outside the project" in this skill means outside that project, apart from what the script renders in the root. A lesson for several projects is one row and one file per project; the acceptance table names the project.
 - **Check what already exists** also reads the root `seh-*` rules.
-- The root is not a repo, so `gh` gets the repository explicitly: owner and repo from the pull request URL, else from `git -C <project dir> remote get-url origin` (only a project with its own repo: elsewhere git answers for the repository around it, so ask for the pull request URL); `gh pr view <n> -R <owner>/<repo> --comments` and `gh api repos/<owner>/<repo>/pulls/<n>/comments`.
+- The root is no project repo, so `gh` gets the repository explicitly: owner and repo from the pull request URL, else from `git -C <project dir> remote get-url origin` (only a project with its own repo: elsewhere git answers for the repository around it, so ask for the pull request URL); `gh pr view <n> -R <owner>/<repo> --comments` and `gh api repos/<owner>/<repo>/pulls/<n>/comments`.
 - **Render** runs `.seh/scripts/lessons-render` in the root, once, without `--project`; never inside a project.
 - A proactive offer names the project. **Disabled lessons** is read per project.
 
@@ -174,12 +174,6 @@ When anything under `docs/lessons/` changed, run from the project root:
 Relay its answer: `OK` with the written and removed paths, `UNCHANGED`, or the `BLOCKED:` line as printed. The script alone writes `lesson-*` rule files, the OpenCode entry, and the lesson pointers in `AGENTS.md`: never write or edit them yourself, also when the script is blocked. If the block is a mistake in a file you wrote in this run (frontmatter or a name), fix it without changing the accepted rule and run it again; otherwise stop and say what the user must fix.
 
 Finish with the files written and say they are not committed.
-
-With `artifacts`, **Save** below replaces that last sentence.
-
-### Save (with `artifacts`)
-
-Orchestration R10 **Saving seh files**: after **Write** and **Render** (also for **Maintain**), run `.seh/scripts/commit-artifacts --project <name> -- <paths>` once per project changed: its lesson files and index, `harness.config.project.json`, the conventions file, and the `written:` / `removed:` paths of `lessons-render` for its `lesson-<name>-*` rules. A changed shared `harness.config.json` (with `--message` naming the rule) and the shared root files it printed (`.opencode/opencode.json`, root `AGENTS.md`) go in the first call only; when no project file changed, make that one call with the selected project. “Never commit” above is about project code.
 
 ## Maintain
 

@@ -164,7 +164,7 @@ prepare tests for MT-01
 4. For a failed scenario it prints a ready request for a new bug (`/_runit`) and does not start it.
 5. When the spec changes, ask to update the tests: new scenarios are added, changed ones marked to test again, and no result is deleted.
 
-No git, no tracker write, no status change. The file stays in your project folder; committing it is up to you. In a [separate seh repo](setup.md#separate-seh-repo), SE Harness [commits it itself](workflow.md#separate-seh-repo).
+No git, no tracker write, no status change. The file stays in your project folder; committing it is up to you. In a [separate seh repo](setup.md#separate-seh-repo) the file is in `projects/<name>/`.
 
 ## 2. One task from start to PR
 

@@ -104,7 +104,7 @@ function artifactsSetting(root, data) {
   const bad = (field, why) => new Invalid(`${REGISTRY} ${field}: ${why}`);
   if (!value || typeof value !== "object" || Array.isArray(value)) throw bad("artifacts", "must be an object");
   for (const key of Object.keys(value)) {
-    // commit and push are the old place of agents.artifactsGit: setup moves them.
+    // commit and push are keys seh no longer has: ignored, setup removes them.
     if (!["dir", "commit", "push"].includes(key)) throw bad(`artifacts.${key}`, "unknown key");
   }
   const { dir = "projects" } = value;

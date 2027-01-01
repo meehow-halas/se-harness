@@ -47,8 +47,8 @@ repo_root() {
 
 # Project root: the directory of a workspace project without a repo, else the git
 # toplevel when there is a repo, else the current directory. Lets the scripts read harness.config.json when git is disabled.
-# In a workspace with artifacts whose root is no repo, a directory outside the
-# project repos belongs to that root, also when a repo around it holds both.
+# In a workspace with artifacts, a directory outside the project repos belongs
+# to that root, also when a repo around it holds both.
 project_root() {
   _pr=$(git rev-parse --show-toplevel 2>/dev/null) || _pr=
   if _pws=$(seh_find_workspace); then
@@ -60,7 +60,7 @@ project_root() {
   fi
   _pw=$(pwd -P)
   while [ -n "$_pw" ] && [ "$_pw" != "$_pr" ]; do
-    if [ -f "$_pw/seh.workspace.json" ] && [ ! -e "$_pw/.git" ] && seh_has_artifacts "$_pw"; then
+    if [ -f "$_pw/seh.workspace.json" ] && seh_has_artifacts "$_pw"; then
       printf '%s\n' "$_pw"
       return 0
     fi
@@ -109,12 +109,11 @@ process.exit(d && typeof d === "object" && "artifacts" in d ? 0 : 1);
 }
 
 # Print the workspace root of the current directory: the nearest directory,
-# itself included, that holds seh.workspace.json and is not a git repo, or is one
-# and has artifacts in that registry.
+# itself included, that holds seh.workspace.json, whether or not it is a git repo.
 seh_find_workspace() {
   _d=$(pwd -P)
   while :; do
-    if [ -f "$_d/seh.workspace.json" ] && { [ ! -e "$_d/.git" ] || seh_has_artifacts "$_d"; }; then
+    if [ -f "$_d/seh.workspace.json" ]; then
       printf '%s\n' "$_d"
       return 0
     fi

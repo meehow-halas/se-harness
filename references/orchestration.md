@@ -76,7 +76,7 @@ Applies only when the session's directory holds `seh.workspace.json`: the **work
 
 **Registry.** Run `node .seh/scripts/workspace.cjs projects .` first. On failure stop: `BLOCKED: seh.workspace.json: <what it printed> — run /{{prefix}}setit`.
 
-**A project without its own repo** (the third column of its line is empty) has git only when it gets one: keep `agents.baseBranch` empty there, and its git is disabled as in a single project. Run no git command in or on its directory, neither `git -C <dir>`: git there acts on the repo around it, which may be the seh repo. It has no worktree; code, tests and checks are in the project directory, and its tasks run one by one.
+**A project without its own repo** (the third column of its line is empty) has git only when it gets one: keep `agents.baseBranch` empty there, and its git is disabled as in a single project. Run no git command in or on its directory, neither `git -C <dir>`: git there acts on the repo around it, which may be the one of the root. It has no worktree; code, tests and checks are in the project directory, and its tasks run one by one.
 
 **Project selection**, before the guard. In this order: `<project>/<key>` names it; else the request names a project, names a path under one project directory, or its content points to exactly one; else a bare key that exactly one project holds (spec basename, `tracker:` line or task worktree). Otherwise ask one question listing the project names; `autonomous`: `BLOCKED: project is ambiguous — name it as <project>/<key> or by name (<names>)`. A request that needs several projects selects each project the user named; ask before adding another (`autonomous`: leave it out and say so). Never guess. An unknown name is `BLOCKED:` with the project names.
 
@@ -110,7 +110,9 @@ A launch in a workspace root without those two lines: `BLOCKED: the launch names
 
 Applies only when `seh.workspace.json` has the `artifacts` key; “in this mode” means that. Without the key nothing here applies. In this mode it wins over the rest of R10, over `session-fanout.md`, and over what skills and agents say about paths, task files in a worktree, `commit-task`, the PR, the order after acceptance, `depends`, and “do not commit” or “do not use git”.
 
-**Two directories.** The **artifacts dir** of a project is the fourth column of `workspace.cjs projects .`: a plain directory in the root, which is a git repo of its own (the **seh repo**). With `agents.artifactsGit.baseBranch` empty or `commit: false` the root may be no git repo: the seh files are then only local, `commit-artifacts` answers `git: disabled` or `git: commit disabled`, and that is no error. The **project directory** (or the task worktree) holds only code.
+**Two directories.** The **artifacts dir** of a project is the fourth column of `workspace.cjs projects .`: a plain directory in the root. The **project directory** (or the task worktree) holds only code.
+
+**Git of the root** is the developer’s matter. seh writes its files there and they are saved when they are on disk. No seh script, skill or role runs a git command that changes the root’s repository, asks about it, offers it or gives commands for it, whether or not the root is a repository. Reading git to tell which repository a directory belongs to is allowed. An explicit user request for a commit in the root is an ordinary request to the assistant, not a seh operation.
 
 | In the artifacts dir | In the project directory or task worktree |
 |----------------------|-------------------------------------------|
@@ -127,26 +129,6 @@ Applies only when `seh.workspace.json` has the `artifacts` key; “in this mode�
 - **`depends`.** Without a target branch every entry, one in the task’s own project included, is judged by `.seh/scripts/dep-state <project>/<key>` (`satisfied: yes`: `done`, and its PR merged unless git or `pr` is off there). This replaces the status check of the **`depends` gate** and `pr-state` for a dependency outside a fan-out invocation. With a target branch the rules above stay.
 - **Launch.** Every agent launch, Consultant included, adds `Artifacts dir: <abs>` next to `Project:` and `Project dir:`, one per pair; an inline Implementer takes the same value. An agent launched without it stops: `BLOCKED: the launch names no artifacts dir — relaunch with Artifacts dir:`.
 - **Project repo git.** Commit subjects, PR titles and PR bodies (the `open-target-pr` one too) describe the change and name the task key. They do not mention seh, its files or the review result, and unfinished blockers go to the report, not the PR body.
-
-#### Saving seh files
-
-```text
-.seh/scripts/commit-artifacts --project <name> [<task>] [--message <text>] [--user-request "<words>" [--push]] -- <path> ...
-```
-
-It commits and pushes the seh repo; no other git command touches that repo. Run it from the root; it takes no `--worktree`. It commits only on `agents.artifactsGit.baseBranch`: on another branch it is `BLOCKED:`, and you switch no branch. Add `--user-request` only when the user explicitly asked to commit the seh files although `commit` is off (words from this session or a launch line carrying them verbatim), and `--push` only when they also asked to push; seh never adds either for its own steps. Paths are absolute or relative to the root.
-
-Each write has one caller, at the point the skill or agent file names:
-
-| Write | Caller |
-|-------|--------|
-| `planit`, `designit`, `scopeit`, `grillit`, `testit`, `learnthelesson` (skills); the Architect and Designer stages of `runit`; the `shipit` run report | main session |
-| up to `implemented` | Implementer |
-| a review with ❌, and `done` | Reviewer |
-
-Nobody else calls it. Pass every file that you, an agent you launched or a script wrote, moved or removed for the task (removed paths too; script output such as `archived:`, `removed:` and `changelog:` is relative to the artifacts dir): only those, never a whole directory or another task’s file. An agent that does not call it ends its report with `seh files:` and those absolute paths. A config write (`harness.config.project.json`) goes with them. A file in the root does not, except what `lessons-render` wrote and the shared `harness.config.json`: that one goes with the call of the run that changed it, with `--message` naming the change. Local config files are never passed. A run that stops first (a question, `BLOCKED:`, a wait for acceptance) leaves the files; the next call for that task includes them.
-
-`BLOCKED:` from it undoes nothing and stops nothing: go on, and put the line and the command to run again in the report. `UNCHANGED` with `git: disabled`, `git: commit disabled` or `git: push disabled`: name it in the report.
 
 ## R11 Reviewer launch and task status
 

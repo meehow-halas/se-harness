@@ -146,7 +146,7 @@ One install for several projects. Each project below the **workspace root** is i
 | Variant | Root | SE Harness files of a project | Choose it when |
 |---------|------|-------------------------------|----------------|
 | Files in the projects | not a git repo | in that project's repo | specs, logs and config belong next to the code and may be committed there |
-| [Separate seh repo](#separate-seh-repo) | its own git repo, needed only when SE Harness [commits there](#git-of-the-seh-repo) | in the root, under `projects/<name>/` | project repos must hold only code |
+| [Separate seh repo](#separate-seh-repo) | [yours to set up or not](#git-of-the-root) | in the root, under `projects/<name>/` | project repos must hold only code |
 
 This section describes files in the projects; [Separate seh repo](#separate-seh-repo) lists what differs.
 
@@ -194,7 +194,7 @@ On Claude Code, allow rules that keep a workspace run from stopping on every scr
 
 ## Separate seh repo
 
-The workspace root is the **seh repo**: it holds every SE Harness file, and project repos hold only code. It is a git repo of its own when SE Harness [commits there](#git-of-the-seh-repo); without git the files are only on your machine and have no history. It is on only when `seh.workspace.json` has the `artifacts` key, and it applies to the whole workspace. A single project uses it as a workspace with one project.
+The workspace root is the **seh repo**: it holds every SE Harness file, and project repos hold only code. [Git of the root](#git-of-the-root) is yours. It is on only when `seh.workspace.json` has the `artifacts` key, and it applies to the whole workspace. A single project uses it as a workspace with one project.
 
 > Before this release, this mode was not run end to end on any host: no setup, spec, implementation or review inside an assistant. The scripts have automated tests. On the hosts, only search, edits in a task worktree, rule and `AGENTS.md` loading, the run-gate hook and `git -C` were probed, on a mock repo ([Limits](#limits-in-this-mode)). Moving files with [`/_moveit`](#move-seh-files-_moveit) was not run on a host either.
 
@@ -248,35 +248,18 @@ and `projects/docs-site/harness.config.project.json`:
 - `.seh/scripts/config --project <name> get <key>` prints the value that applies, `where <key>` the file it comes from. The full key table: `.seh/references/harness.config.md`, **Shared config**.
 - The two local files take only the keys of [Local user settings](#local-user-settings); the per-project one takes no models.
 
-### Git of the seh repo
+### Git of the root
 
-Where the files are and whether git keeps them are two settings. The registry says where; `agents.artifactsGit` in the shared `harness.config.json` says what git does:
+The workspace root is yours. SE Harness only writes its files there: it runs no git command that changes it, asks nothing about it and gives no command for it. Whether it is a git repository, on which branch, and when you commit it changes nothing, so the team gets the SE Harness files only when you commit and push them. `agents.git` and `agents.baseBranch` are about project repos.
 
-```json
-{ "agents": { "artifactsGit": { "baseBranch": "main", "commit": true, "push": true } } }
-```
-
-| Setting | SE Harness does | Root has to be a git repo |
-|---------|-----------------|---------------------------|
-| `"baseBranch": ""` | nothing with git | no |
-| `baseBranch` set, `"commit": false` | does not commit or push | no |
-| `baseBranch` set, `"push": false` | commits, does not push | yes |
-| `baseBranch` set, `commit` and `push` on (the default) | commits and pushes | yes |
-
-- SE Harness commits only on `baseBranch`. With another branch checked out in the root it is `BLOCKED:`; it never switches the branch, because all sessions share that checkout.
-- There are no task branches, worktrees or PRs in the seh repo. `agents.git` and `agents.baseBranch` are about project repos.
-- Without `origin`, commits stay local; add one yourself to start pushing.
-- `baseBranch` is the team's. `commit` and `push` you can also set only for yourself, in the root `harness.config.local.json`. Ask `/_setit` to change any of them.
-- With `commit` on and no git repo in the root, only the saving of SE Harness files is `BLOCKED:`. `/_setit` says so on every run and offers `git init` or to turn `commit` off.
-- A workspace set up with `artifacts.commit` / `artifacts.push` in `seh.workspace.json` (an unreleased build): `/_setit` moves them here, after showing you the diff. Until then SE Harness does not commit there.
+A config from an earlier build may hold `agents.artifactsGit`, or `artifacts.commit` / `artifacts.push` in `seh.workspace.json`. They are ignored, and the next `/_setit` removes them.
 
 ### Set up
 
-Create the root, put the project repos in subdirectories, run `seh install` there and `/_setit`. If the root is already a git repo, setup offers the seh repo. If it is not, setup asks which variant. For a separate seh repo it then asks one thing, whether to run `git init`, and runs it only after your yes. On a no the SE Harness files stay on your machine, and nothing about commits or pushes is asked.
+Create the root, put the project repos in subdirectories, run `seh install` there and `/_setit`. Setup asks which variant, files in the projects or a separate seh repo, whether or not the root is a git repository.
 
 What differs from the steps above:
 
-- For the whole seh repo, when the root is a git repo: its base branch (setup suggests the branch checked out there), then one question for `commit` and `push` of SE Harness files, both on by default. See [Git of the seh repo](#git-of-the-seh-repo).
 - Shared values (harnesses, role models, content language, git operations, change record, an optional project rule) are asked once. Each project is asked its base branch, packs and PRD, then one question: what differs in it.
 - The tracker is asked after the files are generated: once for the team, then each other project uses the same one, another or none.
 - The registry gets `artifacts` (`dir` defaults to `projects`; setup does not ask about it):
@@ -285,20 +268,19 @@ What differs from the steps above:
   { "artifacts": { "dir": "projects" }, "projects": { "app": "app" } }
   ```
 
-- For each project, `/app/` goes into the root `.gitignore` and `!/app/` into `.ignore`, so the seh repo does not track the code and search from the root still sees it.
+- For each project, `/app/` goes into the root `.gitignore` and `!/app/` into `.ignore`, so the root holds no project code in git and search from the root still sees it.
 - Every host gets a pointer rule per project: read `projects/<name>/AGENTS.md` before working there.
-- A project that already has a `harness.config.json` is offered [`/_moveit`](#move-seh-files-_moveit). With no registry yet, one start screen covers `git init`, the base branch, `commit` / `push` and the move.
-- A project directory the seh repo already tracks stops setup. Remove it from the index yourself (`git rm -r --cached <dir>` keeps the files), commit, and run setup again.
-- Apart from a move you agree to, setup writes nothing in a project repo, makes no `CLAUDE.md` in `projects/<name>/` and commits nothing. Make the first commit of the seh repo yourself, when it is a git repo.
+- A project that already has a `harness.config.json` is offered [`/_moveit`](#move-seh-files-_moveit). With no registry yet, one start screen covers the move.
+- Apart from a move you agree to, setup writes nothing in a project repo, makes no `CLAUDE.md` in `projects/<name>/` and commits nothing.
 
 ### Move seh files (`/_moveit`)
 
-`/_moveit` moves the seh files of a project (config, specs, prompts, logs, designs, PRD, lessons, credentials) into a separate seh repo, or back into the project. A project without a git repo goes back only when it is the last one and no repo is around it; otherwise run `git init` in it first. It takes the direction from what it finds; you are not asked for it. Setup offers it when a project has files to move. It moves files only, without their git history, and it never commits. When the root is not a git repo, the commit and pull steps below do not apply to it: its files are the only copies, without history.
+`/_moveit` moves the seh files of a project (config, specs, prompts, logs, designs, PRD, lessons, credentials) into a separate seh repo, or back into the project. A project without a git repo goes back only when it is the last one and no repo is around it; otherwise run `git init` in it first. It takes the direction from what it finds; you are not asked for it. Setup offers it when a project has files to move. It moves files only, without their git history, and it never commits. Before a removal it names the files that will be only in the root afterwards, or will no longer exist there, so you can save them first.
 
 **Before you start**
 
 - Finish every open task. A task is open when its status is neither `todo` nor `done`, when its branch has work that has not reached the base branch, or when its worktree has uncommitted changes on a task branch or in seh files. Any of those stops the move with the list. A closed task whose branch or clean worktree is still there, and a `todo` task without a branch or worktree, do not.
-- Have every project checkout on its base branch (`agents.baseBranch`), and neither a project nor the seh repo behind its upstream: pull first.
+- Have every project checkout on its base branch (`agents.baseBranch`), and no project behind its upstream: pull first.
 - Agree with the team: they push their work and close their tasks. SE Harness cannot see other people's unpushed branches or worktrees. Close your other seh sessions in those projects.
 - Only a project with a `harness.config.json` can be moved. Seh files without it are listed by setup with their new place, for you to move by hand.
 
@@ -310,12 +292,12 @@ A workspace with files in the projects switches as a whole: ask `/_setit` in the
 
 **Back into a project**
 
-Run `/_moveit <name>` in the root of the seh repo. The project gets its own `.seh/`, a full `harness.config.json` composed from the shared and the project file, and its files; it leaves `seh.workspace.json`, and the other projects keep working. After the last project the registry is removed and the old seh repo stays as history. Commit the seh files of the project first: after the removal git is the only way back (without git in the root there is none).
+Run `/_moveit <name>` in the root of the seh repo. The project gets its own `.seh/`, a full `harness.config.json` composed from the shared and the project file, and its files; it leaves `seh.workspace.json`, and the other projects keep working. After the last project the registry is removed and the root stays as it is. Nothing is removed before the copies are compared.
 
 **What happens**
 
 1. **Plan.** A read-only check of every project: open tasks, conflicts, files it does not recognise. A task whose state it cannot read is asked about.
-2. **Copy.** Files are copied and compared. Nothing is removed yet, and you can commit the copies.
+2. **Copy.** Files are copied and compared. Nothing is removed yet.
 3. **Removal.** One screen with what is copied, what is removed, what stays and the diff of `AGENTS.md`. Nothing is removed before your yes. Then `seh uninstall` runs in a project that had its own `.seh/`; on the way back `seh install` runs.
 
 **What stays**
@@ -328,14 +310,14 @@ Run `/_moveit <name>` in the root of the seh repo. The project gets its own `.se
 
 **What you commit**
 
-The summary at the end gives the commands. Into the seh repo: the seh repo first, it holds the only copies, then each project. Back: the seh repo and the project, with `git add -A` in the project because the files are new.
+The summary at the end gives the commands for the projects. Back into a project, use `git add -A` there because the files are new. The root is yours to commit.
 
 With a protected base branch, commit the project change on a branch and open a PR. After a move into a seh repo, **do not switch the project checkout back to the base or an older branch until that PR is merged**: `.seh/` would return and block the whole workspace.
 
 **The rest of the team**
 
-- After a move into a seh repo: clone the seh repo (later: pull it), pull the project, put it in the directory the registry names, and run `/_moveit <name>` in the root, then `/_setit`. `/_moveit` finishes their clone: after one yes the ignored files (credentials, local settings) move and leftovers are removed. Agent files it does not recognise, for example from an earlier seh version, are listed and stay. If `/_moveit` asks about moving the project back instead, there is nothing to finish in that clone: answer no. A branch from before the move brings `.seh/` back; merge the base branch into it first.
-- After a move back: pull the seh repo **first**, then the project (the other order leaves `.seh/` in a registered project, which blocks the workspace). Then run `/_moveit <name>` in the root of the seh repo and `/_setit` in the project.
+- After a move into a seh repo: get the files of the root from whoever keeps them, pull the project, put it in the directory the registry names, and run `/_moveit <name>` in the root, then `/_setit`. `/_moveit` finishes their clone: after one yes the ignored files (credentials, local settings) move and leftovers are removed. Agent files it does not recognise, for example from an earlier seh version, are listed and stay. If `/_moveit` asks about moving the project back instead, there is nothing to finish in that clone: answer no. A branch from before the move brings `.seh/` back; merge the base branch into it first.
+- After a move back: get the current files of the root **first**, then pull the project (the other order leaves `.seh/` in a registered project, which blocks the workspace). Then run `/_moveit <name>` in the root of the seh repo and `/_setit` in the project.
 
 **Stopped half way.** Run `/_moveit` again, in the same place. It resumes at the next step, keeps the copies and refreshes one whose source changed. A new session asks again before removing anything.
 
@@ -351,13 +333,13 @@ An assistant opened on the root does not load the rules a project keeps for its 
 .seh/scripts/rules-mirror
 ```
 
-It picks up the rule directories of every host, in subdirectories of the project too, and from each only the files its hosts load (`.md` or `.mdc`). The rules of a nested package apply to that package only. It skips `seh-*` files, links that lead outside the project, `node_modules`, directories git ignores, nested repos, submodules included, and your own git-ignored files in a shared rule directory. It writes nothing in a project and commits nothing: commit the mirrors in the seh repo (`commit-artifacts` takes all their changes, removals too, when the root `AGENTS.md` is among its paths). A project whose directory is missing keeps its mirrors.
+It picks up the rule directories of every host, in subdirectories of the project too, and from each only the files its hosts load (`.md` or `.mdc`). The rules of a nested package apply to that package only. It skips `seh-*` files, links that lead outside the project, `node_modules`, directories git ignores, nested repos, submodules included, and your own git-ignored files in a shared rule directory. It writes nothing in a project and commits nothing. A project whose directory is missing keeps its mirrors.
 
 ### Fresh clone
 
-The clone of the seh repo holds no project code, no credentials and no live agent files. SE Harness clones nothing.
+A copy of the root (a clone, when you keep it in git) holds no project code, no credentials and no live agent files. SE Harness clones nothing.
 
-1. Clone the seh repo.
+1. Get the root.
 2. Clone each project into the directory `seh.workspace.json` names.
 3. Recreate `harness.credentials.local.json` in `projects/<name>/` for projects with a tracker.
 4. Run `/_setit` in the root. A missing project directory stops it: `BLOCKED: project directory missing: …`.
@@ -366,7 +348,7 @@ The clone of the seh repo holds no project code, no credentials and no live agen
 
 A change of a value that has a shared default, or that a local file may set, asks where: all projects, this project, only me, or only me in this project (only the answers the key allows). Other keys go to their one file without asking.
 
-Change `commit` or `push` only by asking. Adding a project also adds its two ignore lines; removing one deletes them and keeps `projects/<name>/` and the repo; to take the files back into the project use [`/_moveit`](#move-seh-files-_moveit) instead, which keeps the `.gitignore` line. After a removal the directory is no longer ignored, so move it out or add the `.gitignore` line back.
+Adding a project also adds its two ignore lines; removing one deletes them and keeps `projects/<name>/` and the repo; to take the files back into the project use [`/_moveit`](#move-seh-files-_moveit) instead, which keeps the `.gitignore` line. After a removal the directory is no longer ignored, so move it out or add the `.gitignore` line back.
 
 ### Limits in this mode
 
@@ -437,7 +419,7 @@ Base branch is `agents.baseBranch` (first setup; suggested default `dev`). Scrip
 
 With git enabled, Implementer and Reviewer always work in a git worktree: `$(git rev-parse --git-common-dir)/seh-worktrees/<task>` (for `~/projects/my-app` that is `~/projects/my-app/.git/seh-worktrees/001-login`). `start-task` does not switch the caller’s checkout. `return-to-base` from an SE Harness worktree removes it. Lifecycle, when a worktree stays, and manual cleanup: [Git worktrees](worktrees.md).
 
-Allowlisted git/`gh` goes through `.seh/scripts/` only: `start-task`, `commit-task`, `push-task`, `open-pr`, `update-from-base`, `return-to-base`, plus `pr-state` (read-only), `next-task` (new task number; changes no refs, writes only a counter in `.git/`) and `merge-pr` (used only by `/_shipit` sessions). Jira Cloud REST goes through `.seh/scripts/jira`; Azure DevOps REST through `.seh/scripts/ado`. No rebase, reset, or force in project repos. In a [separate seh repo](#separate-seh-repo), `commit-artifacts` also commits and pushes; when the remote is ahead it rebases its waiting commits in a temporary worktree, and it never forces. SE Harness merges a PR only in `/_shipit`.
+Allowlisted git/`gh` goes through `.seh/scripts/` only: `start-task`, `commit-task`, `push-task`, `open-pr`, `update-from-base`, `return-to-base`, plus `pr-state` (read-only), `next-task` (new task number; changes no refs, writes only a counter in `.git/`) and `merge-pr` (used only by `/_shipit` sessions). Jira Cloud REST goes through `.seh/scripts/jira`; Azure DevOps REST through `.seh/scripts/ado`. No rebase, reset, or force in project repos. SE Harness merges a PR only in `/_shipit`.
 
 **Git disabled.** Set `agents.baseBranch` to an empty value (in `/_setit`) for a project without git. Agents then skip branch, worktree, commit, push, PR, and merge steps and work in your checkout. Statuses run the same way, and the Reviewer sets `done` after acceptance. Several keys run one after another in the current session, in dependency order. `/_shipit` needs git and stops. To switch off only some git steps, use [git operations](#git-operations).
 

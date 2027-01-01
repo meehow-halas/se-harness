@@ -22,6 +22,7 @@ const {
   writeFile,
   writeGhPrStub,
 } = require("../test/helpers");
+const { rootState } = require("../test/workspace");
 const { agentToToml } = require("../references/codex-adapters.cjs");
 const { agentToMd, agentCommandToMd } = require("../references/omp-adapters.cjs");
 
@@ -201,7 +202,7 @@ function buildReturnTemplate(root) {
     json({
       jiraOffer: "declined",
       seh: { generatedFrom: "1.0.0", generatedPrefix: "_" },
-      agents: { statuses: STATUSES, contentLanguage: "pl", artifactsGit: { baseBranch: "seh-s" }, roles: { reviewer: { rules: ["shared rule"] } } },
+      agents: { statuses: STATUSES, contentLanguage: "pl", roles: { reviewer: { rules: ["shared rule"] } } },
     })
   );
   writeFile(root, "harness.config.local.json", json({ agents: { commitTrailer: "me", git: { push: false }, tracker: { user: "u@example.com" } } }));
@@ -248,8 +249,8 @@ function unregister(f, name) {
 
 // The config the scripts of the project in <dir> work with.
 // Not spawnSync: the other tests go on meanwhile.
-// A returned project: its config is the workspace's one without the git of the seh repo.
-const standalone = ({ seh, agents: { artifactsGit, ...agents }, ...config }) => ({ ...config, agents, seh: 0 });
+// A returned project: its config is the workspace's one without the seh block.
+const standalone = ({ seh, ...config }) => ({ ...config, seh: 0 });
 
 async function configOf(dir) {
   const r = await promisify(execFile)("sh", [path.join(REPO_ROOT, "scripts", "config")], { cwd: dir });
@@ -546,16 +547,6 @@ describe("move-artifacts", { concurrency: true }, () => {
         expected: [/app is behind origin\/trunk-m/],
       },
       {
-        name: "seh repo behind its upstream",
-        make: (f) => {
-          addBareOrigin(f.root);
-          git(f.root, ["push", "-q", "-u", "origin", "seh-s"]);
-          advanceOrigin(f.root, "seh-s", "newer.txt");
-          git(f.root, ["fetch", "-q", "origin"]);
-        },
-        expected: [/the seh repo is behind origin\/seh-s — pull it, then retry/],
-      },
-      {
         name: "no config",
         make: (f) => fs.rmSync(path.join(f.app, "harness.config.json")),
         expected: [/app has no harness\.config\.json/],
@@ -599,12 +590,11 @@ describe("move-artifacts", { concurrency: true }, () => {
       assert.deepEqual([snapshot(f.root), has(f.root, ".seh/local")], before, row.name);
     }));
 
-    // A root in no repo commits nothing: there is nothing to ignore them from.
+    // A root in no repo is judged the same way.
     const local = fixture();
     writeFile(local.root, ".gitignore", "/app/\n");
     fs.rmSync(path.join(local.root, ".git"), { recursive: true });
-    await ok(local, ["copy"]);
-    assert.ok(has(local.dest, "harness.credentials.local.json"));
+    await blocked(local, ["copy"], /harness\.credentials\.local\.json is not ignored/);
 
     const f = fixture();
     await ok(f, ["copy"]);
@@ -920,7 +910,7 @@ fs.renameSync = (from, to) => {
     assert.equal(plan.next, "copy");
     assert.deepEqual(plan.all("mentions"), ["docs/features/001-login.feature.md"]);
     assert.deepEqual(plan.all("left").sort(), ["AGENTS.md", "CHANGELOG.md"]);
-    assert.equal(plan.all("source")[0], revParse(f.root, "HEAD"));
+    assert.deepEqual(plan.all("source"), []);
     assert.deepEqual(plan.all("link"), ["docs/features/001-login.feature.md app/src/main.js"]);
 
     // Stopped as the token is about to land: git already ignores it.
@@ -958,7 +948,6 @@ fs.renameSync = (from, to) => {
     assert.equal(team.agents.commitTrailer, undefined);
     assert.equal(team.agents.lessons, undefined);
     assert.equal(team.agents.git, undefined);
-    assert.equal(team.agents.artifactsGit, undefined);
     assert.deepEqual(JSON.parse(read(f.app, "harness.config.local.json")), {
       agents: { commitTrailer: "here", git: { push: false }, lessons: { enabled: false } },
     });
@@ -1031,21 +1020,6 @@ fs.renameSync = (from, to) => {
     const spec9 = "docs/features/009-open.feature.md";
     const rows = [
       {
-        name: "uncommitted seh files",
-        make: (f) => writeFile(f.dest, "docs/prd.md", "newer\n"),
-        expected: [/projects\/app has uncommitted changes: docs\/prd\.md/],
-      },
-      {
-        name: "seh repo behind its upstream",
-        make: (f) => {
-          addBareOrigin(f.root);
-          git(f.root, ["push", "-q", "-u", "origin", "seh-s"]);
-          advanceOrigin(f.root, "seh-s", "newer.txt");
-          git(f.root, ["fetch", "-q", "origin"]);
-        },
-        expected: [/the seh repo is behind origin\/seh-s/],
-      },
-      {
         name: "project on another branch, behind its upstream",
         make: (f) => {
           addBareOrigin(f.app);
@@ -1090,11 +1064,6 @@ fs.renameSync = (from, to) => {
     let before = snapshot(f.root);
     await blocked(f, ["clean"], /001-login\.prompt\.md is not the same/);
     assert.deepEqual(snapshot(f.root), before);
-    // Equal copies of an uncommitted file: git could not give it back.
-    writeFile(f.app, prompt, "newer\n");
-    before = snapshot(f.root);
-    await blocked(f, ["clean"], /uncommitted changes: docs\/prompt\/001-login\.prompt\.md/);
-    assert.deepEqual(snapshot(f.root), before);
     writeFile(f.dest, prompt, "prompt\n");
     writeFile(f.app, prompt, "prompt\n");
     before = snapshot(f.root);
@@ -1103,6 +1072,41 @@ fs.renameSync = (from, to) => {
     unregister(f, "app");
     await blocked(f, ["finish"], /run clean first/);
     assert.equal(has(f.app, "harness.config.local.json"), false);
+  });
+
+  // Uncommitted files and an upstream ahead: nothing of it is asked about.
+  const unsettled = (root, branch) => {
+    addBareOrigin(root);
+    git(root, ["push", "-q", "-u", "origin", branch]);
+    advanceOrigin(root, branch, "newer.txt");
+    git(root, ["fetch", "-q", "origin"]);
+    writeFile(root, "uncommitted.txt", "x\n");
+  };
+  test("a move into a root with uncommitted files and behind its upstream goes through", async () => {
+    const f = fixture();
+    unsettled(f.root, git(f.root, ["symbolic-ref", "--short", "HEAD"]).stdout.trim());
+    const before = rootState(f.root);
+    for (const step of ["plan", "copy", "clean"]) await ok(f, [step]);
+    assert.deepEqual(rootState(f.root), before);
+    for (const rel of MOVED) assert.equal(has(f.dest, rel), true, rel);
+  });
+
+  test("a move back from a root with uncommitted files and behind its upstream goes through", async () => {
+    const f = returnFixture();
+    unsettled(f.root, "seh-s");
+    writeFile(f.dest, "docs/prd.md", "newer\n");
+    const before = rootState(f.root);
+    for (const step of ["plan", "copy", "clean"]) await ok(f, [step]);
+    assert.equal(read(f.app, "docs/prd.md"), "newer\n");
+    assert.deepEqual(rootState(f.root), before);
+  });
+
+  test("in a root without git a clone of a finished move is not a new project", async () => {
+    const f = fixture();
+    fs.rmSync(path.join(f.root, ".git"), { recursive: true, force: true });
+    assert.equal((await ok(f, ["plan"])).next, "copy");
+    for (const step of ["copy", "clean"]) await ok(f, [step]);
+    assert.notEqual((await ok(f, ["plan"])).next, "copy");
   });
 
   test("returning one project and then the last keeps every other one working", async () => {
@@ -1130,6 +1134,17 @@ fs.renameSync = (from, to) => {
     assert.equal(read(web.app, "CHANGELOG.md"), "# web from the seh repo\n");
     assert.equal(has(web.dest, "CHANGELOG.md"), false);
     assert.deepEqual({ ...(await configOf(web.app)), seh: 0 }, standalone(wanted));
+  });
+
+  test("in a root without git a returned project is told from a new one", async () => {
+    const f = returnFixture();
+    fs.rmSync(path.join(f.root, ".git"), { recursive: true });
+    fs.rmSync(path.join(f.root, "seh.workspace.json"));
+    for (const rel of ["harness.config.project.json", "docs", "AGENTS.md", "CHANGELOG.md"]) {
+      fs.rmSync(path.join(f.dest, rel), { recursive: true, force: true });
+    }
+    const stale = await blocked(f, ["plan"], /app has no seh files yet/);
+    assert.equal(stale.next, "pull");
   });
 
   test("a clone of a returned project gets its local files and changes no tracked file", async () => {

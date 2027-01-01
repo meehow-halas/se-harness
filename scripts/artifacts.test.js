@@ -10,6 +10,9 @@ const fs = require("fs");
 const path = require("path");
 
 const {
+  addBareOrigin,
+  advanceOrigin,
+  envWithGh,
   assertBlocked,
   assertOk,
   assertUnchanged,
@@ -18,7 +21,7 @@ const {
   writeFile,
   writeGhPrStub,
 } = require("../test/helpers");
-const { ARTIFACTS, BASES, DIRS, repoState, withArtifacts, writeConfig, writeProjectConfig } = require("../test/workspace");
+const { ARTIFACTS, BASES, DIRS, SEH_BASE, repoState, rootState, withArtifacts, writeConfig, writeProjectConfig } = require("../test/workspace");
 
 const TASK = "001-login";
 const STATUSES = { todo: "queued", "in progress": "building", implemented: "built", "in review": "checking", done: "shipped" };
@@ -297,7 +300,7 @@ describe("artifacts: config", () => {
       const registered = fs.readFileSync(registry);
       fs.writeFileSync(registry, "{");
       for (const cwd of [root, api]) {
-        assertBlocked(runScript("config", [], { cwd }), /seh\.workspace\.json is unreadable JSON/);
+        assertBlocked(runScript("config", [], { cwd }), /unreadable seh\.workspace\.json/);
       }
       fs.writeFileSync(registry, registered);
 
@@ -661,35 +664,93 @@ describe("artifacts: the registry", () => {
     });
   });
 
-  test("a git root without artifacts is no workspace", () => {
+  test("a git root without artifacts is a workspace with the files in the projects", () => {
     withArtifacts(({ root, api }) => {
       writeFile(root, "seh.workspace.json", JSON.stringify({ projects: DIRS }));
-      assertBlocked(runScript("config", ["--project", "api"], { cwd: root }), /need a workspace/);
-      // The project is then a single project: its config is its own.
-      assertBlocked(runScript("config", [], { cwd: api }), /harness\.config\.json is missing/);
+      writeConfig(api, { baseBranch: "own-base" });
+      for (const [cwd, args] of [[root, ["--project", "api"]], [api, []]]) {
+        const got = runScript("config", ["get", "agents.baseBranch", ...args], { cwd });
+        assert.equal(got.stdout.trim(), "own-base", `${cwd}: ${got.stdout}`);
+      }
+      assertBlocked(runScript("config", [], { cwd: root }), /no project selected/);
     });
   });
 });
 
-// The layout is one decision and git in the root another: with git or commit off
-// the seh files are only local. "around" is a repo that holds the root by accident.
-for (const [around, off, answer] of [false, true].flatMap((a) => [
-  [a, { baseBranch: "" }, "disabled"],
-  [a, { commit: false }, "commit disabled"],
-])) {
-  describe(`artifacts: a root that is no git repo, git ${answer}${around ? ", inside another repo" : ""}`, () => {
-    const withLocal = (run, agents = AGENTS) =>
-      withArtifacts((ctx) => {
-        const root = path.join(ctx.root, "ws");
-        fs.mkdirSync(root);
-        for (const name of fs.readdirSync(ctx.root)) {
-          if (name !== "ws" && name !== ".git") fs.renameSync(path.join(ctx.root, name), path.join(root, name));
-        }
-        if (!around) fs.rmSync(path.join(ctx.root, ".git"), { recursive: true });
-        const under = (dir) => path.join(root, path.relative(ctx.root, dir));
-        const art = { api: under(ctx.art.api), web: under(ctx.art.web) };
-        run({ outer: ctx.root, root, api: under(ctx.api), web: under(ctx.web), art });
-      }, agents, off);
+// Moves the workspace into <outer>/ws; <outer> stays a repo unless <around> is off.
+function nest(ctx, around) {
+  const root = path.join(ctx.root, "ws");
+  fs.mkdirSync(root);
+  for (const name of fs.readdirSync(ctx.root)) {
+    if (name !== "ws" && name !== ".git") fs.renameSync(path.join(ctx.root, name), path.join(root, name));
+  }
+  if (!around) fs.rmSync(path.join(ctx.root, ".git"), { recursive: true });
+  const under = (dir) => path.join(root, path.relative(ctx.root, dir));
+  const art = { api: under(ctx.art.api), web: under(ctx.art.web) };
+  return { outer: ctx.root, root, api: under(ctx.api), web: under(ctx.web), art };
+}
+
+describe("artifacts: the git of the root stays as it is", () => {
+  const layouts = {
+    "a root that is a repo": (ctx) => ({ ...ctx, watched: ctx.root }),
+    "a root with uncommitted files, a detached HEAD and an upstream ahead": (ctx) => {
+      addBareOrigin(ctx.root);
+      git(ctx.root, ["push", "-q", "-u", "origin", SEH_BASE]);
+      advanceOrigin(ctx.root, SEH_BASE, "newer.txt");
+      git(ctx.root, ["fetch", "-q", "origin"]);
+      git(ctx.root, ["checkout", "-q", "--detach"]);
+      writeFile(ctx.root, "uncommitted.txt", "x\n");
+      return { ...ctx, watched: ctx.root };
+    },
+    "a root that is no repo": (ctx) => ({ ...nest(ctx, false), watched: null }),
+    "a root inside another repo": (ctx) => {
+      const moved = nest(ctx, true);
+      return { ...moved, watched: moved.outer };
+    },
+  };
+
+  for (const [name, layout] of Object.entries(layouts)) {
+    test(`a task from its number to return-to-base, in ${name}`, () => {
+      withArtifacts((fixture) => {
+        const { root, api, art, watched } = layout(fixture);
+        writeTask(art.api);
+        addBareOrigin(api);
+        git(api, ["fetch", "-q", "origin"]);
+        // Taken before any script runs; the fixture writes touch no git.
+        const gitDirs = () => [fixture.root, root, path.join(root, ARTIFACTS), art.api].filter((d) => exists(d, ".git"));
+        const dirsBefore = gitDirs();
+        const before = watched && rootState(watched);
+        const { env } = envWithGh(api);
+        const run = (script, ...args) => runScript(script, ["--project", "api", ...args], { cwd: root, env });
+
+        assertOk(run("next-task"), { number: "002" });
+        const wt = assertOk(run("start-task", TASK), { base: BASES.api }).fields.worktree;
+        const at = ["--worktree", wt];
+        writeFile(wt, "src.js", "code\n");
+        assertOk(run("set-status", ...at, TASK, "in progress"));
+        log(art.api, PLAN, CLOSE_OUT);
+        assertOk(run("gate", ...at, "run", TASK, "G1", "--command", "test -f src.js"));
+        assertOk(run("set-status", ...at, TASK, "implemented"), { gates: "G1 met" });
+        assertOk(run("set-status", ...at, TASK, "in review"));
+        log(art.api, PLAN, CLOSE_OUT, ACCEPTED);
+        assertOk(run("close-task", ...at, TASK, "--text", "add login"));
+        assertOk(run("commit-task", ...at, TASK, "--message", "add login", "--", "src.js"));
+        assertOk(run("push-task", ...at, TASK));
+        assertOk(run("open-pr", ...at, TASK, "--title", "add login", "--body", "b"));
+        assertOk(run("set-status", TASK, "done"));
+        assertOk(run("return-to-base", ...at));
+
+        assert.equal(exists(wt, "."), false);
+        assert.deepEqual(gitDirs(), dirsBefore);
+        if (watched) assert.equal(rootState(watched), before);
+      }, AGENTS);
+    });
+  }
+});
+
+for (const around of [false, true]) {
+  describe(`artifacts: a root that is no git repo${around ? ", inside another repo" : ""}`, () => {
+    const withLocal = (run, agents = AGENTS) => withArtifacts((ctx) => run(nest(ctx, around)), agents);
 
     test("the registry and the config of a project are read from every place", () => {
       withLocal(({ root, api, art }) => {
@@ -715,16 +776,6 @@ for (const [around, off, answer] of [false, true].flatMap((a) => [
         }
         assert.equal(config(art.api).stdout.trim(), BASES.api);
         assert.equal(config(api).stdout.trim(), BASES.api);
-      });
-    });
-
-    test("commit-artifacts leaves the files and says why", () => {
-      withLocal(({ root, art }) => {
-        writeTask(art.api);
-        const r = runScript("commit-artifacts", ["--project", "api", TASK, "--", path.join(art.api, SPEC)], { cwd: root });
-        assertUnchanged(r, { git: answer, branch: "none", commit: "none", push: "none" });
-        assert.equal(r.stderr, "");
-        assert.ok(exists(art.api, SPEC));
       });
     });
 

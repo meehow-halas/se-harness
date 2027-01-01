@@ -201,7 +201,7 @@ Do not push the base branch yourself. Do not open any other PR than the one afte
 3. If the task worktree is missing, `.seh/scripts/start-task <task> --existing` (with a target add `--target <branch>`; never without `--existing`: a review creates no new branch; git disabled: skip; `worktree` disabled: stay in the launch checkout).
 4. Run the checklist against the implementation. Follow generated rules that load on Read. Judge the gates (*What you run*, *Gates*). Apply reviewer `checklist` from config when present (still spec constraints, not taste).
 5. Present the structured review. Do **not** append an accepted final review to the log, run `close-task`, bump, set `done`, commit, push, or open a PR until Acceptance allows it.
-6. When Acceptance allows it, do the git order below. When it does not, stop after the report; status stays `in review`. If the report has any open ❌ (a fix round), first append it to the log (**Verdict line**, `review: rejected`), then run `.seh/scripts/set-status <task> "in progress"` (**Status** rule): the Implementer picks up from there and the review is run again after it sets `implemented`. With `artifacts`, then call `commit-artifacts` for the log, the status and your other seh files of this task.
+6. When Acceptance allows it, do the git order below. When it does not, stop after the report; status stays `in review`. If the report has any open ❌ (a fix round), first append it to the log (**Verdict line**, `review: rejected`), then run `.seh/scripts/set-status <task> "in progress"` (**Status** rule): the Implementer picks up from there and the review is run again after it sets `implemented`.
 
 ### Checklist
 
@@ -304,7 +304,7 @@ If `open-pr` fails, skip `merge-pr`, copy its `BLOCKED:` line, still `return-to-
 
 Only with `artifacts` in `seh.workspace.json`; then this replaces the order above and the paths of items 4, 5 and 7. Each item otherwise works as above.
 
-final review in the log → `close-task` → version bump → `commit-task` → `push-task` → `open-pr` → `merge-pr` (only with `Auto-merge: yes`, no proven failure on the base and no `unmet` gate) → `set-status <task> done` → `commit-artifacts` → `return-to-base`
+final review in the log → `close-task` → version bump → `commit-task` → `push-task` → `open-pr` → `merge-pr` (only with `Auto-merge: yes`, no proven failure on the base and no `unmet` gate) → `set-status <task> done` → `return-to-base`
 
 - **A run on a closed task** (R10 **Closed but not done**): move the files back first. A version bump already on the branch stays; do not bump again.
 - **❌ on a closed task.** Before `set-status "in progress"` apply R10 **Back to work**.
@@ -312,9 +312,8 @@ final review in the log → `close-task` → version bump → `commit-task` → 
 - `commit-task` gets code and version files of the project repo only: no spec, prompt, log, design, `CHANGELOG.md` or other path from the artifacts dir, and nothing `close-task` printed.
 - A changelog line the project's rules ask for in its own `CHANGELOG.md` is not written; the report says it is left to the user.
 - PR title and body: a short description of the change, the task key, every failure proven on the base and every `unmet` gate. No review result, no seh file, no blockers (those go in the report).
-- `done` comes after the last enabled project git operation, with or without a tracker. A disabled one is skipped and the order goes on. With git or `worktree` disabled: final review → `close-task` → version bump → `set-status done` → `commit-artifacts`.
-- A failed `commit-task`, `push-task`, `open-pr` or `merge-pr` ends the order: no `done`, no `commit-artifacts`, no `return-to-base`; the task stays `in review`. Say that running the review again continues.
-- `commit-artifacts --project <name> <task> -- <paths>` once, after `done`: the log, the spec, the prompt, the `archived:`, `removed:` and `changelog:` paths of `close-task` (relative to the artifacts dir: prefix it) and every other seh file of this task. A `BLOCKED:` from it undoes nothing; continue with `return-to-base` and give the reason and the command to retry.
+- `done` comes after the last enabled project git operation, with or without a tracker. A disabled one is skipped and the order goes on. With git or `worktree` disabled: final review → `close-task` → version bump → `set-status done`.
+- A failed `commit-task`, `push-task`, `open-pr` or `merge-pr` ends the order: no `done`, no `return-to-base`; the task stays `in review`. Say that running the review again continues.
 
 ## Output
 
