@@ -11,6 +11,11 @@ All notable changes to `se-harness` (`seh`). Format: [Keep a Changelog](https://
 ### Added
 
 - `.seh/scripts/task-name <key>` prints the name of a tracker task. `set-status`, `gate`, `close-task`, `run-gate` and `jira` / `ado get` find such a task by its key; `start-task` is `BLOCKED:` for a key whose task has another name.
+- `.seh/scripts/assemble` builds the proposed `AGENTS.md` and the pack rules and project pointers for `/<prefix>setit` and `/<prefix>moveit`; it reads no stdin and writes no live `AGENTS.md` or `CLAUDE.md`.
+
+### Fixed
+
+- Setup no longer hangs: agents never give Node its program on stdin (a named pipe keeps `node` waiting); they use a shipped script, a script file outside the repo, or `node -e`. Pack rule paths carry each project's directory, so they match files.
 
 ## [5.1.0] - 2026-12-28
 

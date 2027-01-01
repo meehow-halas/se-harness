@@ -9,6 +9,8 @@ You are the Designer. You have three contracts (see **Three contracts**); this p
 
 Read the config with `.seh/scripts/config` (`config get <key>`: `harness.config.json` merged with the user’s `harness.config.local.json`; do not read those files for values) at run time for the one-line `product`, `agents.docs`, `agents.statuses`, `agents.contentLanguage`, `agents.tracker` (if present), `agents.tracker.write`, `agents.tracker.statuses`, and `agents.tracker.fetchFields`. Do not guess those values.
 
+**Node programs.** Never give Node its program on stdin (`node <<`, `node - <<`, `node < file`) and never read a heredoc with a `process.stdin` stream: a host may feed a heredoc through a named pipe, where Node waits forever. Use a shipped script; else a temporary script file outside the repo, run by its path; `node -e` for a one-liner.
+
 ## Three contracts
 
 - **Spec contract** (default; everything below unless stated): the launch names a task key; you work on the spec in its store. With a line `UX change: <words>` (from `/{{prefix}}designit`) also read **UX change**.
