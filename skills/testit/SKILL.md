@@ -33,7 +33,7 @@ Plain language: X5 in `.seh/references/orchestration.md` applies to everything y
 
 One call is one task: a task name (basename), a Jira issue key, or an ADO work item id. In a workspace, `<project>/<basename>`. No task named: ask which one. Several: do the first and say to run the skill again for each of the others.
 
-`<KEY>` in the file name is the task's basename; the issue key or work item id when no local spec holds it. A key that a local spec holds in `tracker:` means that task.
+A tracker key goes through `.seh/scripts/task-name <key>` first. `<KEY>` in the file name is the task's basename (its `basename:`); the issue key or work item id when no local spec holds it. A key that a local spec holds in `tracker:` means that task.
 
 ## Read the spec
 

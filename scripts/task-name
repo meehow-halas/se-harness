@@ -1,0 +1,55 @@
+#!/bin/sh
+# task-name <key> [--title-file <path>] [--target <branch>]
+# The basename of a tracker task: "existing: yes|no" and "basename: <name>".
+# <key>: an issue key, a work item id (also AB-<id>) or a basename. A key that no
+# task holds gets a new <KEY>-<title slug> (ADO: AB-<id>-<slug>) from the title
+# in --title-file (absolute path); without it there is no basename line.
+# Writes nothing in the checkout; fetches the base and target branches.
+# Invoked as .seh/scripts/task-name after seh install.
+
+. "$(dirname "$0")/lib.sh"
+SEH_TASK_POS=1
+. "$(dirname "$0")/lib-project.sh"
+
+usage='usage: task-name <key> [--title-file <path>] [--target <branch>]'
+task=
+title_file=
+target=
+while [ $# -gt 0 ]; do
+  case $1 in
+    --title-file|--target)
+      if [ -z "${2-}" ]; then
+        blocked "missing value for $1" "$usage"
+      fi
+      if [ "$1" = "--target" ]; then
+        target=$2
+      else
+        title_file=$2
+      fi
+      shift 2
+      ;;
+    -*)
+      blocked "unexpected arguments" "$usage"
+      ;;
+    *)
+      if [ -n "$task" ]; then
+        blocked "unexpected arguments" "$usage"
+      fi
+      task=$1
+      shift
+      ;;
+  esac
+done
+require_task "$task"
+
+if ! command -v node >/dev/null 2>&1; then
+  blocked "node is not available" "install node and retry task-name"
+fi
+
+rc=0
+out=$(node "$SEH_LIB_DIR/task-name.cjs" "$(project_root)" "$task" "$title_file" "$target") || rc=$?
+if [ "$rc" -ne 0 ]; then
+  printf '%s\n' "$out"
+  exit "$rc"
+fi
+ok "$out"

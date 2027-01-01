@@ -40,7 +40,7 @@ If the user asks to learn the project's UX conventions (in any language, for exa
 Decide this before **Resolve the input**. In this order:
 
 1. The user names a design file → that file (**Resolve the input**).
-2. The user names a task (basename, issue key, or work item id) → that task.
+2. The user names a task (basename, issue key, or work item id) → that task. A tracker key the user named goes through `.seh/scripts/task-name <key>` (with a target `--target <branch>`) before anything else: the `basename:` it prints names the task's files and is what `pr-state` and `start-task` take. No `basename:` line: there is no task yet.
 3. This conversation planned, built or reviewed a task (`/{{prefix}}planit`, `/{{prefix}}doit`, `/{{prefix}}runit`, `/{{prefix}}checkit`, or the user's remarks on its result), and the request changes or completes the UI that task covers → that task. Judge by what the request is about, not by its wording; the spec's Abstract, Requirements and **UX/UI decisions** are the scope.
 4. The request is about a UI no task of this conversation covers, or the conversation has no task → a design file.
 5. It could be either, or more than one task fits → ask one question that names the task(s) and the choice "a separate design". `autonomous`: a design file; say in the report which task it may belong to.

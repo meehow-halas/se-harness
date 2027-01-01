@@ -58,6 +58,8 @@ Need an existing spec + prompt, each in its store. Spec, prompt, log and status 
 BLOCKED: task is ambiguous — name the feature basename, Jira key, or ADO work item id
 ```
 
+**Task name.** A tracker key the user named goes through `.seh/scripts/task-name <key>` (with a target `--target <branch>`) before anything else: the `basename:` it prints names the task's files and is what `pr-state` and `start-task` take. No `basename:` line: no task holds the key yet, so no `pr-state` and no `start-task`; stop as for a task with no spec, naming the key.
+
 **Local task branch.** A key with no spec (neither in a task worktree nor in the launch checkout), git enabled, and spec or status kept in repo files (files tracker, or `spec` or `status` OFF): the work may exist only on a local branch (`push` or `pr` off). Run `.seh/scripts/pr-state <task>` before treating the spec as missing. A pull request into any base counts (`base:` names it). `state: open` or `merged` → `BLOCKED: <task> already has a pull request — <url>`. `local_branch: <name>` → with `worktree` on, run `.seh/scripts/start-task <task>` and, when it prints that `branch:`, read the task from its `worktree:`; otherwise (`worktree` off, or another branch) `BLOCKED: <task> has work on local branch <name> — check it out and rerun`. Neither → the spec is missing.
 
 If spec or prompt is missing for a named task, stop **that** task and continue the others:

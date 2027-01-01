@@ -7,7 +7,7 @@ Planner: `.seh/scripts/fanout-plan`. Session start: `.seh/scripts/session-spawn`
 ## 1. Guard and resolve (parent, once)
 
 - Run the skill's own guard first (unchanged).
-- Resolve each key (spec, status, `depends`, each read from its store) as the skill does for one key. Keys whose spec is missing are `BLOCKED` for that key only, except for `planit` (writing the spec is its job) and `runit`: a missing spec does not block the key, and its child starts at Architect (see Rules); for `runit` after the `pr-state` check in `runit` *Resolve the task* (an open or merged PR is reported, not started).
+- Resolve each key (spec, status, `depends`, each read from its store) as the skill does for one key: a tracker key goes through `task-name` first, and `pr-state` and `start-task` take its `basename:`. Keys whose spec is missing are `BLOCKED` for that key only, except for `planit` (writing the spec is its job) and `runit`: a missing spec does not block the key, and its child starts at Architect (see Rules); for `runit` after the `pr-state` check in `runit` *Resolve the task* (an open or merged PR is reported, not started).
 
 **Target branch** (`doit`, `runit`, `shipit`; only when a target is in effect): the parent runs `.seh/scripts/start-target <branch>` once, before the first `start-task` or child session (`doit`: then `start-task <KEY> --target <branch>` per key). Children never run `start-target`. A key whose log names another target is not started (`.seh/references/BLOCKED.md`).
 

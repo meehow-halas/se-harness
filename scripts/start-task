@@ -62,6 +62,23 @@ base=$SEH_BASE_BRANCH
 
 launch=$(repo_root)
 git_op_gate worktree "$user_request" "worktree: $launch"
+# A key whose task has another name would get a second, empty branch.
+if command -v node >/dev/null 2>&1; then
+  rc=0
+  named=$(node "$SEH_LIB_DIR/task-name.cjs" "$(project_root)" "$task" "" "$target") || rc=$?
+  if [ "$rc" -ne 0 ]; then
+    printf '%s\n' "$named"
+    exit "$rc"
+  fi
+  named=$(printf '%s\n' "$named" | sed -n 's/^basename: //p')
+  if [ -n "$named" ] && [ "$named" != "$task" ]; then
+    blocked "task $task is named $named" "run start-task $named"
+  fi
+elif grep -q '"tracker"[[:space:]]*:[[:space:]]*{' "$(config_path)" 2>/dev/null; then
+  # Only a tracker task can have another name, and reading it needs node.
+  blocked "node is not available" "install node and retry start-task"
+fi
+
 wt=$(seh_worktree_path "$task")
 
 finish() {

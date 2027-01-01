@@ -84,6 +84,8 @@ On a tracker each log entry is one plain-text write (`<agent> · <entry kind>`, 
 
 A task is bound when `tracker:` in its local spec frontmatter holds a key, or its basename is the key; an unbound task keeps everything in repo files. Basename and branch never change after binding. With `spec` ON, a bound task has a local spec file only if basename differs from the key or `status` is OFF, and it is frontmatter only. At the first seh step that touches a bound task with local content for an ON action, move that content to the tracker once, then leave the stub and remove the moved prompt / log files; with `status` ON a `status:` line left in the local spec counts too: transition to it once, then remove the line (until then it is the task's status); content on both sides is `BLOCKED:` naming both (never for an artifact mapped to `comment` or `history`: the local content is added as a new entry), and a failed write keeps the local content. A `depends` status is read from where it lives (tracker: `agents.tracker.statuses.blocker`; local: `agents.statuses.done`); a tracker key that no local spec holds is always read from the tracker with `get`. Do not invent Jira or ADO status names. Credentials are in a local ignored file, never in git and never in chat.
 
+A new tracker task is named `<KEY>-<title slug>` (ADO: `AB-<id>-<slug>`), with `tracker: <key>` in its local spec; `.seh/scripts/task-name <key>` prints the name.
+
 If `agents.tracker` is absent, the files tracker is active. Same basename for all three files (example: `001-feature-example-name`):
 
 | Path | Role |
@@ -115,6 +117,7 @@ In a workspace whose `seh.workspace.json` has `artifacts`, seh files live in the
 | `open-pr` | Reviewer, after acceptance |
 | `update-from-base` | Reviewer, only on a merge conflict with `Auto-merge: yes` |
 | `return-to-base` | Reviewer, after the last enabled git operation (removes the seh worktree when clean) |
+| `task-name` | Every role and work skill, for a tracker key: prints the task's `basename:` |
 | `next-task` | Architect, for a new files basename. Reads refs, writes only a counter in `.git/`; prints `number:` |
 | `commit-artifacts` | Only with `artifacts` in `seh.workspace.json`: main session, Implementer, Reviewer. Commits and pushes the listed seh files in the seh repo; never touches the project repo |
 | `jira` | `/{{prefix}}setit` (`meta`); Architect (`create`, `set`, `comment`, `get`, `transition todo`, `link`); Implementer (`get`, `comment` / `set log`; status through `set-status`); Reviewer (`get`, `comment` / `set log`; status through `set-status`) |
@@ -124,7 +127,7 @@ A `jira` / `ado` write verb in the rows above applies only when its action is ON
 
 **Git disabled:** when `agents.baseBranch` in the config is empty or `null`, agents skip every git script and step (no worktree, branch, commit, push, PR), work in the launch checkout, and run multi-key calls sequentially. `done` then means accepted, with the change record written and status set where it lives. The scripts also answer `UNCHANGED` + `git: disabled`. Exception: the Architect still calls `next-task`, which answers `OK` + `git: disabled`.
 
-Architect and Consultant: no git writes; they do not call the git scripts, except that the Architect calls `next-task` for a new files basename. Consultant does not call `jira` or `ado`.
+Architect and Consultant: no git writes; they do not call the git scripts, except that the Architect calls `next-task` for a new files basename and `task-name` for a tracker task. Consultant does not call `jira` or `ado`.
 
 ## Tests
 

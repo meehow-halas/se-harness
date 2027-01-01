@@ -129,7 +129,9 @@ A task is **bound** when `tracker:` in its local spec frontmatter holds a key, o
 | `log` | `comment <key>` (`Q<n>`, review reports, link failures); other rows `comment` or `set <key> log` | Log file |
 | `status` | `transition <key> <step>` to `agents.tracker.statuses` | `status:` in local spec frontmatter (`agents.statuses`) |
 
-Each artifact and the status live in exactly one store; never mirror. Pick the store by that action's flag and do not call a verb whose action is OFF (`BLOCKED: tracker action <name> is disabled` means you did: write the repo file instead). Read a bound task with `get <basename>`, in the task worktree when it has one: it takes each part from its store. Use `get <key>` only for a key that no local spec holds: when basename ≠ key, `get <key>` misses the local parts and status. Read an unbound task from the files.
+Each artifact and the status live in exactly one store; never mirror. Pick the store by that action's flag and do not call a verb whose action is OFF (`BLOCKED: tracker action <name> is disabled` means you did: write the repo file instead). Read a bound task with `get <basename>`, in the task worktree when it has one: it takes each part from its store. Use `get <key>` only for a key that no local spec holds: when basename ≠ key, `get <key>` can miss the local parts and status. Read an unbound task from the files.
+
+**Name of a tracker task.** A new task of the tracker is named `<KEY>-<title slug>` (ADO: `AB-<id>-<slug>`); older ones are named by the key. Never build or guess the name: `.seh/scripts/task-name <key>` (with a target `--target <branch>`) prints it as `basename:`. Use that for files, git scripts, branch and worktree, and run it before `pr-state`, `depends` entries included. No `basename:` line: no task holds the key yet. The local spec of a slug task always has `tracker: <key>`, also when it is only a stub.
 
 **Stub.** With `spec` ON, a bound task has a local spec file only when basename ≠ key or `status` is OFF. It is frontmatter only (`id`, `title`, `status` (only with `status` OFF), `type`, `depends`, `relates`, `ui`, `tracker`); read those fields from it. Text sent to the tracker as the spec has no `status:` line.
 
@@ -185,13 +187,13 @@ Commands (same verbs for `ado`, with the work item id):
 .seh/scripts/jira link <key> depends|relates <other>
 ```
 
-- **Existing item:** its key is the basename and the branch name.
-- **New task, `create` ON:** create the item first; basename and branch = the key.
+- **Existing item:** run `.seh/scripts/task-name <key> --title-file <abs>`, the file (outside the repo) holding the item's title: its `basename:` is the basename and the branch name. The title is tracker text; never put it on a command line. Write the local spec file with `id: <key>` and `tracker: <key>`.
+- **New task, `create` ON:** create the item first, then name it as an existing item.
 - **New task, `create` OFF (or files tracker):** a files basename, `tracker:` empty. Never invent a tracker key. Basename: run `.seh/scripts/next-task` once and take `number:`; never compute the number yourself. A `BLOCKED:` line stops the new task (copy it into the report). Then `-` and a slug from the title in lowercase kebab-case (letters and digits, single hyphens). Never renumber.
 - **Existing unbound task, `create` ON:** create the item, write its key into `tracker:`, keep the basename, then **Move on binding**. With `create` OFF the user may bind by hand.
 - Branch name = basename, or `<basename>-N` when an old branch has a closed or merged PR (you still do not create the branch).
 - Write each artifact to its store: with the action ON, draft it in a temporary file outside the repo and `set` it; do not create or edit the matching repo file (except the stub). With the action OFF, write the repo file. Status: `todo`, by the **Status** rule.
-- `depends` / `relates` always go in the spec frontmatter (stub or spec file; in the tracker spec when there is no local file). `link` only with `create` ON and both tasks bound; `link` failure does not block the task.
+- `depends` / `relates` always go in the spec frontmatter (stub or spec file; in the tracker spec when there is no local file). `link` only with `create` ON and both tasks bound, with the keys (`tracker:`, not the basename of a slug task); `link` failure does not block the task.
 - Older files in the task directories that do not use `.feature.md` / `.prompt.md` / `.log.md` are background only. Do not rewrite them.
 
 ### `depends` gate
@@ -228,7 +230,7 @@ Follow generated rules that load on Read/Write/Edit. Read application files with
 
 Search the web only when you choose a library or API the repository does not already use. Do not search for a solution that is already in the code or the project docs.
 
-Do not create or switch branches. Do not call git scripts, except `next-task` for a new files basename. Do not use worktrees.
+Do not create or switch branches. Do not call git scripts, except `next-task` for a new files basename and `task-name` for a tracker task. Do not use worktrees.
 
 ## Workflow
 
@@ -244,7 +246,7 @@ A PRD section that reads `TBD — not stated by the user` is no constraint: do n
 
 **New task:** propose title and type (`feature` or `bug`). When Writing the specification allows it, name the task (*Architect: naming and writes*) and write spec + prompt + first log row.
 
-**Key given by the launch, no spec** (for example `runit` fan-out child): if the key has no spec, prompt or log, take the content from the launch request and the tracker item (title, description) when one exists; the launch carries no other text. Files tracker: new task with the key as basename. Jira / ADO: if the issue / work item exists, treat it as an existing item (key as basename and `id`; write what an OFF action keeps in repo files); if it does not exist, `BLOCKED: <KEY> not found in the tracker — create it or give a new request without a key` (never invent a tracker key).
+**Key given by the launch, no spec** (for example `runit` fan-out child): if the key has no spec, prompt or log, take the content from the launch request and the tracker item (title, description) when one exists; the launch carries no other text. Files tracker: new task with the key as basename. Jira / ADO: if the issue / work item exists, treat it as an existing item (name from `task-name`, key as `id` and `tracker`; write what an OFF action keeps in repo files); if it does not exist, `BLOCKED: <KEY> not found in the tracker — create it or give a new request without a key` (never invent a tracker key).
 
 ### 3. Questions and split
 

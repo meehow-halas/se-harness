@@ -125,9 +125,25 @@ function heldLocally(root, key) {
     );
 }
 
+// Basename of the files of <arg>: itself, else the title-slug spec that holds it
+// in tracker:. A files basename bound later is read by its own name.
+function fileBase(root, arg) {
+  const dir = path.join(root, "docs/features");
+  if (localSpec(root, arg) || !fs.existsSync(dir)) {
+    return arg;
+  }
+  const id = arg.replace(/^AB-/, "");
+  const hit = fs
+    .readdirSync(dir)
+    .filter((n) => n.startsWith(`AB-${id}`) && n.endsWith(".feature.md"))
+    .find((n) => frontmatterValue(fs.readFileSync(path.join(dir, n), "utf8"), "tracker") === id);
+  return hit ? hit.slice(0, -".feature.md".length) : arg;
+}
+
 // get: each body and the status from the store its write action names.
 // requested (--user-request) reads every part from the tracker.
 function assemble(t, root, base, key, requested, fromTracker) {
+  base = fileBase(root, base);
   const fromFile = {
     spec: () => stripYamlFrontmatter(localSpec(root, base)).trim(),
     prompt: () => readArtifactFile(root, `docs/prompt/${base}.prompt.md`).trim(),
@@ -357,7 +373,16 @@ if (cmd === "write") {
 if (cmd === "resolve-key") {
   const arg = process.argv[4] || "";
   const root = path.dirname(process.argv[3]);
-  process.stdout.write(`${frontmatterValue(localSpec(root, arg), "tracker") || arg}\n`);
+  const held = frontmatterValue(
+    localSpec(root, arg) || readArtifactFile(root, `docs/archive/features/${arg}.feature.md`),
+    "tracker"
+  );
+  // Never ask the tracker for a title-slug basename.
+  if (!held && /^AB-\d+-/.test(arg)) {
+    process.exit(1);
+  }
+  const id = /^AB-(\d+)$/.exec(arg);
+  process.stdout.write(`${held || (id && !localSpec(root, arg) ? id[1] : arg)}\n`);
   process.exit(0);
 }
 
