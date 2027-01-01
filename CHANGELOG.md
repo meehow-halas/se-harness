@@ -2,6 +2,16 @@
 
 All notable changes to `se-harness` (`seh`). Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions: [Semantic Versioning](https://semver.org/).
 
+## [5.2.0] - 2027-01-01
+
+### Changed
+
+- File format: a new task of Jira or Azure DevOps is named `<KEY>-<title slug>` (ADO: `AB-<id>-<slug>`), files and branch alike, instead of the key, and its local spec holds the key in `tracker:`. Older tasks keep their names.
+
+### Added
+
+- `.seh/scripts/task-name <key>` prints the name of a tracker task. `set-status`, `gate`, `close-task`, `run-gate` and `jira` / `ado get` find such a task by its key; `start-task` is `BLOCKED:` for a key whose task has another name.
+
 ## [5.1.0] - 2026-12-28
 
 ### Changed
