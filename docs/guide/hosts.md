@@ -1,6 +1,6 @@
 # Hosts
 
-[← README](../../README.md) · Contracts in full: [`docs/prd.md`](../prd.md)
+[← README](../../README.md)
 
 A **host** is the coding assistant you run SE Harness in. This version: **Claude Code**, **Cursor Agent**, **OpenCode**, **Codex**, and **OMP** (oh-my-pi, `omp`). A later host is a row in `hosts.json` plus a format adapter, not a second product.
 

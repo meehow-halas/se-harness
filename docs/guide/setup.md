@@ -1,6 +1,6 @@
 # Install and setup
 
-[← README](../../README.md) · Contracts in full: [`docs/prd.md`](../prd.md)
+[← README](../../README.md)
 
 ## Install
 
@@ -174,7 +174,7 @@ How to work in it: [Workspace](workflow.md#workspace). `seh uninstall` runs in t
 
 ### Limits per host
 
-Files in the projects, checked 2026-12-04 with headless runs; Codex from its documentation only, never run. Details: [PRD](../prd.md), **Hosts in a workspace root**.
+Files in the projects, checked 2026-12-04 with headless runs; Codex from its documentation only, never run.
 
 | Host | What to expect |
 |------|----------------|

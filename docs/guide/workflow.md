@@ -1,6 +1,6 @@
 # Skills, agents, and modes
 
-[← README](../../README.md) · Contracts in full: [`docs/prd.md`](../prd.md)
+[← README](../../README.md)
 
 ## Skills
 
@@ -148,7 +148,7 @@ flowchart LR
 
 Consultant reads the **phase diff**, touched files, generated rules, and tests for those files. It returns a structured report: `must-fix` can block the phase; `should-fix` never blocks and never starts a second pass, but the Implementer applies it by default; it may skip one only because it contradicts the spec, concerns a file the task does not change, or reopens an Architect decision, and logs `C<id>: skipped — <reason>: <evidence>` (a spec quote or `path:line`, or the file's path) ("cosmetic", "cheap" or "acceptable for v1" are not reasons); `notes` never block. In a [docs task](setup.md#docs-as-code-projects) it also gets the source of truth and the output of the docs checks; a broken docs build or link check, or a statement, command or code sample that does not match the source of truth, is `must-fix`. It judges samples by reading and does not execute them.
 
-Consultant never talks to the user. In interactive mode, if `must-fix` is still open after pass 2, the **Implementer** asks whether to grant one extra pass or accept debt. Caps, stale findings, and the full report shape: [`docs/prd.md`](../prd.md) (Agents / Consultant).
+Consultant never talks to the user. In interactive mode, if `must-fix` is still open after pass 2, the **Implementer** asks whether to grant one extra pass or accept debt.
 
 A wrong result on valid input is `must-fix`, also for rare input. "Acceptable for v1" does not lower a finding unless the spec or the PRD **Deferred** list says so. Every phase gets a Consultant pass, also a small or docs-only one, and the Implementer first logs its phase plan (`phases:`), and each pass leaves one `C<phase>: <verdict> (pass <p>) — <fate of each finding>` item in the log (`— no findings` when there are none); a phase with no such item has not been reviewed.
 
@@ -302,4 +302,4 @@ Common `BLOCKED:` causes:
 | `/_shipit needs worktree, commit, push and pr enabled` | Enable them in `/_setit` ([Git operations](setup.md#git-operations)). |
 | A helper in `.seh/scripts/` refused | Read the reason in the line. Usually an operation is off in config: ask for it explicitly ([On your request](setup.md#on-your-request)) or enable it. |
 
-If the cause is not in this table, the `BLOCKED:` line names what the run needs. The PRD lists the full set: [`docs/prd.md`](../prd.md) under **Stops**.
+If the cause is not in this table, the `BLOCKED:` line names what the run needs.

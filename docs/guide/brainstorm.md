@@ -1,6 +1,6 @@
 # Brainstorm
 
-[← README](../../README.md) · Contracts in full: [`docs/prd.md`](../prd.md)
+[← README](../../README.md)
 
 Optional extra viewpoints while specifying. Members are markdown **personae**, not SE Harness roles and not `@`-targets. The skill orchestrates; it does not role-play.
 

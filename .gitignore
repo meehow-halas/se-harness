@@ -23,6 +23,7 @@ coverage/
 .env.*
 !.env.example
 *.pem
+harness.credentials.local.json
 *.local.json
 
 # OS

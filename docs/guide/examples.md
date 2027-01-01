@@ -2,7 +2,7 @@
 
 What you can ask SE Harness to do, and what happens then. Simple runs come first. Each example gives the request, the steps in order, and why SE Harness does it that way.
 
-Contracts in full: [`docs/prd.md`](../prd.md). Setup and reference: [`README.md`](../../README.md).
+Setup and reference: [`README.md`](../../README.md).
 
 The examples assume every [git operation](setup.md#git-operations), [tracker write](trackers.md#write-actions) and the [change record](setup.md#change-record) are on. A step that is off is skipped unless you [ask for it](setup.md#on-your-request).
 

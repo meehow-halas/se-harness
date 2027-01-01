@@ -1,6 +1,6 @@
 # Project lessons
 
-[← README](../../README.md) · Contracts in full: [`docs/prd.md`](../prd.md)
+[← README](../../README.md)
 
 `/_learnthelesson` turns what a conversation taught into **project lessons**, so agents do not repeat the same mistakes in this project. On Codex it is `$_learnthelesson`. Like the other work skills, it needs a finished [`/_setit`](setup.md#_setit).
 

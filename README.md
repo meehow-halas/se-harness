@@ -8,7 +8,7 @@ The same path covers **docs-as-code**: documentation kept in the repo and built 
 
 It is not only for developers: a product owner or analyst, designer, tech writer or tester can work in a project that a developer has set up. Ask **`/_startit`** what your role can do. Details: [seh for your role](docs/guide/workflow.md#seh-for-your-role).
 
-The CLI binary is **`seh`**. The npm package is **`se-harness`**. Contracts in full: [`docs/prd.md`](docs/prd.md).
+The CLI binary is **`seh`**. The npm package is **`se-harness`**.
 
 ## Requirements
 

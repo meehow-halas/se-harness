@@ -1,6 +1,6 @@
 # Trackers and statuses
 
-[← README](../../README.md) · Contracts in full: [`docs/prd.md`](../prd.md)
+[← README](../../README.md)
 
 ## One active tracker
 
