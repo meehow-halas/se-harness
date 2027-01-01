@@ -73,21 +73,14 @@ const ALLOWED = {
   },
 };
 
-// The local file in the root of a workspace with artifacts may also switch the
-// git of the seh repo; its base branch is the team's.
-const ALLOWED_ROOT = {
-  agents: { ...ALLOWED.agents, artifactsGit: { commit: boolean, push: boolean } },
-};
-
 // A project's own local file: the same list without the models, which the whole
-// workspace shares through one set of agent files. The seh repo is one for all.
+// workspace shares through one set of agent files.
 const WORKSPACE_WIDE = {};
 const ALLOWED_PROJECT = {
   agents: {
     ...ALLOWED.agents,
     roles: Object.fromEntries(ROLES.map((role) => [role, { model: WORKSPACE_WIDE }])),
     brainstorm: { consult, model: WORKSPACE_WIDE },
-    artifactsGit: WORKSPACE_WIDE,
   },
 };
 
@@ -97,7 +90,6 @@ const PLACES = {
   "seh.generatedFrom": "shared",
   "seh.generatedPrefix": "shared",
   "agents.harnesses": "shared",
-  "agents.artifactsGit": "shared",
   "agents.roles.*.model": "shared",
   "agents.brainstorm.model": "shared",
   jiraOffer: "shared",
@@ -176,24 +168,6 @@ function validateGates(data, layer, file) {
   });
 }
 
-// BLOCKED for a malformed agents.artifactsGit, the git of the seh repo. A
-// missing or null key is unset; keys seh does not know pass.
-function validateArtifactsGit(data, layer, file) {
-  const fail = (key, what) => {
-    throw fault(layer, key, `${file}: ${key} ${what}`);
-  };
-  const git = lookup(data, "agents.artifactsGit");
-  if (git === undefined || git === null) return;
-  if (!isObject(git)) fail("agents.artifactsGit", "must be an object");
-  const { baseBranch } = git;
-  if (baseBranch !== undefined && baseBranch !== null && typeof baseBranch !== "string") {
-    fail("agents.artifactsGit.baseBranch", "must be a string or null");
-  }
-  for (const name of ["commit", "push"]) {
-    if (git[name] !== undefined && !boolean.ok(git[name])) fail(`agents.artifactsGit.${name}`, `must be ${boolean.expect}`);
-  }
-}
-
 // BLOCKED for a key of a team file that belongs in the other one.
 function validatePlaces(data, layer, file, other, segments = []) {
   for (const [name, value] of Object.entries(data)) {
@@ -207,9 +181,17 @@ function validatePlaces(data, layer, file, other, segments = []) {
   }
 }
 
+// A config file without the keys seh no longer has, which are ignored whatever
+// their value.
+function withoutRetiredKeys(data) {
+  if (!isObject(data) || !isObject(data.agents)) return data;
+  const { artifactsGit, ...agents } = data.agents;
+  return { ...data, agents };
+}
+
 function readJson(file) {
   try {
-    return JSON.parse(fs.readFileSync(file, "utf8"));
+    return withoutRetiredKeys(JSON.parse(fs.readFileSync(file, "utf8")));
   } catch {
     throw new Invalid(`${file} is unreadable JSON`);
   }
@@ -253,9 +235,7 @@ function locate(root) {
   const real = fs.realpathSync(root);
   let dir = real;
   for (;;) {
-    if (fs.existsSync(path.join(dir, REGISTRY)) && (!fs.existsSync(path.join(dir, ".git")) || hasArtifacts(dir))) {
-      break;
-    }
+    if (fs.existsSync(path.join(dir, REGISTRY))) break;
     const up = path.dirname(dir);
     if (up === dir) return null;
     dir = up;
@@ -298,7 +278,7 @@ function home(root) {
 
 // The one local file that applies, as a list of layers. A workspace has only the
 // root file, for every project; a project file there is refused, not ignored.
-function localLayers(root, at, rules = ALLOWED) {
+function localLayers(root, at) {
   let file = projectLocal(root);
   if (at) {
     const shared = path.join(at.ws, LOCAL);
@@ -311,7 +291,7 @@ function localLayers(root, at, rules = ALLOWED) {
   }
   if (!file) return [];
   const data = readJson(file);
-  validate(data, rules, "", file, "local", () => BASE);
+  validate(data, ALLOWED, "", file, "local", () => BASE);
   return [{ file, data }];
 }
 
@@ -401,12 +381,12 @@ function compose(data, files = {}) {
       throw fault(name, "", `${fileOf(name)}: the file must be an object`);
     }
   }
+  data = Object.fromEntries(Object.entries(data).map(([name, layer]) => [name, withoutRetiredKeys(layer)]));
   validatePlaces(data.shared, "shared", fileOf("shared"), `${PROJECT} of each project`);
   validatePlaces(data.project, "project", fileOf("project"), fileOf("shared"));
   for (const name of ["shared", "project"]) validateGates(data[name], name, fileOf(name));
   const teamFile = (key) => (placeOf(key) === "project" ? fileOf("project") : fileOf("shared"));
-  validateArtifactsGit(data.shared, "shared", fileOf("shared"));
-  const localRules = { local: ALLOWED_ROOT, projectLocal: ALLOWED_PROJECT };
+  const localRules = { local: ALLOWED, projectLocal: ALLOWED_PROJECT };
   for (const [name, rule] of Object.entries(localRules)) {
     if (data[name] !== undefined) validate(data[name], rule, "", fileOf(name), name, teamFile);
   }
@@ -518,9 +498,7 @@ function main([command, root, key]) {
       return 0;
     }
     const project = at && at.project ? at : null;
-    // at without a project is the root of a workspace with artifacts.
-    const rules = at && !at.project ? ALLOWED_ROOT : ALLOWED;
-    if (fs.existsSync(path.join(homeOf(root, project), BASE))) localLayers(root, project, rules);
+    if (fs.existsSync(path.join(homeOf(root, project), BASE))) localLayers(root, project);
     return 0;
   }
   const { config, layers } = load(root);

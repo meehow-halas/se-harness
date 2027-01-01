@@ -75,14 +75,7 @@ describe("scripts source allowlist", () => {
         continue;
       }
       const body = sourceWithoutComments(fs.readFileSync(path.join(dir, name), "utf8"));
-      if (name === "commit-artifacts") {
-        // The only script allowed to rebase: once, in its temporary worktree.
-        const rebases = body.replace(/\\\n\s*/g, "").match(/\bgit(?:\s+-[cC]\s+\S+)*\s+rebase\b[^\n]*/g) || [];
-        assert.equal(rebases.length, 1, rebases.join("\n"));
-        assert.match(rebases[0], /^git -C "\$tree" .*-c rebase\.autoStash=false .*rebase --quiet "\$fetched"/);
-      } else {
-        assert.equal(gitSubcommand("rebase").test(body), false, name);
-      }
+      assert.equal(gitSubcommand("rebase").test(body), false, name);
       assert.equal(gitSubcommand("reset").test(body), false, name);
       assert.equal(forcePush.test(body), false, name);
       // "+src:dst" forces too, quoted or not.

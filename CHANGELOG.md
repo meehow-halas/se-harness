@@ -2,10 +2,17 @@
 
 All notable changes to `se-harness` (`seh`). Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions: [Semantic Versioning](https://semver.org/).
 
-## [5.2.0] - 2027-01-01
+## [6.0.0] - 2027-01-01
+
+### Removed
+
+- File format: `agents.artifactsGit` (config) and `artifacts.commit` / `artifacts.push` (`seh.workspace.json`) are gone. Any value is ignored and is not in the composed config; `/<prefix>setit` removes them. Tools that read these files must drop them too.
+- `.seh/scripts/commit-artifacts`: seh files are saved when they are written to disk. Committing and pushing the workspace root is the developer's matter, so the automatic commits of seh files stop.
 
 ### Changed
 
+- Git of a workspace root: no script, skill or role changes it, asks about it or gives commands for it, and its state stops no step. Setup and `/<prefix>moveit` drop their root git steps and checks; `move-artifacts` no longer stops on an uncommitted or outdated root.
+- A workspace with files in the projects also works when its root is a git repository.
 - File format: a new task of Jira or Azure DevOps is named `<KEY>-<title slug>` (ADO: `AB-<id>-<slug>`), files and branch alike, instead of the key, and its local spec holds the key in `tracker:`. Older tasks keep their names.
 
 ### Added

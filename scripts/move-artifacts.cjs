@@ -885,8 +885,6 @@ function composed(m) {
     compose(data, files);
     const { config } = compose({ shared: data.shared, project: data.project }, files);
     config.seh = { ...config.seh, generatedFrom: "", generatedPrefix: "" };
-    // The git of the seh repo means nothing in a standalone project.
-    if (config.agents) delete config.agents.artifactsGit;
     return config;
   } catch (err) {
     if (!err.hint) throw err;
@@ -901,7 +899,9 @@ function localText(m, config) {
     .filter((data) => data !== null);
   if (!layers.length) return null;
   const data = structuredClone(layers.reduce(merge));
-  if (data.agents && data.agents.artifactsGit) {
+  // These files are read raw here, so a key seh no longer has is dropped by hand:
+  // it does not travel to the project.
+  if (data.agents && data.agents.artifactsGit !== undefined) {
     delete data.agents.artifactsGit;
     // Nothing of the user's may be left for the project.
     if (!Object.keys(data.agents).length) delete data.agents;
@@ -982,38 +982,17 @@ function unreachableReturn(m) {
   return Object.keys(projects).some((name) => name !== m.name);
 }
 
+const ignoreLines = (dir) => (readText(path.join(dir, ".gitignore")) || "").split(/\r?\n/).map((l) => l.trim());
+
 // The names the project's .gitignore must get before a local file is written.
 function missingIgnores(m) {
-  const lines = (readText(path.join(m.dest, ".gitignore")) || "").split(/\r?\n/).map((l) => l.trim());
+  const lines = ignoreLines(m.dest);
   // Only a repo of the project can say what a later line of the file undoes.
   const repo = isRepo(m.dest);
   return [CREDENTIALS, LOCAL_CONFIG].filter((name) => !lines.includes(name) || (repo && !ignored(m.dest, name)));
 }
 
 const ignored = (dir, rel) => gitRun(dir, ["check-ignore", "-q", "--", rel]).status === 0;
-
-// Uncommitted files of the project in the seh repo: after clean git is the only
-// way back. The skill removes AGENTS.md just before clean.
-function dirtyArtifacts(m, rels) {
-  const prefix = posix(path.relative(m.root, m.source));
-  const fields = (git(m.root, "status", "--porcelain", "-z", "--untracked-files=all", "--", ...rels.map((r) => `${prefix}${r && `/${r}`}`)) || "")
-    .split("\0");
-  const out = [];
-  for (let i = 0; i < fields.length; i += 1) {
-    if (fields[i] === "") continue;
-    const state = fields[i].slice(0, 2);
-    const rel = fields[i].slice(3).slice(prefix.length + 1);
-    if (/[RC]/.test(state)) i += 1;
-    if (!(rel === "AGENTS.md" && state.includes("D"))) out.push(rel);
-  }
-  return out;
-}
-
-const uncommittedBlock = (m, rels) =>
-  new Blocked(
-    `${posix(path.relative(m.root, m.source))} has uncommitted changes: ${rels.join(", ")}`,
-    "commit them in the seh repo, then retry"
-  );
 
 // Branch, upstream and open tasks of the project repo at <repo>.
 function projectConditions(m, s, out, repo, files, config) {
@@ -1055,13 +1034,8 @@ function returnConditions(m, s) {
     if (s.config && !(m.record && m.record.removed)) {
       projectConditions(m, s, out, m.dest, m.source, s.config);
       openTasks(s, out);
-      const dirty = dirtyArtifacts(m, [""]);
-      if (dirty.length) out.push(uncommittedBlock(m, dirty));
     } else if (!s.config && !(m.record && m.record.cleaning)) {
       out.push(new Blocked(`${m.name} has no ${PROJECT_CONFIG}`, "run /{{prefix}}setit in the workspace root"));
-    }
-    if (upstreamName(m.root) && behind(m.root)) {
-      out.push(new Blocked(`the seh repo is behind ${upstreamName(m.root)}`, "pull it, then retry"));
     }
     if (s.config && localConflict(m, s.config)) {
       out.push(new Blocked(`conflict: ${LOCAL_CONFIG} differs in ${m.dest}`, "keep one of the two versions, then retry"));
@@ -1325,10 +1299,6 @@ function conditions(m, s) {
     }
     openTasks(s, out);
   }
-  const holder = lstat(m.dest) ? m.dest : m.root;
-  if (git(holder, "rev-parse", "--git-dir") !== null && upstreamName(holder) && behind(holder)) {
-    out.push(new Blocked(`the seh repo is behind ${upstreamName(holder)}`, "pull it, then retry"));
-  }
   for (const [rel, { state }] of s.states) {
     if (state === "conflict") {
       out.push(new Blocked(`conflict: ${rel} differs in ${m.dest}`, "keep one of the two versions, then retry"));
@@ -1370,7 +1340,7 @@ function report(m, s) {
   const summary = groups.map(([name, items]) => `${name} ${items.length}`).join(", ");
   const lines = [`summary: ${summary}`];
   for (const [name, items] of groups) lines.push(...items.map((item) => `${name}: ${item}`));
-  const commit = m.to === "project" ? git(m.root, "rev-parse", "HEAD") : s.repo ? git(m.source, "rev-parse", "HEAD") : null;
+  const commit = s.repo ? git(m.source, "rev-parse", "HEAD") : null;
   if (commit) lines.push(`source: ${commit}`);
   lines.push(`next: ${nextStep(m, s)}`);
   return lines;
@@ -1401,14 +1371,16 @@ function copy(m) {
   }
   // A move back adds its ignore lines itself; a clone changes no tracked file.
   const back = m.to === "project";
-  const holder = back ? m.dest : m.root;
-  // A root that is no repo cannot commit them.
-  // A project without a repo of its own cannot commit them: the repo around it
-  // is the seh repo.
-  const inRepo = back ? isRepo(holder) : git(holder, "rev-parse", "--git-dir") !== null;
-  if (inRepo && s.move.includes(CREDENTIALS) && (!back || m.clone) && !ignored(holder, path.join(m.dest, CREDENTIALS))) {
-    const where = back ? "the project" : "the seh repo";
-    obstacles.push(new Blocked(`${CREDENTIALS} is not ignored in ${m.dest}`, `add it to .gitignore of ${where}`));
+  if (s.move.includes(CREDENTIALS)) {
+    // The root is judged by the line setup writes, not by asking its git. A
+    // project without a repo of its own has nothing that could commit a token.
+    const open = back
+      ? m.clone && isRepo(m.dest) && !ignored(m.dest, path.join(m.dest, CREDENTIALS))
+      : !ignoreLines(m.root).includes(CREDENTIALS);
+    if (open) {
+      const where = back ? "the project" : "the root";
+      obstacles.push(new Blocked(`${CREDENTIALS} is not ignored in ${m.dest}`, `add it to .gitignore of ${where}`));
+    }
   }
   if (obstacles.length) return { status: 1, lines: obstacles.map((o) => o.message) };
 
@@ -1475,12 +1447,6 @@ function cleanReturn(m, s) {
   }
   for (const rel of pending(s)) {
     obstacles.push(new Blocked(`${rel} is not the same in ${m.dest}`, "run copy again, then clean"));
-  }
-  if (!m.clone && s.remove.length) {
-    const dirty = dirtyArtifacts(m, s.remove);
-    // A stopped run leaves its removals uncommitted.
-    const left = dirty.filter((rel) => lstat(path.join(m.source, rel)));
-    if (left.length) obstacles.push(uncommittedBlock(m, left));
   }
   if (obstacles.length) return { status: 1, lines: obstacles.map((o) => o.message) };
   if (!s.remove.length) return { status: 0, lines: ["UNCHANGED", `next: ${nextStep(m, s)}`] };

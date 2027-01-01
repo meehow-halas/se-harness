@@ -118,7 +118,7 @@ if artifacts_apart; then
   for p in $paths; do
     [ -n "$p" ] || continue
     if ! path_inside "$top" "$p"; then
-      blocked "path $p is not in the project repository" "list code paths only; seh files are saved by commit-artifacts"
+      blocked "path $p is not in the project repository" "list code paths only; seh files are not committed here"
     fi
   done
   IFS=$old_ifs

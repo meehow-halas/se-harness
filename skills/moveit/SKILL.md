@@ -7,15 +7,13 @@ description: Moves a project's seh files (config, specs, logs, PRD, lessons) out
 
 Move the seh files of a project into its artifacts dir in a separate seh repo, or from there back into the project. `.seh/scripts/move-artifacts` finds, copies, compares and removes the files. This skill asks, gets consent and handles what the script leaves to you.
 
-Never copy or delete a moved file by hand. Never commit, push, `git rm` or `git clone`. Never show the content of a credentials file. No task and no agents. Reply in the user's language, in everyday words; keep commands and paths exact. One question at a time. A stop is one line:
+Never copy or delete a moved file by hand. Never commit, push, `git rm` or `git clone`. Git of `<root>` is the developer’s matter: whether it is a repository, on which branch and when it is committed changes nothing here. Run no git command that changes it, ask nothing about it, and offer and give none. A request of the user for a commit there is an ordinary request to you, not a step of this skill. Never show the content of a credentials file. No task and no agents. Reply in the user's language, in everyday words; keep commands and paths exact. One question at a time. A stop is one line:
 
 ```text
 BLOCKED: <what stopped> — <what the user or another skill must do>
 ```
 
 `/{{prefix}}setit` calls this skill; it also runs on its own: `/{{prefix}}moveit [<name>]`.
-
-**Git of the seh repo is optional.** The root is a git repository when `git -C <root> rev-parse --show-toplevel` prints `<root>` itself; a repository around it does not count. Only then run or give a git command on `<root>` (`fetch`, `status`, `add`, `commit`, `push`, `pull`) or ask for the seh repo to be pulled, cloned or committed. Otherwise leave those out of every step, screen, end summary and team message, and say that the seh files in `<root>` are the only copies and have no history: on a move back, what is removed from there cannot be restored.
 
 **A project without its own repo** is one where `git -C <dir> rev-parse --show-toplevel` does not print `<dir>`. Run and give no other git command on `<dir>` (`fetch`, `pull`, `switch`, `add`, `commit`, `push`), because it would act on the repository around it: leave those out of every step, screen, end summary and team message, and say that the files in `<dir>` are not in git.
 
@@ -27,9 +25,9 @@ In the commands below: `<root>` = the root of the existing or future seh repo (t
 
 ## 1. Where this runs
 
-**Former seh repo**, checked first: `.seh/` here, no `seh.workspace.json`, and `git log -1 --format=%h -- '*/harness.config.project.json'` prints a commit (the last project has returned; the shared `harness.config.json` may still be here). It is the root, never a project.
+**Former seh repo**, checked first: `.seh/` here, no `seh.workspace.json`, no `.seh/local/move/artifacts-dir` and no record in `.seh/local/move/`, and `.gitignore` here has the line `harness.config.project.local.json` (the last project has returned; the shared `harness.config.json` may still be here). It is the root, never a project.
 
-**Inside a project**: no `seh.workspace.json` here, not a former seh repo, and here is a `harness.config.json` (one that holds more than `agents.artifactsGit`), or a git repository under a directory that has `.seh/`, or a directory the registry of a parent names. Print commands with the real paths, run none of them, and stop. In a linked git worktree, take the primary checkout as the project.
+**Inside a project**: no `seh.workspace.json` here, not a former seh repo, and here is a `harness.config.json` (one that holds more than an empty object or the old key `agents.artifactsGit`), or a git repository under a directory that has `.seh/`, or a directory the registry of a parent names. Print commands with the real paths, run none of them, and stop. In a linked git worktree, take the primary checkout as the project.
 
 - A directory above the project's repository holds `.seh/`: open the assistant there and run `/{{prefix}}moveit`.
 - Otherwise one block to paste, then one sentence: close this session, paste the block into a terminal, open the assistant in the new directory and run `/{{prefix}}setit`. Moving keeps the ignored files; a fresh clone would not.
@@ -55,7 +53,8 @@ Never ask which direction: it follows from the state. First match:
 |-------|----|
 | `.seh/local/move/<name>.json` exists | resume that move, in its recorded direction (`to`), with its `project` as `<dir>`; `to: project` → **Moving a project back**, with `clone: true` → **Returned project** |
 | `plan` (step 4) prints `next: join` or `next: pull` | **Clone of a finished move** |
-| not registered (or no registry), `<art>` has neither `harness.config.project.json` nor `harness.config.json` (that one is a move in, below), and `git -C <root> log -1 --format=%h -- <art>/harness.config.project.json` prints a commit (also with nothing left in `<art>`) | **Returned project**. Never a move to the seh repo, unless setup's **Add a project** calls or the user asks for that in words. In a former seh repo not even then: say that moving a project in again needs a new seh repo in another directory, and stop |
+| not registered (or no registry), `<art>` has neither `harness.config.project.json` nor `harness.config.json` (that one is a move in, below) but is there with other files, or this is a former seh repo | **Returned project**. Never a move to the seh repo, unless setup's **Add a project** calls or the user asks for that in words. In a former seh repo not even then: say that moving a project in again needs a new seh repo in another directory, and stop |
+| not registered, no record and no `.excluded`, `<art>` has no config, and the root `.gitignore` has the line `/<dir>/`, or not called from setup and the user did not say which way | the files do not settle whether the project returned: one question, **returned** (→ **Returned project**) or **move to the seh repo**. Never move it in on your own |
 | registered in a separate seh repo, and `<dir>` has no `.seh/` | **Moving a project back** |
 | not registered, with `harness.config.json` in `<dir>` or in `<art>`; or registered, and `<dir>` still holds `.seh/` | a move to the seh repo |
 
@@ -69,7 +68,7 @@ One question: what will happen, in one sentence that names the direction and the
 
 ## 4. Plan, every project before the first copy
 
-`git fetch` in `<root>` when it is a git repository with `origin`; behind its upstream → stop and say to pull the seh repo first. Then per project `git -C <dir> fetch` (with `origin`) and
+Per project `git -C <dir> fetch` (with `origin`) and
 
 ```text
 .seh/scripts/move-artifacts plan <dir> <art>
@@ -86,7 +85,7 @@ Its `next:` says where to go on: `copy` → step 5, `clean` → steps 6–8, `un
 
 ## 5. Copy, without another question
 
-First the root ignore lines of every project being moved and of every one left out, so that `git add -A` here cannot take its code (`/{{prefix}}setit` → **Set up**: the tracked check, then the lines). Then per project:
+First the root ignore lines of every project being moved and of every one left out, so that the root holds no project code (`/{{prefix}}setit` → **Set up**, **Ignore files**). Then per project:
 
 ```text
 .seh/scripts/move-artifacts copy <dir> <art> [--closed <task>]...
@@ -108,17 +107,16 @@ app → projects/app
   PRD: docs/prd.md → projects/app/docs/prd.md (can stay in app)
   remove from app: those 41 and the PRD, generated 61, earlier seh version 0
   stays: CHANGELOG.md, 3 unsure: <paths with the reason>
-  only in the seh repo, no history in the project's git: 2 files (their only copy)
-  credentials: moved, ignored in both repos (a commit does not save them)
+  afterwards only in the root: 2 files the project's git does not have: <paths>
+  credentials: moved, ignored by both (a commit does not save them)
   links to code that will stop working: 3
   .seh/ and hooks removed by: npx github:meehow-halas/se-harness#v<app/.seh/VERSION> uninstall
   AGENTS.md: <diff>
-Commit the copies before removing: git -C <root> add projects/app && git -C <root> commit -m "…"
 ```
 
-The count never includes the PRD. With files only in the seh repo, put the commit line right under their number. The full list on request. The commit is advice: the user may commit first and answer later. A root that is not a git repository: leave out the commit line and say that the copies are the only ones and have no history.
+The count never includes the PRD. Name the files that will be only in the root, so the user can save them first. The full list on request.
 
-- **Lines from `plan`:** `uncommitted:` = only in the seh repo; `generated-old:` = earlier seh version; `stale:` = a source file that left after the copy: show it and advise removing the old copy (an archived task would look open there); remove it only on an explicit answer.
+- **Lines from `plan`:** `uncommitted:` = files the project's repo does not have, which are afterwards only in the root; `generated-old:` = earlier seh version; `stale:` = a source file that left after the copy: show it and advise removing the old copy (an archived task would look open there); remove it only on an explicit answer.
 - **`AGENTS.md` / `CLAUDE.md`:** the diff takes out only the seh part (compare with `.seh/references/AGENTS.md` and `AGENTS.project.md`). A `CLAUDE.md` symlink to `AGENTS.md` is one file. Nothing would remain → propose deleting both.
 - **Uninstall command:** only when `<dir>/.seh/` exists. Where seh was installed from is not recorded: the user may give another source in the reply.
 
@@ -137,8 +135,8 @@ No consent: the copies stay, the registry is unchanged, and `/{{prefix}}moveit` 
 
 The team already moved the project; this clone has leftovers.
 
-- `next: pull`: give `git -C <dir> pull` and stop. First `git fetch` in `<root>`: when the seh repo is the one behind, say to pull it first (the team may just have returned the project).
-- `next: join`: one sentence that the team already moved the project, the list of leftovers, one consent. Then `copy`, step 6, delete the local file, `clean`. No commit commands. List every `unsure:` line. Files outside `.seh/` stay. The user removes the `.seh/…` ones (or runs `seh uninstall` in `<dir>`), else the workspace stays blocked.
+- `next: pull`: give `git -C <dir> pull` and stop. 
+- `next: join`: one sentence that the team already moved the project, the list of leftovers, one consent. Then `copy`, step 6, delete the local file, `clean`. List every `unsure:` line. Files outside `.seh/` stay. The user removes the `.seh/…` ones (or runs `seh uninstall` in `<dir>`), else the workspace stays blocked.
 
 ## Moving a project back
 
@@ -148,13 +146,13 @@ From the seh repo into the project: its own `.seh/`, config and files; it leaves
 
 **A project without its own repo** returns as it is only when it is the last project of the registry and no repository is around `<dir>` (the root's counts too). Otherwise `plan` is `BLOCKED:`: the user runs `git init` in `<dir>` (never run it yourself) and the move goes on, or the project stays in the workspace.
 
-**Plan.** `git fetch` in `<root>` (a git repository) and in `<dir>` (each with `origin`), then
+**Plan.** `git fetch` in `<dir>` (with `origin`), then
 
 ```text
 .seh/scripts/move-artifacts plan <art> <dir> --to project
 ```
 
-Obstacles and `unknown:` tasks as in step 4. Uncommitted files in the seh repo: give `git -C <root> add <art> && git -C <root> commit -m "…"`; after the removal git is the only way back. `next:` says where to go on: `copy` → **Copy**; `clean` → **One screen**; `registry` → **After the yes** from step 4; `finish` → first whatever of step 4 is still missing (`.ignore` line, root rules, `## Workspace` row), then step 5; `install` → step 6; `setup` → **End of a move back**. A consent given in this session is not asked again; a new session asks the consent to remove again while `next:` is `clean` or `registry` (only the lines still to happen).
+Obstacles and `unknown:` tasks as in step 4. `next:` says where to go on: `copy` → **Copy**; `clean` → **One screen**; `registry` → **After the yes** from step 4; `finish` → first whatever of step 4 is still missing (`.ignore` line, root rules, `## Workspace` row), then step 5; `install` → step 6; `setup` → **End of a move back**. A consent given in this session is not asked again; a new session asks the consent to remove again while `next:` is `clean` or `registry` (only the lines still to happen).
 
 **Copy**, without another question: `.seh/scripts/move-artifacts copy <art> <dir> --to project [--closed <task>]...`. It also puts the two local file names into the project's `.gitignore`, and writes the config composed from the team's two files. The user's values come later, with `finish`.
 
@@ -163,7 +161,7 @@ Obstacles and `unknown:` tasks as in step 4. Uncommitted files in the seh repo: 
 ```text
 app ← projects/app
   copied and checked: 41 files (specs 12, logs 12, prompts 12, lessons 4, config)
-  remove from the seh repo: those files and projects/app/AGENTS.md
+  will no longer exist in the root: those files and projects/app/AGENTS.md (save a copy first if you want one)
   stays in the seh repo: CHANGELOG.md (app has its own), 2 unsure: <paths with the reason>
   credentials: moved, ignored in app (a commit does not save them)
   files that name projects/app/ (not changed): 1: <paths>
@@ -193,28 +191,27 @@ One question: remove (which takes the project out of the workspace), change some
 Say:
 
 - the user opens `<dir>` and runs `/{{prefix}}setit` there, then commits;
-- the source commit (`source:`), the `unsure:` files and those left in the seh repo;
-- the seh repo, when the root is a git repository: `git -C <root> add -A && git -C <root> commit -m "…"`, then push;
+- the `unsure:` files and those left in the seh repo;
 - the project, two variants, without asking: a branch and PR (`git -C <dir> switch -c <branch>`, `git -C <dir> add -A`, commit, push, PR) or a commit on the base. `add -A`, not `-u`: the files are new; check `git -C <dir> status` first and leave out what is not seh's. Switching back to the base before the merge blocks nothing, but the project has no seh files there yet;
-- a message for the team, to send after the merge: pull the seh repo **first**, then the project (the other way round `.seh/` in the project blocks the whole workspace); then run `/{{prefix}}moveit <name>` in the root of the seh repo and `/{{prefix}}setit` in the project;
-- the `/<dir>/` line in the seh repo's `.gitignore` may be removed once everyone has moved the project directory out;
-- after the last project: the seh repo stays as history (a root without git has none). `seh uninstall` there, the root `harness.config.json`, the local file and `projects/` can be removed by hand; do not run setup there.
+- a message for the team, to send after the merge: get the current files of the seh repo **first**, then the project (the other way round `.seh/` in the project blocks the whole workspace); then run `/{{prefix}}moveit <name>` in the root of the seh repo and `/{{prefix}}setit` in the project;
+- the `/<dir>/` line in the root `.gitignore` may be removed once everyone has moved the project directory out;
+- after the last project: the root stays as it is. `seh uninstall` there, the root `harness.config.json`, the local file and `projects/` can be removed by hand; do not run setup there.
 
 ## Returned project
 
-The project has left the seh repo: the team returned it and this clone may have ignored files left, or this return stopped before its end. `git fetch` in `<root>` and `<dir>`; the seh repo behind → say to pull it first. Then `plan <art> <dir> --to project`.
+The project has left the seh repo: the team returned it and this clone may have ignored files left, or this return stopped before its end. `git fetch` in `<dir>`. Then `plan <art> <dir> --to project`.
 
 - `next: pull`: give `git -C <dir> pull` and stop.
 - `next: install`: step 6 of **After the yes**, then **End of a move back**.
-- `next: setup`: it is standalone already. `git -C <dir> status --porcelain` or `git -C <root> status --porcelain -- <art>` still shows this return → give **End of a move back** (this clone made it); else say to run `/{{prefix}}setit` in `<dir>` when that is not done, and stop.
-- `next: join`: one sentence that the team already returned the project, the list of local files (`credentials:`, `local:`), one consent. Then `copy`, `clean`, `finish`, all with `--to project`. No change of the registry, no `seh install`, no commit commands. A `conflict:` → show it; the user keeps one version.
+- `next: setup`: it is standalone already. `git -C <dir> status --porcelain` still shows this return → give **End of a move back** (this clone made it); else say to run `/{{prefix}}setit` in `<dir>` when that is not done, and stop.
+- `next: join`: one sentence that the team already returned the project, the list of local files (`credentials:`, `local:`), one consent. Then `copy`, `clean`, `finish`, all with `--to project`. No change of the registry, no `seh install`. A `conflict:` → show it; the user keeps one version.
 
 ## End
 
 Of a move to the seh repo. After `/{{prefix}}setit` has finished its part, say:
 
 - the source commit (`source:`), the `unsure:` files and those left in the project;
-- the commit commands, the seh repo first when the root is a git repository (it holds the only copies): `git -C <root> add -A && git -C <root> commit -m "…"` (exclude a directory that is neither registered nor ignored: `add -A -- . ':!<dir>'`);
+- that the files in the root are the developer's to keep and share;
 - per project, two variants, without asking. A branch and PR: `git -C <dir> switch -c <branch>`, `git -C <dir> add -u`, commit, push, PR. Or, when the team works so, a commit on the base: `git -C <dir> add -u`, commit, push. With the branch, warn: until the PR is merged, do not switch the project checkout back to the base or an older branch, or `.seh/` returns and blocks the whole workspace; start new tasks after the merge. After it: `git fetch origin <base>:<base> && git switch <base>`;
-- a message for the team, to send after that merge: clone the seh repo (later: pull it), pull the project, put it in the directory the registry names, run `/{{prefix}}moveit <name>` in the root, then `/{{prefix}}setit`; if it asks about moving the project back instead, there is nothing to finish: answer no. A branch from before the move brings `.seh/` back and blocks the workspace: take the base branch's changes into it first;
+- a message for the team, to send after that merge: get the files of the seh repo from whoever keeps them, pull the project, put it in the directory the registry names, run `/{{prefix}}moveit <name>` in the root, then `/{{prefix}}setit`; if it asks about moving the project back instead, there is nothing to finish: answer no. A branch from before the move brings `.seh/` back and blocks the workspace: take the base branch's changes into it first;
 - the three seh lines in the project's `.gitignore` may be removed once everyone has joined.

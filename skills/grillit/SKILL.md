@@ -190,10 +190,6 @@ Settled records stay files under `docs/brainstorm/`. They are not the task track
 
 ---
 
-## Save (with `artifacts`)
-
-Orchestration R10 **Saving seh files**: after the last write of this run, `.seh/scripts/commit-artifacts --project <name> -- <paths>` once per project whose files changed: its `harness.config.project.json`, `docs/brainstorm/` record and what the Architect wrote. A changed shared `harness.config.json` goes in the first call only, with `--message` naming the change (when no project file changed, one call with the selected project); local config files never. Member files and app context in the root are not listed. “Commit” under **Do not** is about project code.
-
 ## Do not
 
 - Role-play a persona or the facilitator in this skill.

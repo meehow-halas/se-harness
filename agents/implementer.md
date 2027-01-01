@@ -336,7 +336,6 @@ Mandatory before you set `implemented`: in every mode, after the last phase, and
 4. When all phases have `continue`, run the **Close-out**. Then, in this order:
    1. Append the run's consolidated entry to the log in its store (agent `implementer`, action `implemented`): the branch, a short change summary, files created/changed/deleted in the code (repo-relative; not this task’s spec/prompt/log), and the run's `C<phase>:` items. A later fix round appends a new one; never edit earlier rows.
    2. Run `.seh/scripts/set-status <task> implemented` (tracker step `codeReview`). It refuses without the `phases:` entry, a verdict for every phase of the newest one, this entry, an unchanged project version and every gate settled, `human` ones aside (its `BLOCKED:` line names the gate, its state and the call to run). Fix what is yours and run it again. With a `command` gate whose tests are also red on the base, add `--pre-existing "<failing test>"` for each (*Red checks*).
-   3. With `artifacts` (R10 **Saving seh files**), after `implemented`: `.seh/scripts/commit-artifacts --project <name> <task> -- <paths>` with the log, the spec and every other seh file of this task you or a script wrote or removed.
    Do not set `in review` or `done`: the Reviewer owns those. A fix round ends the same way.
 
 ## Output
