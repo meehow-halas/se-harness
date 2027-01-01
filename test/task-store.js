@@ -95,14 +95,17 @@ process.stdout.write("200");
 
 // kind: file | jira | ado. git false: agents.baseBranch empty.
 // Tracker kinds: spec, log and status on the tracker, the prompt in a repo file.
-function setup(cwd, kind, { git: withGit = true, agents = {}, step = "todo", trackerOver = {}, command = TEST_COMMAND } = {}) {
+// key: a title-slug task, held in tracker: of its spec. Its files and branch have
+// the slug name; the scripts are called with the key. Use kind "file".
+function setup(cwd, kind, { git: withGit = true, agents = {}, step = "todo", trackerOver = {}, command = TEST_COMMAND, key } = {}) {
   if (withGit) {
     initGitRepo(cwd, { baseBranch: BASE, config: false });
     writeFile(cwd, ".gitignore", ".seh\nharness.config.json\nharness.credentials.local.json\n.bin\ntested-in\n");
     git(cwd, ["add", ".gitignore"]);
     git(cwd, ["commit", "-q", "-m", "ignore"]);
   }
-  const task = { file: "031-refunds", jira: "QX-12", ado: "412" }[kind];
+  const task = key ? `${key}-add-refunds` : { file: "031-refunds", jira: "QX-12", ado: "412" }[kind];
+  const arg = key || task;
   const tracker = kind === "file" ? null : {
     kind,
     write: { create: true, spec: true, prompt: false, log: true, status: true },
@@ -133,7 +136,8 @@ function setup(cwd, kind, { git: withGit = true, agents = {}, step = "todo", tra
   writeFile(cwd, prompt, "# prompt\n");
 
   const store = { kind, task, cwd, spec, prompt, logFile, env: {} };
-  store.specText = (status) => `---\nid: x\ntitle: T\nstatus: ${status}\ntype: feature\n---\n\n## Abstract\n\nbody\n`;
+  const held = key ? `tracker: ${key}\n` : "";
+  store.specText = (status) => `---\nid: x\ntitle: T\nstatus: ${status}\ntype: feature\n${held}---\n\n## Abstract\n\nbody\n`;
 
   if (kind === "file") {
     writeFile(cwd, spec, store.specText(STATUSES[step]));
@@ -182,12 +186,12 @@ function setup(cwd, kind, { git: withGit = true, agents = {}, step = "todo", tra
     const wt = path.join(cwd, ".git", "seh-worktrees", task);
     return fs.existsSync(wt) ? wt : cwd;
   };
-  store.run = (args, at = store.cwd) => runScript("set-status", [task, ...args], { cwd: at, env: store.env });
+  store.run = (args, at = store.cwd) => runScript("set-status", [arg, ...args], { cwd: at, env: store.env });
   // gate run of the implied gate G1, or of another one.
   store.gate = (at = store.cwd, id = "G1", run = command) =>
-    runScript("gate", ["run", task, id, "--command", run], { cwd: at, env: store.env });
+    runScript("gate", ["run", arg, id, "--command", run], { cwd: at, env: store.env });
   store.close = (args = [], at = store.cwd) =>
-    runScript("close-task", [task, "--text", "add refunds export", ...args], { cwd: at, env: store.env });
+    runScript("close-task", [arg, "--text", "add refunds export", ...args], { cwd: at, env: store.env });
   store.receiptFile = path.join(cwd, ".seh", "local", "receipts", `${task}.json`);
   store.receipt = () =>
     fs.existsSync(store.receiptFile) ? JSON.parse(fs.readFileSync(store.receiptFile, "utf8")) : null;

@@ -10,6 +10,7 @@ const { spawnSync } = require("child_process");
 const { home, load } = require("./config.cjs");
 const versionFiles = require("./version-files.cjs");
 const gates = require("./gate.cjs");
+const { taskWorktrees, branchTask } = require("./task-name.cjs");
 
 const { Blocked, Relay } = gates;
 
@@ -64,8 +65,8 @@ function taskFile(dir, folder, kind, name, archived) {
   return path.join(dir, "docs", archived ? "archive" : "", folder, `${name}.${kind}.md`);
 }
 
-// Basename of the task: the argument, or the spec that holds it in tracker:.
-function basename(dirs, task) {
+// Name of the spec in <dirs> that is the task: by file name, else by tracker:.
+function specName(dirs, task) {
   for (const dir of dirs) {
     if ([false, true].some((a) => exists(taskFile(dir, "features", "feature", task, a)))) return task;
   }
@@ -80,7 +81,14 @@ function basename(dirs, task) {
       if (hit) return hit.slice(0, -".feature.md".length);
     }
   }
-  return task;
+  return null;
+}
+
+// Basename of the task. A spec that start-task moved out of the launch checkout
+// is found in the task worktrees of <dirs>, one that return-to-base left behind
+// on its task branch.
+function basename(dirs, task) {
+  return specName(dirs, task) || specName(taskWorktrees(dirs), task) || branchTask(dirs, task) || task;
 }
 
 // Where the task lives. launch: the checkout seh runs in (config, receipts).
@@ -159,6 +167,11 @@ function bind(ctx) {
   const held = spec ? frontmatter(fs.readFileSync(spec, "utf8"), "tracker") : "";
   const shape = ctx.kind === "ado" ? /^\d+$/ : /^[A-Z][A-Z0-9_]*-\d+$/;
   ctx.key = held || (shape.test(ctx.name) ? ctx.name : null);
+  // A title-slug name whose spec is not here must not pass for an unbound task.
+  const slugged = ctx.kind === "ado" ? /^AB-\d+(-|$)/ : /^[A-Z][A-Z0-9_]*-\d+-/;
+  if (!spec && slugged.test(ctx.name)) {
+    throw new Blocked(`${ctx.name} has no spec here`, "bring the spec with its tracker: line, then retry");
+  }
 }
 
 const writes = (ctx, action) => Boolean(ctx.key && ctx.tracker.write && ctx.tracker.write[action] === true);

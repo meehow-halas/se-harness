@@ -119,7 +119,8 @@ case $verb in
     require_write_block
     # A basename whose local spec has tracker: reads that issue.
     _base=$1
-    _key=$(jira_json resolve-key "$(config_path)" "$_base")
+    _key=$(jira_json resolve-key "$(config_path)" "$_base") ||
+      blocked "no spec holds the issue key of $_base" "pass the issue key, or bring the spec with its tracker: line"
     require_task "$_key"
     load_jira
     _fields=$(jira_json fetch-fields "$SEH_JIRA_CFG")

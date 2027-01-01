@@ -41,13 +41,15 @@ Two or more keys together with a design file: stop before any fan-out with `BLOC
 
 The user may give a sentence, an existing basename, a Jira key, or an ADO work item id. Pass that to the Architect. Do not write spec, prompt, or log yourself. **Design file.** The user may also name a UX design file (`docs/designs/<slug>.design.md`, written by `/{{prefix}}designit`) by path or slug; a slug resolves to `docs/designs/<slug>.design.md`. Only a file the user names is used; never search `docs/designs/`. Pass it to the Architect as `Design: <path>` (see *Launch Architect once*). The Architect writes spec, prompt, and log each to one store (never mirrored): the Jira / ADO item (`agents.tracker.kind`) for each action ON in `agents.tracker.write`, repo files for each action OFF or without `agents.tracker`. It also names the task, creating the item only with `create` ON. No skill step writes the tracker.
 
+**Task name.** A tracker key the user named goes through `.seh/scripts/task-name <key>` (with a target `--target <branch>`) before anything else: the `basename:` it prints names the task's files and is what `pr-state` and `start-task` take. No `basename:` line: no task holds the key yet, so no `pr-state` and no `start-task`; pass the key to the Architect.
+
 **Local task branch.** A key with no spec (neither in a task worktree nor in the launch checkout), git enabled, and spec or status kept in repo files (files tracker, or `spec` or `status` OFF): the work may exist only on a local branch (`push` or `pr` off). Run `.seh/scripts/pr-state <task>` before treating the spec as missing. A pull request into any base counts as existing work (`base:` names it, for example a target branch of another run). This skill takes no target branch and passes no `--target`. `state: open` or `merged` → `BLOCKED: <task> already has a pull request — <url>`. `local_branch: <name>` → with `worktree` on, run `.seh/scripts/start-task <task>` and, when it prints that `branch:`, read the task from its `worktree:`; otherwise (`worktree` off, or another branch) `BLOCKED: <task> has work on local branch <name> — check it out and rerun`. Neither → the spec is missing: continue.
 
 ## A change to an existing task
 
 Decide this before the Architect launch. In this order:
 
-1. The user names a task (basename, issue key, or work item id) → that task.
+1. The user names a task (basename, issue key, or work item id) → that task (*Task name*).
 2. This conversation planned, built or reviewed a task (`/{{prefix}}planit`, `/{{prefix}}doit`, `/{{prefix}}runit`, `/{{prefix}}checkit`, or the user's remarks on its result), and the request is about what that task covers → that task. Judge by what the request is about, not by its wording; the spec's Abstract and Requirements are the scope.
 3. Otherwise a new task.
 4. It could be either, or more than one task fits → one question that names the task(s) and the choice "a new task". `autonomous`: a new task with the old one in `relates`; say so in the report.

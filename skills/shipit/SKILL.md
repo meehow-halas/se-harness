@@ -78,6 +78,8 @@ No tasks found: `BLOCKED: no todo tasks with spec and prompt — run /{{prefix}}
 
 ## Resolve (parent, once)
 
+**Task name.** Every key, `depends` keys outside the invocation included, goes through `.seh/scripts/task-name <key>` (with a target `--target <branch>`) first: the `basename:` it prints is what `pr-state` takes and what names `.seh/local/receipts/<basename>.json`. No `basename:` line: no task holds the key yet.
+
 Per key, each part from its store, as `/{{prefix}}runit` resolves one key (spec, prompt, status, `depends`). Check PR state with `.seh/scripts/pr-state <KEY>`, with a target `.seh/scripts/pr-state <KEY> --target <branch>` (`state: merged|open|none`, `base:`, `merged_at:`, `merge_commit:`, `url:`, `in_target:`).
 
 **Finished** means `state: merged` with `base:` equal to the run's branch, or, with a target, `base:` equal to `agents.baseBranch` and `in_target: yes`. Any other `open` or `merged` answer whose `base:` is not the run's branch is a PR elsewhere: that key is not started and its dependents are `blocked`: `BLOCKED: <KEY> has a PR into <base>, not into <run's branch> — rerun naming <base>, or bring the code into <run's branch> yourself`.

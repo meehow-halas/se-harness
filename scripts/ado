@@ -113,7 +113,8 @@ case $verb in
     require_write_block
     # A basename whose local spec has tracker: reads that work item.
     _base=$1
-    _id=$(ado_json resolve-key "$(config_path)" "$_base")
+    _id=$(ado_json resolve-key "$(config_path)" "$_base") ||
+      blocked "no spec holds the work item id of $_base" "pass the work item id, or bring the spec with its tracker: line"
     require_task "$_id"
     load_ado
     _seg=$(ado_json project-encoded "$SEH_ADO_CFG")

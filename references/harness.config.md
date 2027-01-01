@@ -128,6 +128,8 @@ Credentials in `harness.credentials.local.json`: `jiraToken` for Jira; `adoPat` 
 | `log` | `set log`, `comment` | `docs/feature-log/<basename>.log.md` |
 | `status` | `transition` | `status:` in local spec frontmatter (`agents.statuses`) |
 
+A new task of the tracker is named `<KEY>-<title slug>` (ADO: `AB-<id>-<slug>`) by `.seh/scripts/task-name`, with `tracker: <key>` in its local spec.
+
 Log entries and comments are plain text, one per write; a markdown table in them is `BLOCKED:`. `jira` / `ado` convert spec and prompt from markdown to ADF / HTML on `set` and back on `get`, wherever they are mapped (except ADO `history`: sent as plain text).
 
 Mappings are asked only for enabled actions: status keys `todo`…`done` with `status`, `fields.spec` / `prompt` / `log` with the matching action, `issueTypes` / `workItemTypes` with `create`. `statuses.blocker` and `fetchFields` are always asked; `blocker` is required when a `depends` entry is read from the tracker (`null` = no such dependencies). A tracker config with no `write` block is `BLOCKED:` run `/{{prefix}}setit`. A config from before 2.0 has no `write` block: a later `/{{prefix}}setit` migrates its former read-only switch once (rule in that skill); scripts read only `write`. Same for Jira and ADO.
