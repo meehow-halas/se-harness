@@ -6,6 +6,8 @@ The product and CLI binary are `seh`. The npm package is `se-harness`. Run the C
 
 Supported hosts are the rows in `.seh/references/hosts.json`. Live skills, agents, rules, and brainstorm files are copies under **every** listed `skillsDir` / `agentsDir` / `rulesDir` / `brainstormDir`. On a host whose row has `commandsDir` (OpenCode, OMP), each `/{{prefix}}<name>` is also a command file there that only loads the skill of the same name. On a row with `agentCommands: true` (OMP), `commandsDir` also holds `<role>.md` commands that launch the agent of that name with the user's text. In this session use the copy this host loaded. Bodies match across copies. Role `model` is a map keyed by host `id` in `harness.config.json`; this host’s live agent file gets that host’s string only.
 
+**Node programs.** Never give Node its program on stdin (`node <<`, `node - <<`, `node < file`) and never read a heredoc with a `process.stdin` stream: a host may feed a heredoc through a named pipe, where Node waits forever. Use a shipped script; else a temporary script file outside the repo, run by its path; `node -e` for a one-liner.
+
 ## Binding flow
 
 The only supported adoption path:

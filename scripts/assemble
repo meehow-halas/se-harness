@@ -1,0 +1,55 @@
+#!/bin/sh
+# assemble agents single|workspace|project <name> [--body <file>] [--section] [--root <dir>]
+# assemble rules single|workspace [--pack <id>[=<where>,...]]...
+#          [--docs [<pack>:][<where>=]<dir>]... [--blog [<where>=]<dir>]... [--root <dir>]
+# <where> is <project>[/<tree>] in a workspace and <tree> in a single project.
+# agents prints the proposed AGENTS.md: the --body file unchanged, then the seh
+# parts it does not hold. --section prints only the workspace section. It writes
+# nothing: the user accepts the proposal first.
+# rules writes the seh-* rule files of every host (packs, project pointers) and
+# removes the other seh-* files there, so pass every pack in use.
+# Reads nothing from stdin. Does not touch git.
+# Output: agents the proposal; rules OK + "written: <path>" / "removed: <path>"
+# lines or UNCHANGED. BLOCKED: exits 1 and writes no file.
+
+. "$(dirname "$0")/lib.sh"
+
+usage="usage: assemble agents single|workspace|project <name> | assemble rules single|workspace"
+[ $# -ge 2 ] || blocked "missing arguments" "$usage"
+command=$1
+mode=$2
+root=
+
+# Moves --root out of the arguments; the rest goes to the helper as given. One
+# turn over all of them: each is appended again at the end, or dropped. Then the
+# command word is shifted off: it is passed on as $command.
+left=$#
+while [ "$left" -gt 0 ]; do
+  if [ "$1" = --root ]; then
+    [ "$left" -ge 2 ] && [ -n "$2" ] || blocked "missing value for --root" "pass --root <dir>"
+    root=$2
+    shift 2
+    left=$((left - 2))
+  else
+    set -- "$@" "$1"
+    shift
+    left=$((left - 1))
+  fi
+done
+shift
+
+if ! command -v node >/dev/null 2>&1; then
+  blocked "node is required to assemble files" "install node, then retry assemble"
+fi
+
+if [ -z "$root" ]; then
+  # From inside a workspace project the files still belong to the root.
+  if [ "$mode" = single ] || ! root=$(seh_find_workspace); then
+    root=$(project_root)
+  fi
+fi
+if [ ! -d "$root" ]; then
+  blocked "$root is not a directory" "pass --root <dir>"
+fi
+
+exec node "$(dirname "$0")/assemble.cjs" "$command" "$root" "$@"

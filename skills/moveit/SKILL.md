@@ -23,6 +23,8 @@ In the commands below: `<root>` = the root of the existing or future seh repo (t
 
 ---
 
+**Node programs.** Never give Node its program on stdin (`node <<`, `node - <<`, `node < file`) and never read a heredoc with a `process.stdin` stream: a host may feed a heredoc through a named pipe, where Node waits forever. Use a shipped script; else a temporary script file outside the repo, run by its path; `node -e` for a one-liner.
+
 ## 1. Where this runs
 
 **Former seh repo**, checked first: `.seh/` here, no `seh.workspace.json`, and `git log -1 --format=%h -- '*/harness.config.project.json'` prints a commit (the last project has returned; the shared `harness.config.json` may still be here). It is the root, never a project.
@@ -172,7 +174,7 @@ app ← projects/app
 ```
 
 - `mentions:` = the files that name the path. The user may give another install source in the reply.
-- **`AGENTS.md`:** the project's own file (with `CLAUDE.md`), then `<art>/AGENTS.md`, merged as `.seh/skills/setit/SKILL.md` → **First run** step 5 says, **without** the `## seh workspace project` section: it is not true any more. `CLAUDE.md` follows that step too.
+- **`AGENTS.md`:** the project's own file (with `CLAUDE.md`), then `<art>/AGENTS.md`, merged as `.seh/skills/setit/SKILL.md` → **First run** step 5 says. Merge the two texts into a temporary file, leave its `## seh workspace project` section out (it is not true any more), and take the proposal from `.seh/scripts/assemble agents single --body <file> --root <dir>`. `CLAUDE.md` follows that step too.
 - The last project of the registry: add that `seh.workspace.json` is removed.
 
 One question: remove (which takes the project out of the workspace), change something (the command, the diff), or stop. No consent: the copies stay, the project keeps working in the seh repo, `/{{prefix}}moveit` resumes from here.
@@ -182,7 +184,7 @@ One question: remove (which takes the project out of the workspace), change some
 1. Write the accepted `AGENTS.md` / `CLAUDE.md` in `<dir>`.
 2. Delete `<art>/AGENTS.md`.
 3. `.seh/scripts/move-artifacts clean <art> <dir> --to project`.
-4. **Remove a project** of setup, without its question: drop `<name>` from `seh.workspace.json`, delete its `!/<dir>/` line in `.ignore`, run **Root generation** (its rules, pointer rules and lessons go away) and remove its row from the `## Workspace` table of the root `AGENTS.md`. **Keep** the `/<dir>/` line in the root `.gitignore`: without it `git add -A` would add the project to the seh repo. The last project: delete `seh.workspace.json` instead (an empty registry blocks), and delete the pointer rules, the `seh-*`, `lesson-*` and `mirror-*` rule files and the seh rules section and `## Workspace` section of the root `AGENTS.md`.
+4. **Remove a project** of setup, without its question: drop `<name>` from `seh.workspace.json`, delete its `!/<dir>/` line in `.ignore`, run **Root generation** (`.seh/scripts/assemble rules workspace` with the packs of the projects that stay, then the rest of it: its rules, pointer rules and lessons go away) and replace the `## Workspace` section of the root `AGENTS.md` with the output of `.seh/scripts/assemble agents workspace --section`. **Keep** the `/<dir>/` line in the root `.gitignore`: without it `git add -A` would add the project to the seh repo. The last project: delete `seh.workspace.json` instead (an empty registry blocks), and delete the pointer rules, the `seh-*`, `lesson-*` and `mirror-*` rule files and the seh rules section and `## Workspace` section of the root `AGENTS.md`.
 5. `.seh/scripts/move-artifacts finish <art> <dir> --to project`: writes the user's `harness.config.local.json` into the project. Only now: in the workspace that file would block the project.
 6. In `<dir>`, run the install command of the screen (on a resume without a screen: show it first). It fails: show its output and the command to run by hand, and stop. Never before step 4: `.seh/` in a registered project blocks the whole workspace.
 

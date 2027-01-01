@@ -2,6 +2,8 @@
 
 This contract is for the main session that runs a work skill (`/{{prefix}}runit`, `/{{prefix}}doit`, `/{{prefix}}checkit`, `/{{prefix}}shipit`, `/{{prefix}}planit`, `/{{prefix}}designit`, `/{{prefix}}grillit`, `/{{prefix}}scopeit`, `/{{prefix}}learnthelesson`, `/{{prefix}}testit`, `/{{prefix}}startit`) and launches seh agents. It is not an agent and adds no role. A rule the skill states as skill-specific wins over this file; every other rule here applies as written. Skill names are written `/{{prefix}}<skill>`; install renders the prefix.
 
+**Node programs.** Never give Node its program on stdin (`node <<`, `node - <<`, `node < file`) and never read a heredoc with a `process.stdin` stream: a host may feed a heredoc through a named pipe, where Node waits forever. Use a shipped script; else a temporary script file outside the repo, run by its path; `node -e` for a one-liner.
+
 ## R1 Reply language
 
 Reply in the language of the user's latest message, every message, including the final report and end-of-turn summary. If the launch names `Conversation language: <name>`, reply only in that language and never switch. Pass `Conversation language: <name>` (the language of the user's latest message) to every agent, always.

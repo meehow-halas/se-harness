@@ -23,6 +23,10 @@ BLOCKED: <what stopped> — <what the user or another skill must do>
 
 ---
 
+**Node programs.** Never give Node its program on stdin (`node <<`, `node - <<`, `node < file`) and never read a heredoc with a `process.stdin` stream: a host may feed a heredoc through a named pipe, where Node waits forever. Use a shipped script; else a temporary script file outside the repo, run by its path; `node -e` for a one-liner.
+
+---
+
 ## Entry
 
 1. If `.seh/` is missing, or `/{{prefix}}setit` is absent from **every** `skillsDir` in `.seh/references/hosts.json` (present in **any** listed `skillsDir` is enough):
@@ -211,7 +215,13 @@ The seh source is `.seh/references/AGENTS.md`.
 
 Treat a symlink as the target’s body, read once. If `CLAUDE.md` already links to `AGENTS.md` (or the reverse), that is one existing document, not two. If a named path exists but the symlink is broken, treat that path as missing and use the other file if it exists.
 
-Build the **proposed** `AGENTS.md` in this order; **do not write yet**. When a host row has `rulesIndex` `agents-md` and its `rulesDir` holds `seh-*`, `lesson-*` or `mirror-*` rule files, append the seh-managed rules section from **Rule packs** to the proposed body:
+Build the **proposed** `AGENTS.md` as the table says; **do not write yet**. The merging of existing files is your work: write the merged project text with the Edit or Write tool to a temporary file outside the repo. Then let the script add the seh part, and the seh-managed rules section where a host needs it (do not assemble them yourself):
+
+```text
+.seh/scripts/assemble agents single [--body <merged file>]
+```
+
+It prints the proposal and writes nothing: the `--body` text unchanged, then the seh parts it does not hold. Where an existing text already says what the template says, take that paragraph out of the body first, and show the user the result.
 
 | What exists at project root | Merge input (then always merge with the seh template) |
 |-----------------------------|--------------------------------------------------------|
@@ -494,7 +504,7 @@ When it exits 0, write its stdout to `<commandsDir>/<role>.md`. Never redirect i
 
 ### Rule packs
 
-Detect frameworks from the repo. Generate from `.seh/packs/`. Monorepo: pack only on trees that use it (scope that pack’s `paths:` globs to those trees). Honour `packsIgnored` (skip those pack directory names).
+Detect frameworks from the repo. Generate from `.seh/packs/`. Monorepo: pack only on trees that use it (name those trees in the script call). Honour `packsIgnored` (skip those pack directory names).
 
 | Pack id (`.seh/packs/<id>/`) | Detect when |
 |------------------------------|-------------|
@@ -520,11 +530,11 @@ A tree may match more than one pack (e.g. TypeScript + Next.js). State the set s
 
 **Docs packs.** `docs` is generated whenever `mkdocs` or `docusaurus` matched, never alone. A docs generator alone is not a UI stack (Docusaurus gets `ux-a11y` through React in the manifest).
 
-Scope: rewrite the `paths:` of `docs`, `mkdocs` and `docusaurus` to the detected docs directory, relative to the repo root (monorepo: under the tree that holds the generator).
+Scope: find the docs directory of each tree that holds a generator, and pass it to the script (**Writing the rule files**) when it is not `docs`.
 
-- MkDocs: `docs_dir` from `mkdocs.yml` (default `docs`). The `mkdocs` pack keeps the `mkdocs.yml` (or `mkdocs.yaml`) entry.
-- Docusaurus: the `path` of the docs plugin or preset in `docusaurus.config.*` (default `docs`), plus the blog directory (`blog`, or the blog `path`) when it exists. Both the `docs` and the `docusaurus` rules get `<blog dir>/**/*.md` and `<blog dir>/**/*.mdx`: the `docs` pack source has no such entries, so add them. Without a blog directory neither has them. The `docusaurus` pack also keeps the `sidebars.*` and config file entries.
-- Both generators in one tree: `docs` covers both directories.
+- MkDocs: `docs_dir` from `mkdocs.yml` (default `docs`).
+- Docusaurus: the `path` of the docs plugin or preset in `docusaurus.config.*` (default `docs`), and the blog `path` when it is not `blog`.
+- Both generators in one tree: `docs` covers both directories. When they differ, name the generator: `--docs mkdocs:<dir> --docs docusaurus:<dir>`.
 - Never widen to `**/*.md`. When the directory cannot be read (dynamic config), use the generator default and say so.
 
 State which docs packs, which directories, and the docs check commands found (`package.json` scripts, `Makefile`, CI workflow, `vale` / `markdownlint` config), so the user can object. When the project has no check command of any kind, say that agents will log `no project checks`.
@@ -536,10 +546,13 @@ State which docs packs, which directories, and the docs check commands found (`p
 
 Leave out a path the site already publishes on purpose (for example a PRD listed in the navigation) and anything already excluded; when nothing is left, ask nothing. Change the config only after a yes. On no, or a config you cannot edit safely, change nothing and say the files stay in the site. This is not a `harness.config.json` key.
 
-Write live rules under **each** `rulesDir` as `seh-<packId>-<basename><rulesExt>`. Same markdown body. Frontmatter from `rulesExt`:
+**Writing the rule files.** `.seh/scripts/assemble` writes them; never write or edit a pack rule with a program of your own. One call names every pack in use:
 
-- `.md`: keep `paths:` (YAML list), rewritten for monorepo trees.
-- `.mdc`: `description` (short, from the pack title), `globs` from the same path list (comma-separated if the host wants a string), `alwaysApply: false`. Use this shape on every row whose `rulesExt` is `.mdc` (today Cursor and OMP). A plain `.md` with only `paths:` is not loaded by those hosts.
+```text
+.seh/scripts/assemble rules single --pack <id>[=<tree>,...] ... [--docs [<tree>=]<dir>] [--blog [<tree>=]<dir>]
+```
+
+`=<tree>` scopes a pack to the monorepo trees that use it; without it the pack covers the repo. `--docs` and `--blog` are relative to the tree. The script writes `seh-<packId>-<basename><rulesExt>` into **every** `rulesDir`, in that host's frontmatter, and removes the other `seh-*` files there, so leave no pack out (with no pack left, pass none). It never touches `lesson-*`, `mirror-*` or other files. `OK` and `UNCHANGED`: continue. `BLOCKED:`: relay the line and stop.
 
 When the host `id` is `opencode`, after writing that host’s `seh-*` rule files, merge the glob `.opencode/rules/*.md` into **`.opencode/opencode.json`** (not project-root `opencode.json` / `opencode.jsonc`):
 
@@ -562,7 +575,7 @@ node .seh/references/codex-adapters.cjs rules-section AGENTS.md <rulesDir> <ever
 
 Codex caps combined `AGENTS.md` size (32 KiB by default); mention it only if the file is near that.
 
-On regenerate: in **each** `rulesDir`, delete existing `seh-*` files this skill wrote, then write the current filtered set. Do not delete rule files that are not `seh-` prefixed. Leave the OpenCode `instructions` glob in place. Never delete or edit `lesson-*` files here. When a regenerate leaves a `rulesIndex` host with no `seh-*`, `lesson-*` or `mirror-*` files, remove its managed section (same acceptance step).
+On regenerate, run the same `assemble rules` call again. Leave the OpenCode `instructions` glob in place. When a regenerate leaves a `rulesIndex` host with no `seh-*`, `lesson-*` or `mirror-*` files, remove its managed section (same acceptance step).
 
 ### Lesson rules
 
@@ -599,7 +612,7 @@ Asked to switch a workspace with files in the projects to a separate seh repo: *
 
 **A project without its own repo** is a registry directory where `git -C <dir> rev-parse --show-toplevel` does not print that directory, in both variants. It is a candidate only when the user names it; never offer it yourself. A named one with its own `.seh/` is treated as **Detection** step 2 treats a repository with one: marked `its seh files must move first`, or left out with the same warning. It must not lie inside a repository other than the root's. Run no other `git -C <dir>` command there, anywhere in this skill or `/{{prefix}}moveit`: git would act on the repository around it, maybe the seh repo. Ask no base branch, git operations or `origin` question for it: write `agents.baseBranch: ""`. Its ignore lines and everything else are those of any project. On a later run, one with a non-empty `agents.baseBranch` has lost its repo or never had one: say that its git scripts are `BLOCKED:` and offer to set `""` or to leave it until the user restores the repository.
 
-**Template variants.** `AGENTS.workspace.md`, `AGENTS.project.md` and `project-pointer.md` in `.seh/references/` hold blocks from `<!-- variant: projects -->` or `<!-- variant: artifacts -->` to `<!-- /variant -->`. Keep the `projects` blocks for files in the projects and the `artifacts` blocks for a separate seh repo. Drop the other blocks and every marker line; text outside the blocks belongs to both.
+**Template variants.** `AGENTS.workspace.md`, `AGENTS.project.md` and `project-pointer.md` in `.seh/references/` hold one block per variant. `.seh/scripts/assemble` picks the block from `seh.workspace.json` and fills the placeholders and the project table: do not strip blocks or fill placeholders yourself.
 
 ### Detection
 
@@ -630,11 +643,11 @@ A listed project that already has a `harness.config.json`: do not repeat its fir
 
 **Root generation, once** (**Root generation** below), after the last config.
 
-**Root `AGENTS.md` / `CLAUDE.md`.** **First run** step 5 on the root files. The proposed `AGENTS.md` also gets `.seh/references/AGENTS.workspace.md`, with `{{projects}}` replaced by one table row per project (`| name | directory |`), and, on a `rulesIndex` `agents-md` row, the seh-managed rules section, whose entries include the pointer rules.
+**Root `AGENTS.md` / `CLAUDE.md`.** **First run** step 5 on the root files, with `.seh/scripts/assemble agents workspace [--body <merged file>]` as the script call: it adds the workspace section with one table row per project and, on a `rulesIndex` `agents-md` row, the seh-managed rules section, whose entries include the pointer rules. `--section` prints the workspace section alone, to replace an outdated one.
 
 **Then per project**, in order:
 
-1. **First run** step 5 on that project's files, with `.seh/references/AGENTS.project.md` (`{{name}}` replaced) appended to the proposed body and without the seh-managed rules section. Every project gets `CLAUDE.md` → `AGENTS.md` (symlink, else an independent file with the same body), whether or not it had `.claude/` or `CLAUDE.md`.
+1. **First run** step 5 on that project's files, with `.seh/scripts/assemble agents project <name> [--body <merged file>]` as the script call (it adds the project section and no seh-managed rules section). Every project gets `CLAUDE.md` → `AGENTS.md` (symlink, else an independent file with the same body), whether or not it had `.claude/` or `CLAUDE.md`.
 2. **Tracker offer** (step 6). Config and `harness.credentials.local.json` are the project's, and `meta` runs from the root: `.seh/scripts/jira meta --project <name>` or `.seh/scripts/ado meta --project <name>`. From the second project on, offer the previous tracker kind, connection keys, actions and mappings as defaults; check mappings against this project's `meta`. Never read or copy a token from another project: the user pastes it into this project's file.
 3. **Project PRD (create)** (step 7) when that project has none: `/{{prefix}}scopeit` **Create** mode with every path and its config guard in the project directory. Hold its `/{{prefix}}planit` question and ask it once after the last project.
 
@@ -645,8 +658,14 @@ Commit nothing in any repository.
 **Generation** into the **root** host trees, with these differences. Run its commands from the root.
 
 - **Live agents, work skills, hooks, host commands and agent commands**: once. Role models come from any project's config (they are equal). An old prefix is every `seh.generatedPrefix` in a project config that differs from `.seh/PREFIX`: clean up each. Afterwards write `seh.generatedFrom` and `seh.generatedPrefix` into **every** project's config.
-- **Rule packs**: detect each project on its own and state the set per project. One rule file per pack, for the projects that use it: for each such project put its directory in front of every `paths:` glob of the pack (`**/*.ts` → `apps/web/**/*.ts`; a docs or monorepo tree goes after the project directory; a pack without `paths:` gets `<dir>/**`). A project's `packsIgnored` removes only that project; a pack no project uses gets no file. Under the frontmatter of every `seh-*` pack rule add the line ``Applies only to these projects: `api` (`api/`), `web` (`apps/web/`).`` with the projects of that file: scope is advisory or absent on some hosts. The docs directory exclusion question is asked per project and changes that project's file.
-- **Pointer rules**: on every row with `projectPointer` `true`, one file per project, `<rulesDir>/seh-project-<name><rulesExt>`, from `.seh/references/project-pointer.md` with `{{name}}` and `{{dir}}` replaced. Frontmatter by `rulesExt` as for packs (`.mdc`: `description`, `globs`, `alwaysApply: false`). On a `rulesIndex` `agents-md` row pass these files to `rules-section` with the pack rules, so each is an entry in the root `AGENTS.md` section. They are `seh-*` files: a regenerate rewrites them. Do not copy a project's instructions into the rule.
+- **Rule packs and pointer rules**: detect each project on its own and state the set per project. One call writes both, from the root:
+
+  ```text
+  .seh/scripts/assemble rules workspace --pack <id>=<project>[/<tree>],... ... [--docs <project>[/<tree>]=<dir>] [--blog <project>[/<tree>]=<dir>]
+  ```
+
+  Name for each pack the projects that use it (with a tree for a monorepo project). A project's `packsIgnored` means: leave that project out of that pack. The script puts each project's directory in front of every pack path, adds the ``Applies only to these projects:`` line, and writes the pointer rule `seh-project-<name><rulesExt>` of every project on the rows that need one. The docs directory exclusion question is asked per project and changes that project's file. Do not copy a project's instructions into a rule.
+- On a `rulesIndex` `agents-md` row pass the `seh-*` files, pointers included, to `rules-section`, so each is an entry in the root `AGENTS.md` section.
 - **Lesson rules**: run `.seh/scripts/lessons-render` in the root, once, after the rules. It renders the lessons of every project. Never run it inside a project.
 - `rulesIndex` `agents-md` and OpenCode `instructions` act on the root `AGENTS.md` and `.opencode/opencode.json`.
 
@@ -669,9 +688,9 @@ First run `node .seh/scripts/workspace.cjs projects .`. On failure: say what it 
 
 Then **one change at a time**, as in **Later run**. With files in the projects: a parameter change first asks which project (skip the question when the user named it). Shared values are not per project: role models and `agents.brainstorm.model` are written to every config. A tracker change runs `meta` with `--project <name>`. A change of `packsIgnored` or of a project's frameworks reruns **Root generation** for rules.
 
-- **Add a project**: when the user asks. If the root holds git repositories that the registry does not list, name them in one line; do not nag. Check the entry (**Detection** step 4), write the registry, then step 1 above, and update the project table in the root `AGENTS.md`.
+- **Add a project**: when the user asks. If the root holds git repositories that the registry does not list, name them in one line; do not nag. Check the entry (**Detection** step 4), write the registry, then step 1 above, and update the project table in the root `AGENTS.md` (`.seh/scripts/assemble agents workspace --section` prints it).
 - **Remove a project**: confirm, drop it from `seh.workspace.json`, run **Root generation** (its rules, pointer rules and lessons go away) and update the project table. Leave every file in its repository. The last project cannot be removed; to end the workspace use `seh uninstall` (only `/{{prefix}}moveit`, returning it to the project, removes it).
-- Besides the seh-managed rules section and completing an **Interrupted setup** (step 7), updating the project table is the only edit of an existing `AGENTS.md`: show the changed `## Workspace` section and write it after acceptance.
+- Besides the seh-managed rules section and completing an **Interrupted setup** (step 7), updating the project table is the only edit of an existing `AGENTS.md`: take the changed section from `.seh/scripts/assemble agents workspace --section`, show it and write it after acceptance.
 
 ### Separate seh repo
 
@@ -786,8 +805,8 @@ Keep the `agents.artifactsGit` that **Set up** wrote there. Start from `.seh/ref
 **4. Generation and agents files.**
 
 1. **Root generation**, once, after the last project file. Only after it succeeded write `seh.generatedFrom` (= the trimmed `.seh/VERSION`) and `seh.generatedPrefix` into the shared file, so an interrupted setup stays visible. No project file holds `seh.*` or a model.
-2. **Root `AGENTS.md` / `CLAUDE.md`** as in **Workspace** → **First run**; the `{{projects}}` rows are `| name | directory | artifacts dir |`.
-3. **Each project's `AGENTS.md`**, written to its artifacts dir. Merge input: an `AGENTS.md` already there, then the seh template, then `AGENTS.project.md` with `{{name}}`, `{{dir}}` and `{{artifacts}}` replaced. The project's own `AGENTS.md` / `CLAUDE.md` is read so that nothing contradicts it, never copied in and never changed; name a contradiction to the user. Create no `CLAUDE.md` in the artifacts dir or the project.
+2. **Root `AGENTS.md` / `CLAUDE.md`** as in **Workspace** → **First run** (the script adds the artifacts dir column).
+3. **Each project's `AGENTS.md`**, written to its artifacts dir. Merge input: an `AGENTS.md` already there, then the seh parts from `.seh/scripts/assemble agents project <name> [--body <merged file>]`. The project's own `AGENTS.md` / `CLAUDE.md` is read so that nothing contradicts it, never copied in and never changed; name a contradiction to the user. Create no `CLAUDE.md` in the artifacts dir or the project.
 
 **5. Team tracker** (below).
 
@@ -838,7 +857,7 @@ A project whose tracker came from an **Old full config** gets no choice here: on
 As in **Root generation** above, with these differences:
 
 - **`seh.*` and models**: `seh.generatedFrom` and `seh.generatedPrefix` are read from and written to the shared file only, after a successful generation; the old prefix is that value and those of **Old full config** files. Role models come from the shared file under the root local file, so a blocked project does not matter. Take the `packsIgnored` of a project with a declined or pending **Old full config** from that file.
-- **Pointer rules** on **every** row of `hosts.json`, whatever its `projectPointer` says: Claude Code does not load the artifacts `AGENTS.md` by itself either. Also replace `{{artifacts}}` with the artifacts dir relative to the root. Frontmatter by `rulesExt` as for packs; on OpenCode the `instructions` glob covers the files.
+- **Pointer rules** on **every** row of `hosts.json`, whatever its `projectPointer` says: Claude Code does not load the artifacts `AGENTS.md` by itself either. `assemble rules workspace` does this when the registry has `artifacts`; on OpenCode the `instructions` glob covers the files.
 - **Rule packs** are detected in, and scoped to, the project directory. Do not ask the docs directory exclusion question: no seh file is in the project's docs, and its generator config is not touched.
 - **Lesson rules**: `lessons-render` reads the lessons from the artifacts dirs and scopes them to the project directories.
 - **Mirrored project rules**: run `.seh/scripts/rules-mirror` in the root, after the `seh-*` rules and `lessons-render` and before the seh-managed `AGENTS.md` section. It writes the `mirror-*` rules from the projects’ own rule files and removes those without a source, so a removed project loses its mirrors. Only this script writes them.
