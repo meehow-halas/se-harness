@@ -231,6 +231,100 @@ describe("gate run", () => {
   }));
 });
 
+// A gate call made from inside the command of another gate.
+const call = (script, ...args) => `sh ${path.join(__dirname, script)} ${args.map((a) => `'${a}'`).join(" ")}`;
+const innerRun = (s, id, command) => call("gate", "run", s.task, id, "--command", command);
+const REFUSED = /^BLOCKED: this call runs inside another gate command \(process \d+ holds the gate lock\) — run the inner check directly, without a gate$/m;
+const NESTED = { agents: { gates: { timeLimit: 20 } } };
+const TWO = ["- G1 command: outer", "- G2 command: inner"];
+
+describe("nested gate calls", () => {
+  test("nested: an inner gate run is refused at once and the outer result follows its exit code", inTask(TWO, NESTED)((s, out) => {
+    const inner = innerRun(s, "G2", counted(out));
+    const started = Date.now();
+    assertOk(s.cmd("G1", `${inner} > ${out}/said; true`), { gate: "G1 command met" });
+    assert.match(read(`${out}/said`), REFUSED);
+    assert.match(read(`${out}/said`), /process \d+/);
+    assert.equal(s.state("G2"), "open");
+    assertBlocked(s.cmd("G1", inner), /G1 is red \(exit 1\)/);
+    assert.ok(Date.now() - started < 15000);
+    assert.equal(runs(out), 0);
+    assert.equal(fs.existsSync(path.join(out, LOCK)), false);
+  }));
+
+  test("nested: the refusal names the holder and leaves it the lock", inTask(TWO, NESTED)((s, out) => {
+    const command = `cat ${out}/${LOCK} > ${out}/before; ${innerRun(s, "G2", "true")} > ${out}/said; cat ${out}/${LOCK} > ${out}/after`;
+    assertOk(s.cmd("G1", command));
+    assert.equal(read(`${out}/after`), read(`${out}/before`));
+    assert.ok(read(`${out}/said`).includes(`(process ${read(`${out}/before`)} holds the gate lock)`), read(`${out}/said`));
+  }));
+
+  test("nested: a gate with its own temp directory runs, and a third level under the first lock is refused", inTask(
+    [...TWO, "- G3 command: third"],
+    NESTED
+  )((s, out) => {
+    const own = path.join(out, "own");
+    fs.mkdirSync(own);
+    const third = `TMPDIR=${out} ${innerRun(s, "G3", counted(out))} > ${out}/said; true`;
+    writeFile(out, "third.sh", third);
+    assertOk(s.cmd("G1", `TMPDIR=${own} ${innerRun(s, "G2", `sh ${out}/third.sh`)}`), { gate: "G1 command met" });
+    assert.equal(s.state("G2"), "met");
+    assert.equal(s.state("G3"), "open");
+    assert.match(read(`${out}/said`), REFUSED);
+    assert.equal(runs(out), 0);
+  }));
+
+  test("nested: a listed holder that has ended does not refuse a live lock; a dead lock is taken over", inTask(null, {
+    agents: { gates: { timeLimit: 0.4 } },
+  })((s, out) => {
+    const dead = spawnSync("sh", ["-c", "echo $$"], { encoding: "utf8" }).stdout.trim();
+    s.env = { ...s.env, SEH_GATE_PIDS: dead };
+    writeFile(out, LOCK, String(process.pid));
+    assertBlocked(s.cmd("G1", "true"), /did not finish in 2 s/);
+    // The marked holder itself is gone: its lock is free to take.
+    writeFile(out, LOCK, dead);
+    assertOk(s.cmd("G1", "true"));
+  }));
+
+  // A red base and a red gate G1, so that set-status --pre-existing takes the lock.
+  const proving = (run) => () =>
+    withOutside((out) =>
+      withTempDir((cwd) => {
+        const s = setup(cwd, "file", { agents: NESTED.agents });
+        writeFile(cwd, "failing", "alpha-fail\n");
+        commit(cwd, "red base");
+        writeFile(cwd, s.spec, `${s.specText("queued")}\n## Gates\n\n- G1 command: a\n- G2 command: b\n`);
+        assertOk(s.run(["in progress"]));
+        s.log(PHASES, closeOut());
+        s.env = { ...s.env, TMPDIR: out };
+        const red = `if [ -f ${out}/nest ]; then sh ${out}/nest; fi; cat failing; exit 7`;
+        assertBlocked(s.gate(cwd, "G1", red), /G1 is red/);
+        assertOk(s.gate(cwd, "G2", "true"));
+        run(s, out, cwd);
+      })
+    );
+  const prove = (s) => call("set-status", s.task, "implemented", "--pre-existing", "alpha-fail");
+  const untouched = (s, cwd) => [s.status(), s.receipt().gates, git(cwd, ["worktree", "list"]).stdout];
+
+  test("nested: set-status --pre-existing inside a gate is refused and changes nothing", proving((s, out, cwd) => {
+    const [status, gates, trees] = untouched(s, cwd);
+    assertOk(s.gate(cwd, "G2", `${prove(s)} > ${out}/said; true`));
+    assert.match(read(`${out}/said`), REFUSED);
+    assert.equal(s.status(), status);
+    assert.deepEqual(s.receipt().gates.G1, gates.G1);
+    assert.equal(git(cwd, ["worktree", "list"]).stdout, trees);
+  }));
+
+  test("nested: gate run and set-status inside set-status --pre-existing are refused", proving((s, out, cwd) => {
+    const inner = `${call("gate", "run", s.task, "G2", "--command", "echo inner")} >> ${out}/said`;
+    writeFile(out, "nest", `${inner}; ${prove(s)} >> ${out}/said; true\n`);
+    assertOk(s.run(["implemented", "--pre-existing", "alpha-fail"]), { gates: "G1 pre-existing, G2 met" });
+    const said = read(`${out}/said`).split("\n").filter(Boolean);
+    assert.equal(said.length, 2, said.join("\n"));
+    said.forEach((line) => assert.match(line, REFUSED));
+  }));
+});
+
 describe("set-status and the gates", () => {
   const THREE = ["- G1 command: one", "- G2 command: two", "- G3 source: tile, https://figma.test/d/x?node-id=1-2"];
 

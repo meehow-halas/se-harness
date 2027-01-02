@@ -8,6 +8,7 @@
 # and agents.gates.always. Results go into the task's receipt in
 # .seh/local/receipts/. run holds a machine-wide lock and ends the command and
 # its process group at agents.gates.timeLimit (seconds, default 180).
+# A call that needs the lock from inside a command of its holder is BLOCKED.
 # Invoked as .seh/scripts/gate after seh install.
 
 . "$(dirname "$0")/lib.sh"
