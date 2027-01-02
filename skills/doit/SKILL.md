@@ -60,6 +60,8 @@ Before `start-task` of a task with a target, run `.seh/scripts/pr-state <task> -
 
 Need an existing spec **and** prompt, each in its store. Spec, prompt, log and status each live in one store (never mirror): files if `agents.tracker` is absent or the task is unbound; for a bound task (`tracker:` in its local spec, or basename = key) the Jira / ADO item (`agents.tracker.kind`) for each action ON in `agents.tracker.write`, the repo files (status: spec frontmatter, `agents.statuses`) for each action OFF. Read with `jira get` / `ado get <basename>` for a bound task (the key only when no local spec holds it), else the files. A key that a local spec holds in `tracker:` means that task: use its basename for files, `start-task` and the agents. The skill writes nothing to the tracker itself; the agents write, and move local content of a bound task at their first step (see the agent file). A `status:` line still in a bound task's local spec while `status` is ON has not moved yet: it is the task's status (compare with `agents.statuses`) until an agent moves it. **Files in a worktree:** when `.git/seh-worktrees/<task>` exists, `start-task` has moved the uncommitted task files into that worktree. Read them there, not from the launch checkout (an empty `docs/prompt/` there is expected in that case).
 
+**Task name.** A tracker key the user named goes through `.seh/scripts/task-name <key>` (with a target `--target <branch>`) before anything else: the `basename:` it prints names the task's files and is what `pr-state` and `start-task` take. No `basename:` line: no task holds the key yet, so no `pr-state` and no `start-task`; stop as for a task with no spec, naming the key.
+
 **Local task branch.** A key with no spec (neither in a task worktree nor in the launch checkout), git enabled, and spec or status kept in repo files (files tracker, or `spec` or `status` OFF): the work may exist only on a local branch (`push` or `pr` off). Run `.seh/scripts/pr-state <task>` (with a launch target add `--target <branch>`) before treating the spec as missing. A pull request into any base counts; apply **PR into another branch** (*Target branch*) first. `state: open` or `merged` → `BLOCKED: <task> already has a pull request — <url>`. `local_branch: <name>` → with `worktree` on, run `.seh/scripts/start-task <task>` (with a target `--target <branch>`) and, when it prints that `branch:`, read the task from its `worktree:`; otherwise (`worktree` off, or another branch) `BLOCKED: <task> has work on local branch <name> — check it out and rerun`. Neither → the spec is missing.
 
 - User named one or more basenames or issue keys → those tasks, in that order.
@@ -77,10 +79,12 @@ If spec or prompt is missing:
 BLOCKED: spec and prompt are missing — run /{{prefix}}planit or /{{prefix}}runit
 ```
 
-Read status where it lives. Compare to `agents.tracker.statuses` (bound task with `status` ON) or `agents.statuses` (otherwise). If status is already the configured `implemented`, `in review`, or `done` string:
+Read status where it lives. Compare to `agents.tracker.statuses` (bound task with `status` ON) or `agents.statuses` (otherwise). **Change round.** The status is the configured `implemented` or `in review` string and the log has an **open change**: its newest `spec change:` row (Architect) or `ux change:` row (Designer) is later than the newest `implementer` / `implemented` entry and than the newest Reviewer report. This is not a re-implementation: continue, and the Implementer builds only that change (**Change round** in the Implementer file).
+
+Status is `done`, or `implemented` / `in review` with no open change:
 
 ```text
-BLOCKED: task is already implemented, in review, or done — use /{{prefix}}checkit for review or update; do not re-implement
+BLOCKED: task is already implemented, in review, or done — use /{{prefix}}checkit for review or update, /{{prefix}}planit <task> to report a correction; do not re-implement
 ```
 
 A basename/key in `depends` that does not pass the **`depends` gate** in the Implementer file is a stop **for that task** (Implementer also enforces this). Do not work around it. Continue the other named tasks.
@@ -125,7 +129,8 @@ Report per task:
 
 - the task key, its `worktree:` (git and `worktree` enabled only), and the status read from its store after the run: `implemented`, or unchanged with a `null` tracker map (or that task’s `BLOCKED:` / `Q<n>`);
 - Consultant verdict per phase;
-- **Open items**: each open item from the Implementer's **Close-out** with its category (`decision Q<n>`, `environment`, `deferred`, `pre-existing`) and its evidence, as the Implementer logged it (`open:` items). None → say "none". An item without a category or evidence is shown as it is, marked "no category" or "no evidence": the Reviewer turns it into ❌;
+- **Gates**: each gate with its id, kind and state (`.seh/scripts/gate list <task>`; `.seh/references/orchestration.md` R13, **Reports**);
+- **Open items**: each open item from the Implementer's **Close-out** with its category (`decision Q<n>`, `environment`, `deferred`, `pre-existing`) and its evidence, as the Implementer logged it (`open:` items). None → say "none". A failure proven on the base is one of these items: show its failing tests. An item without a category or evidence is shown as it is, marked "no category" or "no evidence": the Reviewer turns it into ❌;
 - **Handed off**: work left to another role on purpose (the change record to the Reviewer). Not an open item;
 - the Implementer's `/{{prefix}}learnthelesson` offer for a new verification method, when it made one.
 

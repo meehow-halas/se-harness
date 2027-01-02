@@ -1,11 +1,15 @@
 # Shared helpers for seh git/gh allowlist scripts. Sourced, not invoked.
 # Reads harness.config.json at the consuming project's git root, not inside the seh package.
-# Keys a user may override locally are read through config.cjs.
+# Keys a user may override locally are read through config.cjs. In a workspace
+# with artifacts every value comes from config.cjs, composed once per run.
 
 set -eu
 
 SEH_LIB_DIR=$(CDPATH= cd -- "$(dirname "$0")" && pwd)
 SEH_CONFIG_TAB=$(printf '\t')
+# The composed config of this run. unset, not an empty assignment: a value from
+# the environment would stay exported to git, other scripts and the tests.
+unset SEH_CONFIG_JSON SEH_CONFIG_LOADED
 
 blocked() {
   printf 'BLOCKED: %s — %s\n' "$1" "$2"
@@ -32,8 +36,8 @@ require_git() {
   if ! command -v git >/dev/null 2>&1; then
     blocked "git is not available" "install git and retry this script"
   fi
-  if ! git rev-parse --is-inside-work-tree >/dev/null 2>&1; then
-    blocked "this directory is not a git repository" "run the script from the project repository"
+  if ! git rev-parse --is-inside-work-tree >/dev/null 2>&1 || ! has_own_repo; then
+    blocked "this directory is not a git repository" "run the script from the project repository; a project without git has an empty agents.baseBranch"
   fi
 }
 
@@ -41,29 +45,84 @@ repo_root() {
   git rev-parse --show-toplevel
 }
 
-# Project root: the git toplevel when there is a repo, else the current
-# directory. Lets the scripts read harness.config.json when git is disabled.
+# Project root: the directory of a workspace project without a repo, else the git
+# toplevel when there is a repo, else the current directory. Lets the scripts read harness.config.json when git is disabled.
+# In a workspace with artifacts, a directory outside the project repos belongs
+# to that root, also when a repo around it holds both.
 project_root() {
-  if _pr=$(git rev-parse --show-toplevel 2>/dev/null) && [ -n "$_pr" ]; then
+  _pr=$(git rev-parse --show-toplevel 2>/dev/null) || _pr=
+  if _pws=$(seh_find_workspace); then
+    _pp=$(seh_plain_project "$_pws" "$_pr")
+    if [ -n "$_pp" ]; then
+      printf '%s\n' "$_pp"
+      return 0
+    fi
+  fi
+  _pw=$(pwd -P)
+  while [ -n "$_pw" ] && [ "$_pw" != "$_pr" ]; do
+    if [ -f "$_pw/seh.workspace.json" ] && seh_has_artifacts "$_pw"; then
+      printf '%s\n' "$_pw"
+      return 0
+    fi
+    _pw=${_pw%/*}
+  done
+  if [ -n "$_pr" ]; then
     printf '%s\n' "$_pr"
     return 0
   fi
   pwd
 }
 
+# Directory of the registered project without a repo of its own that holds the
+# current directory, or nothing. $1: workspace root, $2: git toplevel or empty.
+# A repo below the root answers for itself, without asking the registry.
+seh_plain_project() {
+  case $2 in
+    "$1"/*) return 0 ;;
+  esac
+  _pd=$(pwd -P)
+  if [ "$_pd" = "$1" ] || ! command -v node >/dev/null 2>&1; then
+    return 0
+  fi
+  # A broken registry is reported by the scripts that select a project.
+  node "$SEH_LIB_DIR/workspace.cjs" at "$1" "$_pd" 2>/dev/null || true
+}
+
+# Exit 0 when the project acted in is the top level of its own git repo: else git
+# would act on a repo around it, such as the seh repo of the root.
+has_own_repo() {
+  _own=$(git rev-parse --show-toplevel 2>/dev/null) && [ "$_own" = "$(project_root)" ]
+}
+
+# Exit 0 when the registry in directory $1 has the artifacts key. Without node
+# a text match will do: reading the registry then BLOCKs for want of node.
+seh_has_artifacts() {
+  if command -v node >/dev/null 2>&1; then
+    node -e '
+var d;
+try { d = JSON.parse(require("fs").readFileSync(process.argv[1], "utf8")); } catch (e) { process.exit(1); }
+process.exit(d && typeof d === "object" && "artifacts" in d ? 0 : 1);
+' "$1/seh.workspace.json"
+    return $?
+  fi
+  grep -q '"artifacts"[[:space:]]*:' "$1/seh.workspace.json"
+}
+
 # Print the workspace root of the current directory: the nearest directory,
-# itself included, that holds seh.workspace.json and is not a git repo.
+# itself included, that holds seh.workspace.json, whether or not it is a git repo.
 seh_find_workspace() {
   _d=$(pwd -P)
   while :; do
-    if [ -f "$_d/seh.workspace.json" ] && [ ! -e "$_d/.git" ]; then
+    if [ -f "$_d/seh.workspace.json" ]; then
       printf '%s\n' "$_d"
       return 0
     fi
     if [ "$_d" = "/" ] || [ -z "$_d" ]; then
       return 1
     fi
-    _d=$(dirname "$_d")
+    # No process per level: the scripts take this walk many times in one run.
+    _d=${_d%/*}
+    _d=${_d:-/}
   done
 }
 
@@ -113,7 +172,8 @@ sync_launch_files() {
   _launch=$1
   _wt=$2
   _task=$3
-  if [ "$_launch" = "$_wt" ]; then
+  # With artifacts nothing of seh is copied or linked into a project worktree.
+  if [ "$_launch" = "$_wt" ] || artifacts_apart; then
     return 0
   fi
   for _rel in \
@@ -287,17 +347,44 @@ next_task_branch() {
   done
 }
 
-config_path() {
-  printf '%s/harness.config.json\n' "$(project_root)"
+# Directory of the seh files (config, task files, changelog) of the project acted
+# in: project_root, except in a workspace with artifacts.
+artifacts_dir() {
+  _ad=$(project_root)
+  if command -v node >/dev/null 2>&1 && _aws=$(seh_find_workspace) && seh_has_artifacts "$_aws" &&
+    _ahome=$(node "$SEH_LIB_DIR/config.cjs" home "$_ad"); then
+    _ad=$_ahome
+  fi
+  printf '%s\n' "$_ad"
 }
 
-# BLOCKED when a local config file is invalid, or cannot be read for want of
-# node. Must not be called from command substitution.
+# Exit 0 when the seh files are not in the project repo.
+artifacts_apart() {
+  [ "$(artifacts_dir)" != "$(project_root)" ]
+}
+
+# The config file of the project acted in. With artifacts it is only one of the
+# layers: check that it exists and name it, do not read values from it.
+config_path() {
+  _cpd=$(artifacts_dir)
+  if [ "$_cpd" = "$(project_root)" ]; then
+    printf '%s/harness.config.json\n' "$_cpd"
+  else
+    printf '%s/harness.config.project.json\n' "$_cpd"
+  fi
+}
+
+# BLOCKED when a config file is invalid, or cannot be read for want of node. In a
+# workspace with artifacts it keeps the composed config in SEH_CONFIG_JSON, also
+# when a layer is missing: BLOCKED. Must not be called from command substitution.
 require_local_config() {
-  if [ ! -f "$(config_path)" ]; then
+  if [ -n "${SEH_CONFIG_LOADED-}" ]; then
     return 0
   fi
   if ! command -v node >/dev/null 2>&1; then
+    if [ ! -f "$(config_path)" ]; then
+      return 0
+    fi
     if [ -f "$(project_root)/harness.config.local.json" ] ||
       { _ws=$(seh_find_workspace) && [ -f "$_ws/harness.config.local.json" ]; }; then
       blocked "node is required to read harness.config.local.json" "install node, then retry"
@@ -307,10 +394,25 @@ require_local_config() {
   _lrc=0
   _lout=$(node "$SEH_LIB_DIR/config.cjs" check "$(project_root)") || _lrc=$?
   case $_lrc in
-    0) return 0 ;;
+    0)
+      SEH_CONFIG_JSON=$_lout
+      SEH_CONFIG_LOADED=1
+      return 0
+      ;;
     2) blocked "${_lout%%"$SEH_CONFIG_TAB"*}" "${_lout#*"$SEH_CONFIG_TAB"}" ;;
-    *) blocked "could not read the local config" "check the node error above" ;;
+    *) blocked "could not read the config" "check the node error above" ;;
   esac
+}
+
+# Print the composed config of a workspace with artifacts, nothing elsewhere.
+# Composes when require_local_config has not: the same answer, only slower.
+seh_composed() {
+  if [ -z "${SEH_CONFIG_LOADED-}" ] && command -v node >/dev/null 2>&1; then
+    _scj=$(node "$SEH_LIB_DIR/config.cjs" check "$(project_root)") || return 1
+    printf '%s' "$_scj"
+    return 0
+  fi
+  printf '%s' "${SEH_CONFIG_JSON-}"
 }
 
 # Print agents.commitTrailer (one trailer line, e.g. "Co-Authored-By: Name <mail>")
@@ -321,8 +423,10 @@ read_commit_trailer() {
     return 0
   fi
   if command -v node >/dev/null 2>&1; then
-    node -e '
-var c = require(process.argv[1]).load(process.argv[2]).config;
+    _json=$(seh_composed) || return 0
+    SEH_CONFIG_JSON="$_json" node -e '
+var j = process.env.SEH_CONFIG_JSON;
+var c = j ? JSON.parse(j) : require(process.argv[1]).load(process.argv[2]).config;
 var t = c && c.agents && c.agents.commitTrailer;
 if (typeof t === "string" && t.trim()) process.stdout.write(t.trim());
 ' "$SEH_LIB_DIR/config.cjs" "$(project_root)" || true
@@ -345,10 +449,11 @@ if isinstance(t, str) and t.strip():
 _extract_base_branch() {
   _cfg=$1
   if command -v node >/dev/null 2>&1; then
-    node -e '
+    _json=$(seh_composed) || return 2
+    SEH_CONFIG_JSON="$_json" node -e '
 var fs = require("fs");
 var c;
-try { c = JSON.parse(fs.readFileSync(process.argv[1], "utf8")); } catch (e) { process.exit(2); }
+try { c = JSON.parse(process.env.SEH_CONFIG_JSON || fs.readFileSync(process.argv[1], "utf8")); } catch (e) { process.exit(2); }
 var a = c && c.agents;
 if (!a || typeof a !== "object" || !("baseBranch" in a)) process.exit(3);
 var b = a.baseBranch;
@@ -397,10 +502,11 @@ read_report_change() {
   if ! command -v node >/dev/null 2>&1; then
     return 2
   fi
-  node -e '
+  _json=$(seh_composed) || return 2
+  SEH_CONFIG_JSON="$_json" node -e '
 var fs = require("fs");
 var c;
-try { c = JSON.parse(fs.readFileSync(process.argv[1], "utf8")); } catch (e) { process.exit(2); }
+try { c = JSON.parse(process.env.SEH_CONFIG_JSON || fs.readFileSync(process.argv[1], "utf8")); } catch (e) { process.exit(2); }
 var a = c && c.agents;
 if (!a || typeof a !== "object" || !("reportChange" in a)) { process.stdout.write("true"); process.exit(0); }
 var v = a.reportChange;
@@ -432,16 +538,17 @@ git_gate() {
 # The operations form a chain: one is enabled only when it and every operation
 # before it are true. Must not be called from command substitution.
 git_op_enabled() {
+  require_local_config
   _cfg=$(config_path)
   if [ ! -f "$_cfg" ]; then
     return 0
   fi
-  require_local_config
   _orc=0
   if command -v node >/dev/null 2>&1; then
-    node -e '
+    SEH_CONFIG_JSON="${SEH_CONFIG_JSON-}" node -e '
+var j = process.env.SEH_CONFIG_JSON;
 var c;
-try { c = require(process.argv[1]).load(process.argv[2]).config; } catch (e) { process.exit(0); }
+try { c = j ? JSON.parse(j) : require(process.argv[1]).load(process.argv[2]).config; } catch (e) { process.exit(0); }
 var a = c && c.agents;
 if (!a || typeof a !== "object" || !("git" in a)) process.exit(0);
 var g = a.git || {};
@@ -499,15 +606,16 @@ require_user_request() {
 # use_target replaces SEH_BASE_BRANCH). Must not be called from command substitution
 # (BLOCKED: has to print on the script's stdout).
 read_base_branch() {
+  require_local_config
   _cfg=$(config_path)
   if [ ! -f "$_cfg" ]; then
-    blocked "harness.config.json is missing" "run /{{prefix}}setit-se in this project"
+    blocked "harness.config.json is missing" "run /{{prefix}}setit in this project"
   fi
   SEH_BASE_BRANCH=
   _rc=0
   SEH_BASE_BRANCH=$(_extract_base_branch "$_cfg") || _rc=$?
   if [ "$_rc" -ne 0 ]; then
-    blocked "agents.baseBranch is missing from harness.config.json" "run /{{prefix}}setit-se and set the base git branch"
+    blocked "agents.baseBranch is missing from ${_cfg##*/}" "run /{{prefix}}setit and set the base git branch"
   fi
   if [ -z "$SEH_BASE_BRANCH" ]; then
     unchanged "git: disabled"
@@ -688,6 +796,6 @@ resolve_base_ref() {
     fi
   fi
   if [ "$SEH_REF" = "$1" ] && ! local_branch_exists "$1"; then
-    blocked "base branch $1 does not exist locally" "check out or fetch that branch, or set agents.baseBranch in /{{prefix}}setit-se"
+    blocked "base branch $1 does not exist locally" "check out or fetch that branch, or set agents.baseBranch in /{{prefix}}setit"
   fi
 }

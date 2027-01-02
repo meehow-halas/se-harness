@@ -6,6 +6,7 @@ const fs = require("fs");
 const path = require("path");
 
 const {
+  FAKE_CLOCK,
   assertBlocked,
   assertOk,
   git,
@@ -71,6 +72,7 @@ case "$2" in
       *) echo '[]' ;;
     esac ;;
   create) echo https://example.com/pr/1 ;;
+  view) echo '{"statusCheckRollup":[],"headRefOid":"abc","mergeable":"MERGEABLE","state":"OPEN"}' ;;
   merge) ;;
 esac
 `,
@@ -101,6 +103,7 @@ function fixture(
       GITHUB_TOKEN: "",
       GIT_SSH: "",
       GIT_SSH_COMMAND: "",
+      ...FAKE_CLOCK,
     };
     run({
       cwd,

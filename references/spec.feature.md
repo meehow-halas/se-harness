@@ -11,7 +11,7 @@ status: todo
 type: feature
 depends: []
 relates: []
-# tracker: Jira / ADO issue key or work item id of a task whose basename is not the key; empty when unbound or when the basename is the key.
+# tracker: Jira / ADO issue key or work item id of a task whose basename is not the key (every new tracker task: <KEY>-<slug>, AB-<id>-<slug>); empty when unbound or when the basename is the key.
 # A bound task with the tracker `status` action ON has no status: line (one left over is moved to the tracker once, then removed).
 # With the tracker `spec` action ON, a bound task's local spec is this frontmatter only, and exists only if basename differs from the key or the `status` action is OFF.
 tracker:
@@ -36,6 +36,16 @@ What, why, and for whom (2–5 sentences).
 ## Acceptance criteria
 
 -
+
+## Gates
+
+<!-- What has to be shown before the task passes: at most three. Rules: .seh/references/orchestration.md R13. Ids are never reused. -->
+<!-- command: what a command proves (the Implementer picks the command). -->
+<!-- source: an original to build from, with its exact links or files. -->
+<!-- human: only a person can judge it. -->
+<!-- Nothing to check: replace the lines with "- none — <reason>". -->
+
+- G1 command: <what a command has to prove>
 
 ## Architectural decisions
 

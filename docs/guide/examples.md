@@ -2,7 +2,7 @@
 
 What you can ask SE Harness to do, and what happens then. Simple runs come first. Each example gives the request, the steps in order, and why SE Harness does it that way.
 
-Contracts in full: [`docs/prd.md`](../prd.md). Setup and reference: [`README.md`](../../README.md).
+Setup and reference: [`README.md`](../../README.md).
 
 The examples assume every [git operation](setup.md#git-operations), [tracker write](trackers.md#write-actions) and the [change record](setup.md#change-record) are on. A step that is off is skipped unless you [ask for it](setup.md#on-your-request).
 
@@ -50,9 +50,9 @@ design the UX of a login screen with "remember me"
 
 *Answered by `/_designit`.*
 
-1. The Designer is enabled (`agents.designer.enabled` in `/_setit-se`). Otherwise: `BLOCKED: the Designer is disabled — enable it in /_setit-se`.
+1. The Designer is enabled (`agents.designer.enabled` in `/_setit`). Otherwise: `BLOCKED: the Designer is disabled — enable it in /_setit`.
 2. The Designer reads the project's UI code and design system and asks you one question at a time: flows, screens, states (loading, empty, error), copy, accessibility, components to reuse.
-3. It shows the whole file and writes `docs/designs/login-screen.design.md` (`status: draft`). The Critic then reviews it without the Designer's context and you see its report with the draft. After you accept it, the Designer applies or rejects the critique and sets `ready` (an open `must` keeps it `draft`). The tracker, the spec and git are not touched.
+3. It shows the whole file and writes `docs/designs/login-screen.design.md` (`status: draft`). The Critic then reviews it without the Designer's context and you see its report with the draft. After you accept it, the Designer applies or rejects the critique and sets `ready` (an open `must` keeps it `draft`). The tracker, the spec and code git are not touched.
 4. It suggests the next step without starting it:
 
 ```text
@@ -98,10 +98,10 @@ implement MT-01
 1. `/_doit` checks that `MT-01` has a spec and a prompt. If not: `BLOCKED: run /_planit MT-01 first`.
 2. It checks `depends`: every task this one depends on must already be `done`. Otherwise `MT-01` stops, because building on missing code would fail later.
 3. `start-task` creates the worktree and branch `MT-01` from the base branch. Your checkout stays as it is.
-4. The Implementer sets `in progress`, splits the work into 2–6 phases and builds them one by one, without stopping between phases. Only a question or a `BLOCKED:` line ends the run early (a project check failing on code the task did not touch is such a stop).
+4. The Implementer sets `in progress`, splits the work into 2–6 phases and builds them one by one, without stopping between phases. Only a question or a `BLOCKED:` line ends the run early. It runs only the narrow check of what it changed, never the whole suite, and at the end the command of each [gate](workflow.md#gates). A red check does not end the run by itself: the agent fixes it, or proves that it was already red on the base ([Red checks](workflow.md#red-checks)).
 5. After each phase the **Consultant** checks code quality on that phase only. Serious findings (`must-fix`) are fixed before the next phase. Smaller ones (`should-fix`) are applied too; one is skipped only when it contradicts the spec, concerns a file the task does not change, or reopens an Architect decision, with that reason and its evidence (a spec line or the file path) in the log. The Implementer first writes its phase plan to the log (`phases:`), and each Consultant verdict there names the fate of every finding.
-6. Before it finishes, the Implementer runs a [close-out](workflow.md#close-out): every requirement and acceptance criterion is met with evidence, or stays an open item with a category and the evidence that category needs: `decision Q<n>` (the question and the recorded answer), `environment` (the attempt with its real output), `deferred` (the spec line or PRD **Deferred** entry), `pre-existing` (the same check run on the base; the run then stops and tells you). "Can't run the app" without a try is not an open item; it is work still to do.
-7. At the end the status is `implemented`. No review, no commit, no PR yet. The report lists the open items with their category and evidence, and what was handed off to the Reviewer (the change record). `/_doit` suggests the review as the next step.
+6. Before it finishes, the Implementer runs a [close-out](workflow.md#close-out): every requirement and acceptance criterion is met with evidence, or stays an open item with a category and the evidence that category needs: `decision Q<n>` (the question and the recorded answer), `environment` (the attempt with its real output), `deferred` (the spec line or PRD **Deferred** entry), `pre-existing` (the same check run on the base; `interactive` asks whether to go on, `critical` and `autonomous` go on). "Can't run the app" without a try is not an open item; it is work still to do.
+7. At the end the status is `implemented`. No review, no code commit, no PR yet. The report lists the open items with their category and evidence, and what was handed off to the Reviewer (the change record). `/_doit` suggests the review as the next step.
 
 Why: implementation and review are different jobs. The Consultant judges *how* the code is written; the Reviewer later judges *whether it matches the spec* and challenges what the Implementer left open.
 
@@ -128,10 +128,10 @@ review MT-01
 *Answered by `/_checkit`.*
 
 1. The status must be `implemented` (or `in review` on a later round).
-2. The Reviewer sets `in review`, runs the project's tests and typecheck, and compares the code with the spec: each requirement and acceptance criterion, met or not. It also checks the Implementer's close-out: an open item without an allowed category or evidence, a phase of the logged plan without a Consultant verdict, a finding without a fate, or a `should-fix` skipped without an allowed reason or with false evidence. It probes a claim like "cannot run" itself before it accepts it.
+2. The Reviewer sets `in review`, reads the [gate](workflow.md#gates) results (it runs no tests of its own, only a gate that went stale), and compares the code with the spec: each requirement and acceptance criterion, met or not. It also checks the Implementer's close-out: an open item without an allowed category or evidence, a phase of the logged plan without a Consultant verdict, a finding without a fate, or a `should-fix` skipped without an allowed reason or with false evidence. It probes a claim like "cannot run" itself before it accepts it. A test that was already red on the base is not an ❌; a new failure next to it is.
 3. It reports ✅ (matches), ⚠️ (note, nothing to fix) and ❌ (misses the spec or fails the close-out check). Each close-out ❌ comes with its evidence, for example "says the app cannot run: `npm run dev` starts it".
 4. With ❌, the status goes back to `in progress`; ask for `MT-01` to be implemented again to fix those items only.
-5. With no ❌, interactive mode waits for your "accept". Then the Reviewer writes the final review to the log, sets `done`, adds a `CHANGELOG.md` line, commits, pushes and opens the PR, and removes the worktree.
+5. With no ❌, interactive mode waits for your "accept". Then the Reviewer writes the final review to the log, sets `done`, adds a `CHANGELOG.md` line, commits, pushes and opens the PR, and removes the worktree. (In a [separate seh repo](setup.md#separate-seh-repo), `done` comes after the PR.)
 6. You merge the PR on GitHub. The task is already `done` and needs nothing more from SE Harness.
 
 Why: the PR is opened only after you accept, so nothing reaches GitHub that you did not approve.
@@ -164,7 +164,7 @@ prepare tests for MT-01
 4. For a failed scenario it prints a ready request for a new bug (`/_runit`) and does not start it.
 5. When the spec changes, ask to update the tests: new scenarios are added, changed ones marked to test again, and no result is deleted.
 
-No git, no tracker write, no status change. The file stays in your project folder; committing it is up to you.
+No git, no tracker write, no status change. The file stays in your project folder; committing it is up to you. In a [separate seh repo](setup.md#separate-seh-repo) the file is in `projects/<name>/`.
 
 ## 2. One task from start to PR
 
@@ -227,7 +227,7 @@ new bug: exporting an empty report crashes, it should download an empty file
 1. The Architect writes a `type: bug` spec with steps to reproduce, expected and actual behaviour and environment.
 2. The Implementer reproduces the bug before changing code: a test that fails with the reported symptom when the project has tests, otherwise other evidence. The log gets `repro:` entries with the root cause.
 3. If it cannot be reproduced: `interactive` asks for data or your consent to a fix based on a hypothesis, `critical` asks once and stops, `autonomous` fixes only when the code shows the cause and is `BLOCKED` otherwise.
-4. The Reviewer checks the evidence and runs the reproducing test.
+4. The Reviewer checks the evidence and the gate result that holds the reproducing test.
 
 Why: a fix for a bug nobody reproduced can look right and change nothing.
 
@@ -320,9 +320,11 @@ ship MT-01, MT-02 and MT-03, don't ask me
    - `MT-02` waiting for `MT-01`;
    - finished tasks will be **merged into the base branch**.
 3. After your yes it starts one session for `MT-01` and one for `MT-03`. Each runs `/_runit` in `autonomous` mode with auto-merge.
-4. In each session the Reviewer opens the PR and merges it itself.
-   - If the base branch moved and the PR conflicts (often just `CHANGELOG.md`), it merges the base in, resolves the conflict, runs the project's tests and docs checks, and tries again, up to 3 times.
-   - A failing check after resolving stops that task with `BLOCKED`: nothing broken is merged.
+4. In each session the Reviewer opens the PR, waits for its checks, and merges it itself.
+   - A red check, or checks still unfinished at the [time limit](setup.md#git-operations), leave the PR open with `BLOCKED`; tasks that depend on it are not started.
+   - If the base branch moved and the PR conflicts (often just `CHANGELOG.md`), it merges the base in, resolves the conflict, runs the stale gates again, and tries again, up to 3 times.
+   - A failing check after resolving is fixed, or after three attempts stops that task with `BLOCKED`: nothing broken is merged.
+   - A task with a failure that is also on the base is not merged: its PR stays open for you, and tasks that depend on it are not started.
 5. When `MT-01` is merged, `MT-02` starts. Its worktree is cut from the updated base, so it already contains `MT-01`'s code.
 6. At the end `/_shipit` writes a run report to `docs/run-reports/<date>-shipit.md`. It holds what was merged, what stopped and why, the decisions agents took, open warnings, and the next steps for you. It shows a short table in chat and asks nothing.
 
@@ -423,15 +425,16 @@ Every stop is one line, `BLOCKED: <what> — <what to do>`. Common ones:
 | `MT-01 has a PR into <other>, not into <branch> — …` | The task's PR goes into another branch | Ask again naming `<other>`, or bring the code into `<branch>` yourself |
 | `task is already done — the PR is opened` | Nothing left to do for this task | Merge the PR (resolve its conflict first if it has one) |
 | `MT-01 is done but its PR is not merged` (`/_shipit`) | `/_shipit` does not merge PRs it did not open in this run | Merge it, then ask to ship again |
-| `project checks fail after merging …` | Auto-merge found red tests after a conflict | Fix the branch in its worktree, merge the PR |
-| `/_shipit needs worktree, commit, push and pr enabled — …` | A [git operation](setup.md#git-operations) is off | Turn all four on in setup (`/_setit-se`), or use `/_runit` |
-| `tracker config predates 2.0 — run /_setit-se` | A 1.x tracker config | Run setup; it [migrates](trackers.md#upgrading-from-1x) the config |
-| `the Designer is disabled — enable it in /_setit-se` | `/_designit` needs the Designer | Turn the Designer on in setup (`/_setit-se`) |
+| `project checks fail after merging …` | Checks still red after a conflict was resolved and three attempts | Fix the branch in its worktree, merge the PR |
+| `checks failed on <PR>: …` or `checks of <PR> not finished after …` | `/_shipit` does not merge over red or unfinished [checks](setup.md#git-operations) | Fix the branch or rerun the checks on GitHub, then merge the PR or ask for the review again |
+| `/_shipit needs worktree, commit, push and pr enabled — …` | A [git operation](setup.md#git-operations) is off | Turn all four on in setup (`/_setit`), or use `/_runit` |
+| `tracker config predates 2.0 — run /_setit` | A 1.x tracker config | Run setup; it [migrates](trackers.md#upgrading-from-1x) the config |
+| `the Designer is disabled — enable it in /_setit` | `/_designit` needs the Designer | Turn the Designer on in setup (`/_setit`) |
 | `design … is draft — finish it in /_designit or rerun interactive` | Critical mode got a design file still in `draft` | Finish the design, or ask again in interactive mode |
 | `MT-01 already has a spec — run /_planit MT-01 <design path> …` | `/_runit` got a design file for a task whose spec was not built from it | Ask for the spec to be rebuilt from the design, then ask for the run again |
 | `conventions file write did not persist for docs/designs/ux-conventions.md` | `/_designit` "learn conventions" could not save the file (checked after a retry) | Check the folder is writable, ask again |
 | `<KEY> has no spec (the task description with acceptance criteria) here — …` | `/_testit` has nothing to build tests from | Write the spec (`/_planit`), or ask a developer for the version of the project that contains it |
 | `project is ambiguous — name it as <project>/<key> or by name (…)` | In a workspace, `autonomous` could not tell which project you mean | Name the project |
-| `generated files do not match the installed templates` | The SE Harness package was updated but the project was not | Ask for setup again (`/_setit-se`) |
+| `generated files do not match the installed templates` | The SE Harness package was updated but the project was not | Ask for setup again (`/_setit`) |
 
 A question (`Q<n>`) pauses its own task, not the others: answer it in that session and that task continues.

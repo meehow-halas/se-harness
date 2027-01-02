@@ -302,3 +302,36 @@ describe("pr-state --target", () => {
     });
   });
 });
+
+test("--delivered answers several tasks from one PR list", () => {
+  const T = require("../test/helpers");
+  withTempDir((cwd) => {
+    initGitRepo(cwd, { baseBranch: T.BASE });
+    git(cwd, ["checkout", "-q", "-b", "ABC-1"]);
+    git(cwd, ["commit", "-q", "--allow-empty", "-m", "work"]);
+    const head = T.revParse(cwd, "HEAD");
+    git(cwd, ["checkout", "-q", T.BASE]);
+    const merged = (over) =>
+      pr({ state: "MERGED", baseRefName: T.BASE, mergedAt: "2026-02-02T00:00:00Z", mergeCommit: { oid: head }, ...over });
+    const { env, logFile } = withGh(cwd, {
+      prs: [
+        merged({ headRefOid: head }),
+        merged({ headRefName: "ABC-2", baseRefName: T.TARGET, mergeCommit: { oid: "0".repeat(40) } }),
+        merged({ headRefName: "ABC-3", baseRefName: "collect/early", mergeCommit: { oid: "0".repeat(40) } }),
+        merged({ headRefName: T.TARGET, mergedAt: "2026-02-03T00:00:00Z" }),
+        merged({ headRefName: "collect/early", mergedAt: "2026-02-01T00:00:00Z" }),
+      ],
+    });
+    const result = runScript("pr-state", ["ABC-1", "ABC-2", "ABC-3", "ABC-4", "--delivered"], { cwd, env });
+    assert.equal(result.status, 0, result.stdout);
+    const blocks = result.stdout.trim().split(/\n(?=task: )/).slice(1);
+    const field = (i, name) => (new RegExp(`^${name}: (.*)$`, "m").exec(blocks[i]) || [])[1];
+    assert.equal(blocks.length, 4, result.stdout);
+    assert.deepEqual([field(0, "delivered"), field(0, "base_merged")], ["yes", undefined]);
+    assert.deepEqual([field(1, "base"), field(1, "base_merged"), field(1, "delivered")], [T.TARGET, "yes", "no"]);
+    // Merged into the base before the task reached that branch.
+    assert.equal(field(2, "base_merged"), "no");
+    assert.equal(field(3, "state"), "none");
+    assert.equal(argvLogArgv(logFile).length, 1);
+  });
+});

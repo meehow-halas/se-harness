@@ -1127,7 +1127,7 @@ describe("ado", () => {
               ...VERBS.map(([, argv]) => [...argv(file), "--user-request", "w"]),
             ];
             for (const args of calls) {
-              assertBlocked(runAdo(cwd, args, stub.env), /tracker config predates 2\.0 — run \/.*setit-se/);
+              assertBlocked(runAdo(cwd, args, stub.env), /tracker config predates 2\.0 — run \/.*setit/);
             }
             assert.equal(requested(stub), false);
             assert.equal(runAdo(cwd, ["meta"], stub.env).status, 0);
@@ -1148,7 +1148,7 @@ describe("ado", () => {
             ...VERBS.map(([, argv]) => [...argv(file), "--user-request", "w"]),
           ];
           for (const args of calls) {
-            assertBlocked(runAdo(cwd, args, stub.env), /tracker write actions are not set — run \/.*setit-se/);
+            assertBlocked(runAdo(cwd, args, stub.env), /tracker write actions are not set — run \/.*setit/);
           }
           assert.equal(requested(stub), false);
           assert.equal(runAdo(cwd, ["meta"], stub.env).status, 0);

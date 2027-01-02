@@ -7,7 +7,7 @@ const path = require("path");
 const { spawnSync } = require("child_process");
 
 const { assertOk, git, startWorktree, withTempDir, writeFile } = require("../test/helpers");
-const { PHASES, STATUSES, accepted, closeOut, fileLog, rejected, setup, started } = require("../test/task-store");
+const { PHASES, STATUSES, accepted, closeOut, fileLog, rejected, setup, specChange, started, uxChange } = require("../test/task-store");
 
 const SCRIPT = path.join(__dirname, "run-gate");
 const HOSTS = path.join(__dirname, "..", "references", "hosts.json");
@@ -68,6 +68,7 @@ function walk(s, run, to) {
   assertOk(s.run(["in progress", ...flag]));
   if (to === "in progress") return;
   s.log(PHASES, closeOut());
+  assertOk(s.gate());
   assertOk(s.run(["implemented", ...flag]));
   if (to === "implemented") return;
   assertOk(s.run(["in review", ...flag]));
@@ -182,6 +183,18 @@ describe("run-gate end of turn", () => {
     }));
   }
 
+  for (const [skill, step, change] of [["runit", "implemented", specChange], ["runit", "in review", uxChange], ["doit", "implemented", specChange]]) {
+    test(`${skill} on a task ${step}: an open change points to the implementer`, inTask((cwd, s) => {
+      walk(s, null, step);
+      const run = arm(cwd, `/_${skill} ${TASK}`);
+      ok(cwd, "tasks", run, TASK);
+      // Without a change the next stage of finished work is the review.
+      assertBlocks(end(cwd), /next stage: reviewer/);
+      s.log(PHASES, closeOut(), change);
+      assertBlocks(end(cwd), /next stage: implementer \(\.claude\/agents\/implementer\.md\)/);
+    }));
+  }
+
   test("checkit is released by a fix round: in progress after a rejected review", inTask((cwd, s) => {
     walk(s, null, "implemented");
     const run = arm(cwd, `/_checkit ${TASK}`);
@@ -233,6 +246,7 @@ describe("run-gate end of turn", () => {
     const wt = startWorktree(cwd, TASK);
     assertOk(s.run(["in progress", "--run", run], wt));
     s.log(PHASES, closeOut());
+    assertOk(s.gate(wt));
     assertOk(s.run(["implemented", "--run", run], wt));
     assert.equal(end(wt), null);
     assert.equal(runState(cwd, run).state, "closed");
@@ -278,7 +292,42 @@ describe("run-gate stop and resume", () => {
     const run = arm(cwd);
     refused(cwd, ["stop", run, "--blocked", "no credentials"], /evidence/);
     assertBlocks(end(cwd));
-    ok(cwd, "stop", run, "--blocked", "no credentials", "--evidence", "HTTP 401");
+    ok(cwd, "stop", run, "--blocked", "no credentials", "--evidence", "HTTP 401", "--kind", "other");
+    assert.equal(end(cwd), null);
+    assert.equal(runState(cwd, run).state, "paused");
+  }));
+
+  const blocked = (run, ...more) => ["stop", run, "--blocked", "red suite", "--evidence", "1 failing", ...more];
+  const attempts = (...list) => list.flatMap((a) => ["--attempt", a]);
+
+  test("--blocked needs a kind; the block hint shows the form", inTask((cwd) => {
+    const run = arm(cwd);
+    refused(cwd, blocked(run), /missing --kind.*tests.*other/);
+    refused(cwd, blocked(run, "--kind", "design"), /unknown kind design/);
+    const reason = end(cwd).reason;
+    assert.match(reason, /--kind tests\|other/);
+    assert.match(reason, /--attempt.*--base-output/);
+    assert.equal(runState(cwd, run).state, "armed");
+  }));
+
+  test("a test stop needs three different attempts or the output of the base", inTask((cwd) => {
+    const run = arm(cwd);
+    const tests = (...more) => blocked(run, "--kind", "tests", ...more);
+    writeFile(cwd, "empty.log", "");
+    refused(cwd, tests(), /--attempt.*--base-output/);
+    refused(cwd, tests(...attempts("fix the assert", "mock the clock")), /2 different attempts/);
+    refused(cwd, tests(...attempts("rerun", "rerun ", " rerun")), /1 different attempts/);
+    refused(cwd, tests("--base-output", "no-such.log"), /no output of the base/);
+    refused(cwd, tests("--base-output", "empty.log"), /no output of the base/);
+    refused(cwd, tests("--base-output", "."), /no output of the base/);
+    assert.equal(runState(cwd, run).state, "armed");
+    ok(cwd, ...tests(...attempts("fix the assert", "mock the clock", "pin the seed")));
+    assert.equal(end(cwd), null);
+    assert.equal(runState(cwd, run).state, "paused");
+
+    ok(cwd, "resume", run);
+    writeFile(cwd, "base.log", "1 failing\n");
+    ok(cwd, ...tests("--base-output", "base.log"));
     assert.equal(end(cwd), null);
     assert.equal(runState(cwd, run).state, "paused");
   }));

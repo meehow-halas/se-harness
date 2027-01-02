@@ -69,6 +69,7 @@ Before stage 2 or 3 of a task with a target, run `.seh/scripts/pr-state <task> -
 Spec, prompt, log and status each live in one store (never mirror): files if `agents.tracker` is absent or the task is unbound; for a bound task (`tracker:` in its local spec, or basename = key) the Jira / ADO item (`agents.tracker.kind`) for each action ON in `agents.tracker.write`, the repo files (status: spec frontmatter, `agents.statuses`) for each action OFF. Read with `jira get` / `ado get <basename>` for a bound task (the key only when no local spec holds it), else the files. A key that a local spec holds in `tracker:` means that task: use its basename for files, `start-task` and the agents. The skill writes nothing to the tracker itself; the agents write, and move local content of a bound task at their first step (see the agent file). A `status:` line still in a bound task's local spec while `status` is ON has not moved yet: it is the task's status (compare with `agents.statuses`) until an agent moves it.
 
 - New work (a sentence, no key) → no spec yet.
+- A tracker key the user named goes through `.seh/scripts/task-name <key>` (with a target `--target <branch>`) before anything else: the `basename:` it prints names the task's files and is what `pr-state` and `start-task` take. No `basename:` line: no task holds the key yet, so no `pr-state` and no `start-task`; the Architect names it (stage 1).
 - Named basename or issue key → load spec, prompt, log, status from their stores (repo files: the task worktree copy when a seh worktree exists for the task, else the launch checkout). Two or more keys → *Several keys*. A key with no spec yet (neither in the task worktree nor in the launch checkout): with git enabled and spec or status kept in repo files (files tracker, or `spec` or `status` OFF), run `.seh/scripts/pr-state <KEY>` first (with a launch target add `--target <branch>`), because after `return-to-base` the spec may exist only on the task branch. A pull request into any base counts; apply **PR into another branch** (*Target branch*) first. `state: open` → the already-done stop below; `state: merged` → `BLOCKED: task is already merged — <url>; start new work with a new request`; `local_branch: <name>` → with `worktree` on, run `.seh/scripts/start-task <KEY>` (with a target `--target <branch>`) and, when it prints that `branch:`, resolve the task from its `worktree:`; otherwise (`worktree` off, or another branch) `BLOCKED: <KEY> has work on local branch <name> — check it out and rerun`. `state: none` with no `local_branch:` → stage 1 (Architect).
 - Status strings, read where the status lives: mapped `agents.tracker.statuses` (bound task with `status` ON), else `agents.statuses`. Compare to those values; do not translate them.
 
@@ -138,7 +139,9 @@ On success (the Implementer ran its **Close-out**), status is `implemented`. Kee
 
 ### 3. Implementation exists → Reviewer
 
-Review is due when status is the configured `implemented` or `in review` string. If it is `in progress`, a fix round is open after a ❌: run stage 2 again.
+Status `implemented` or `in review` and an **open change** in the log (its newest `spec change:` or `ux change:` row is later than the newest `implementer` / `implemented` entry and than the newest Reviewer report) is a **change round**: run stage 2 again first; the Implementer builds only that change (**Change round** in the Implementer file).
+
+Otherwise review is due when status is the configured `implemented` or `in review` string. If it is `in progress`, a fix round is open after a ❌, or a change round is under way: run stage 2 again.
 
 Follow R4 for the live Reviewer file (`<agentsDir>/reviewer.md`). Launch it with the R3 lines only and do its job for it in no part (R11): no narrowed request, no Reviewer log row, `close-task`, `in review` or `done` from this session; a missing row or status means launch it again. One review round. R6 applies: read the result from the store, not from the Reviewer's report.
 
@@ -154,7 +157,7 @@ Report each ❌ from the Reviewer's *Close-out check* on its own: the open item 
 
 ### 4. Open ❌ → Implementer (those items only), then Reviewer again
 
-Max **three** Reviewer rounds total for this task (count Reviewer reports in the log plus this run; when the log has a `ux change:` row, only those after the last one). The same ❌ with no code change ends the loop: report and stop. In a `type: bug` task a new `repro:` log entry counts as a change.
+Max **three** Reviewer rounds total for this task (count Reviewer reports in the log plus this run; when the log has a `spec change:` or `ux change:` row, only those after the last one). The same ❌ with no code change ends the loop: report and stop. In a `type: bug` task a new `repro:` log entry counts as a change.
 
 Apply the Implementer procedure inline in this session with **only** the open ❌ items. Consultant runs again only on phases those fixes belong to (Implementer’s caps). Then Reviewer again.
 
@@ -162,17 +165,18 @@ Do not start a fourth Reviewer round.
 
 ### 5. Finish
 
-- `interactive`: stop on agent questions (already handled). After a clean review, Reviewer waits for explicit acceptance, then the enabled git operations (commit, push, PR, return to base). Do not merge unless *Auto-merge* applies.
+- `interactive`: stop on agent questions (already handled). After a clean review, Reviewer waits for explicit acceptance (its question lists the open `human` gates; the user's answer goes on verbatim, X2), then the enabled git operations (commit, push, PR, return to base). Do not merge unless *Auto-merge* applies.
 - `critical` / `autonomous`: a clean Reviewer run is acceptance. Report the PR URL (with a git operation disabled: what the Reviewer says is left to the user; and the merge result when *Auto-merge* applies). Do not merge otherwise.
 - `autonomous`: the final report asks nothing. List the agents' recorded decisions (`Q<n>`) as done facts; no follow-up question, no choice buttons, no "should I change X?". The user changes a decision with a new request.
 
 The final report, in every mode and also at a stop, has:
 
-- **Open items**: each open item from the Implementer's last **Close-out**, with its category (`decision Q<n>`, `environment`, `deferred`, `pre-existing`) and evidence, and the Reviewer's verdict on it: ❌ with its evidence when a close-out ❌ names it, otherwise accepted. None → say "none".
+- **Gates**: each gate with its id, kind and state, as the Reviewer reported them, else from `.seh/scripts/gate list <task>` (`.seh/references/orchestration.md` R13, **Reports**). With an `unmet` gate, say that the PR names it and a person reviews and merges it, or that the task stays `in review` when there is no PR.
+- **Open items**: each open item from the Implementer's last **Close-out**, with its category (`decision Q<n>`, `environment`, `deferred`, `pre-existing`) and evidence, and the Reviewer's verdict on it: ❌ with its evidence when a close-out ❌ names it, otherwise accepted. None → say "none". A failure proven on the base is listed here with its failing tests; say that the PR names it and a person merges it, also with `Auto-merge: yes`.
 - **Handed off**: work left to another role on purpose (the change record to the Reviewer). Not an open item.
 - The Implementer's `/{{prefix}}learnthelesson` offer for a new verification method, when it made one (an offer, not a question in `autonomous`).
 
-The Reviewer runs the enabled git operations and sets `done`; the final report names what a disabled one left (uncommitted worktree path and branch, local commit, or pushed branch without PR). Without `Auto-merge: yes` the user merges it on GitHub. With it, the Reviewer merges through `merge-pr`; report `merged` (URL), or the final `BLOCKED:` line from `merge-pr`. This skill is finished.
+The Reviewer runs the enabled git operations and sets `done`; the final report names what a disabled one left (uncommitted worktree path and branch, local commit, or pushed branch without PR). Without `Auto-merge: yes` the user merges it on GitHub. With it, the Reviewer merges through `merge-pr`, which first waits for the checks of the PR (`WAITING` is not a result; the Reviewer calls it again); report `merged` (URL), the final `BLOCKED:` line from `merge-pr`, or, with a failure proven on the base or an `unmet` gate, the open PR (URL) and that reason. This skill is finished.
 
 ## Auto-merge
 
@@ -186,4 +190,4 @@ R7 applies to the agent whose step does the write. A requested worktree: the `st
 
 R3 applies. Stage 4 sends the ❌ list only.
 
-Live files are copies from `/{{prefix}}setit-se` under every `agentsDir` in `.seh/references/hosts.json`, not symlinks to `.seh/agents/`. In this session use the copy this host loaded.
+Live files are copies from `/{{prefix}}setit` under every `agentsDir` in `.seh/references/hosts.json`, not symlinks to `.seh/agents/`. In this session use the copy this host loaded.

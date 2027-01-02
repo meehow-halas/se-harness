@@ -1,10 +1,10 @@
 # Brainstorm
 
-[← README](../../README.md) · Contracts in full: [`docs/prd.md`](../prd.md)
+[← README](../../README.md)
 
 Optional extra viewpoints while specifying. Members are markdown **personae**, not SE Harness roles and not `@`-targets. The skill orchestrates; it does not role-play.
 
-There is still a **facilitator**, but it is not a sixth product agent: no model in `agents.roles`, no `/_setit-se` question. It is an isolated collector. Implementer, Consultant, and Reviewer never run a round. `/_setit-se` does not edit members.
+There is still a **facilitator**, but it is not a sixth product agent: no model in `agents.roles`, no `/_setit` question. It is an isolated collector. Implementer, Consultant, and Reviewer never run a round. `/_setit` does not edit members.
 
 ```mermaid
 flowchart LR
@@ -22,6 +22,8 @@ On the **first** member in a project, the skill also asks (once):
 
 - Consult threshold: `any` (every user-visible change) / `significant` (default — hard to reverse, or changes how the product is used) / `broad` (new module, onboarding, pricing, navigation rebuild). Written as `agents.brainstorm.consult`.
 - One model **per host** for every persona turn **and** the facilitator (suggest that host’s `modelSuggest.brainstorm`). No per-persona model. Written as `agents.brainstorm.model` (a map keyed by host `id`). A legacy string is migrated the same way as role models.
+
+In a [separate seh repo](setup.md#config-files) `members` are in the project's `harness.config.project.json`, the model is in the shared `harness.config.json` (or your root local file), and `consult` goes where you pick.
 
 **App context** is `<brainstormDir>/app-context.md` in every `brainstormDir`, built from the repo (product line, `agents.docs`, README). Gaps: one question at a time; write only after you confirm the file. A consult without a ready app context stops.
 

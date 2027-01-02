@@ -58,6 +58,8 @@ Need an existing spec + prompt, each in its store. Spec, prompt, log and status 
 BLOCKED: task is ambiguous — name the feature basename, Jira key, or ADO work item id
 ```
 
+**Task name.** A tracker key the user named goes through `.seh/scripts/task-name <key>` (with a target `--target <branch>`) before anything else: the `basename:` it prints names the task's files and is what `pr-state` and `start-task` take. No `basename:` line: no task holds the key yet, so no `pr-state` and no `start-task`; stop as for a task with no spec, naming the key.
+
 **Local task branch.** A key with no spec (neither in a task worktree nor in the launch checkout), git enabled, and spec or status kept in repo files (files tracker, or `spec` or `status` OFF): the work may exist only on a local branch (`push` or `pr` off). Run `.seh/scripts/pr-state <task>` before treating the spec as missing. A pull request into any base counts (`base:` names it). `state: open` or `merged` → `BLOCKED: <task> already has a pull request — <url>`. `local_branch: <name>` → with `worktree` on, run `.seh/scripts/start-task <task>` and, when it prints that `branch:`, read the task from its `worktree:`; otherwise (`worktree` off, or another branch) `BLOCKED: <task> has work on local branch <name> — check it out and rerun`. Neither → the spec is missing.
 
 If spec or prompt is missing for a named task, stop **that** task and continue the others:
@@ -93,17 +95,19 @@ For each resolved task:
 **`worktree` disabled** (`agents.git` present and `agents.git.worktree` not `true`): handle it as git disabled — no fan-out, no `start-task`, no `Worktree:` line, several keys one after another in the launch checkout in dependency order.
 
 1. Run `.seh/scripts/start-task <task> --existing` from the launch checkout if a worktree is not already printed for it (git or `worktree` disabled: skip). Always pass `--existing`: review needs work that already exists, so no new branch is created; on `BLOCKED:` stop that task. Copy `worktree:`. Do not compose `git`.
-2. Launch Reviewer with the R3 payload (task key, `Worktree: <abs>`, and `Target branch:` only when the task has a logged target), the user request (R7), and `User acceptance:` (X2) only when the user accepted this task's review.
+2. Launch Reviewer with the R3 payload (task key, `Worktree: <abs>`, and `Target branch:` only when the task has a logged target), the user request (R7), and `User acceptance:` (X2) only when the user accepted this task's review or answered about one of its gates; the words go verbatim.
 
 N>1: in parallel when the runtime allows; otherwise sequential worktrees. Interactive acceptance is **per task**; do not accept the whole list with one yes. A `Q<n>` or `BLOCKED:` on one task does not stop siblings.
 
 One round per task in this invocation. Do not start a second Reviewer round for the same task here. Do not start Implementer after ❌ unless the user asked to fix those items in this same invocation; even then, prefer `/{{prefix}}doit` unless they were explicit. ⚠️ does not start a fix round.
 
+
+
 Do not merge. After a clean accepted review, the Reviewer may open a PR; this skill reports each URL (or what a disabled git operation leaves to the user) and stops.
 
 ## After Reviewer finishes
 
-Read each status from its store (R6), then report each task key, ✅/⚠️/❌, status, `worktree:` (git and `worktree` enabled only), and any script `OK` / `UNCHANGED` / `BLOCKED:` lines.
+Read each status from its store (R6), then report each task key, ✅/⚠️/❌, each gate with its state (R13; a `human` gate still `open` is part of the acceptance question), status, `worktree:` (git and `worktree` enabled only), and any script `OK` / `UNCHANGED` / `BLOCKED:` lines.
 
 Each ❌ from the Reviewer's *Close-out check* is listed on its own: the open item or claim it challenges and the Reviewer's evidence (for example "`open: e2e not run — environment` has no attempt" or "says X cannot run: `<command>` shows it is available"). Do not fold them into a count or drop the evidence.
 

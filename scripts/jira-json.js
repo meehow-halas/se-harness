@@ -4,7 +4,7 @@
 const fs = require("fs");
 const path = require("path");
 const md = require("./md");
-const { load } = require("./config.cjs");
+const { composedFor, load } = require("./config.cjs");
 
 function fail(msg) {
   process.stderr.write(`${msg}\n`);
@@ -17,6 +17,17 @@ function readJson(file) {
   } catch (err) {
     fail(`cannot parse ${file}: ${err.message}`);
   }
+}
+
+// The config behind <file>, which is config_path.
+function readConfig(file) {
+  let composed;
+  try {
+    composed = composedFor(file);
+  } catch (err) {
+    fail(err.message);
+  }
+  return composed || readJson(file);
 }
 
 function trackerFrom(cfg) {
@@ -136,9 +147,24 @@ function heldLocally(root, key) {
     );
 }
 
+// Basename of the files of <arg>: itself, else the title-slug spec that holds it
+// in tracker:. A files basename bound later is read by its own name.
+function fileBase(root, arg) {
+  const dir = path.join(root, "docs/features");
+  if (localSpec(root, arg) || !fs.existsSync(dir)) {
+    return arg;
+  }
+  const hit = fs
+    .readdirSync(dir)
+    .filter((n) => n.startsWith(`${arg}-`) && n.endsWith(".feature.md"))
+    .find((n) => frontmatterValue(fs.readFileSync(path.join(dir, n), "utf8"), "tracker") === arg);
+  return hit ? hit.slice(0, -".feature.md".length) : arg;
+}
+
 // get: each body and the status from the store its write action names.
 // requested (--user-request) reads every part from the tracker.
 function assemble(t, root, base, key, requested, fromTracker) {
+  base = fileBase(root, base);
   const fromFile = {
     spec: () => stripYamlFrontmatter(localSpec(root, base)).trim(),
     prompt: () => readArtifactFile(root, `docs/prompt/${base}.prompt.md`).trim(),
@@ -167,7 +193,7 @@ if (cmd === "curl-config") {
   // Merged: agents.tracker.user may be the user's local override.
   let cfg;
   try {
-    cfg = load(path.dirname(cfgPath)).config;
+    cfg = composedFor(cfgPath) || load(path.dirname(cfgPath)).config;
   } catch (err) {
     fail(err.message);
   }
@@ -198,7 +224,7 @@ if (cmd === "curl-config") {
 }
 
 if (cmd === "project-key") {
-  const t = trackerFrom(readJson(process.argv[3]));
+  const t = trackerFrom(readConfig(process.argv[3]));
   const key = typeof t.projectKey === "string" ? t.projectKey.trim() : "";
   if (!key) {
     fail("missing-project");
@@ -208,7 +234,7 @@ if (cmd === "project-key") {
 }
 
 if (cmd === "issue-type") {
-  const t = trackerFrom(readJson(process.argv[3]));
+  const t = trackerFrom(readConfig(process.argv[3]));
   const kind = process.argv[4];
   const name =
     t.issueTypes && typeof t.issueTypes[kind] === "string"
@@ -222,14 +248,14 @@ if (cmd === "issue-type") {
 }
 
 if (cmd === "mapped-field") {
-  const t = trackerFrom(readJson(process.argv[3]));
+  const t = trackerFrom(readConfig(process.argv[3]));
   const loc = mapped(t, process.argv[4]);
   process.stdout.write(`${loc}\n`);
   process.exit(0);
 }
 
 if (cmd === "status-map") {
-  const t = trackerFrom(readJson(process.argv[3]));
+  const t = trackerFrom(readConfig(process.argv[3]));
   const key = process.argv[4];
   const statuses = t.statuses || {};
   if (!Object.prototype.hasOwnProperty.call(statuses, key)) {
@@ -248,7 +274,7 @@ if (cmd === "status-map") {
 }
 
 if (cmd === "fetch-fields") {
-  const t = trackerFrom(readJson(process.argv[3]));
+  const t = trackerFrom(readConfig(process.argv[3]));
   const extra = Array.isArray(t.fetchFields) ? t.fetchFields : [];
   const names = ["summary", "status", "issuetype", "description"];
   for (const kind of ["spec", "prompt", "log"]) {
@@ -267,7 +293,7 @@ if (cmd === "fetch-fields") {
 }
 
 if (cmd === "create-body") {
-  const t = trackerFrom(readJson(process.argv[3]));
+  const t = trackerFrom(readConfig(process.argv[3]));
   const kind = process.argv[4];
   const title = process.argv[5] || "";
   const projectKey =
@@ -292,7 +318,7 @@ if (cmd === "create-body") {
 }
 
 if (cmd === "set-body") {
-  const t = trackerFrom(readJson(process.argv[3]));
+  const t = trackerFrom(readConfig(process.argv[3]));
   const kind = process.argv[4];
   const loc = mapped(t, kind);
   const text = fs.readFileSync(process.argv[5], "utf8");
@@ -503,7 +529,7 @@ if (cmd === "format-meta") {
 }
 
 if (cmd === "write") {
-  const t = trackerFrom(readJson(process.argv[3]));
+  const t = trackerFrom(readConfig(process.argv[3]));
   // Exit 3: setup has not asked the actions yet.
   if (t.write === null) {
     process.exit(3);
@@ -518,13 +544,21 @@ if (cmd === "write") {
 if (cmd === "resolve-key") {
   const arg = process.argv[4] || "";
   const root = path.dirname(process.argv[3]);
-  process.stdout.write(`${frontmatterValue(localSpec(root, arg), "tracker") || arg}\n`);
+  const held = frontmatterValue(
+    localSpec(root, arg) || readArtifactFile(root, `docs/archive/features/${arg}.feature.md`),
+    "tracker"
+  );
+  // Never ask the tracker for a title-slug basename.
+  if (!held && /^[A-Z][A-Z0-9_]*-\d+-/.test(arg)) {
+    process.exit(1);
+  }
+  process.stdout.write(`${held || arg}\n`);
   process.exit(0);
 }
 
 if (cmd === "format-get") {
   const cfgPath = process.argv[3];
-  const t = trackerFrom(readJson(cfgPath));
+  const t = trackerFrom(readConfig(cfgPath));
   const issue = readJson(process.argv[4]);
   const comments = process.argv[5] ? readJson(process.argv[5]) : { comments: [] };
   const fields = (issue && issue.fields) || {};

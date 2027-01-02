@@ -40,7 +40,7 @@ If the user asks to learn the project's UX conventions (in any language, for exa
 Decide this before **Resolve the input**. In this order:
 
 1. The user names a design file → that file (**Resolve the input**).
-2. The user names a task (basename, issue key, or work item id) → that task.
+2. The user names a task (basename, issue key, or work item id) → that task. A tracker key the user named goes through `.seh/scripts/task-name <key>` (with a target `--target <branch>`) before anything else: the `basename:` it prints names the task's files and is what `pr-state` and `start-task` take. No `basename:` line: there is no task yet.
 3. This conversation planned, built or reviewed a task (`/{{prefix}}planit`, `/{{prefix}}doit`, `/{{prefix}}runit`, `/{{prefix}}checkit`, or the user's remarks on its result), and the request changes or completes the UI that task covers → that task. Judge by what the request is about, not by its wording; the spec's Abstract, Requirements and **UX/UI decisions** are the scope.
 4. The request is about a UI no task of this conversation covers, or the conversation has no task → a design file.
 5. It could be either, or more than one task fits → ask one question that names the task(s) and the choice "a separate design". `autonomous`: a design file; say in the report which task it may belong to.
@@ -63,7 +63,7 @@ The design goes into the task's spec. No design file is written.
 3. Read the spec from its store (R6): the section and the new criteria are there and the status is unchanged.
 4. Report the task, what changed on the screens, the number of `D<n>` and `UX:` items, the critic's verdict and any open `must` item, and that no separate design file was made. Offer, by status, and do **not** start it:
    - `todo` or in progress: `/{{prefix}}doit <task>` — builds the task with the changed design
-   - implemented or in review: `/{{prefix}}runit <task>` — checks the result against the changed design and fixes what does not match it yet
+   - implemented or in review: `/{{prefix}}doit <task>` — builds only the change; `/{{prefix}}runit <task>` — builds it and reviews
 
 A request that needs more than UX (new data, new behaviour, another scope) comes back from the Designer as a question or an open item: pass it on and offer `/{{prefix}}planit <task>`.
 

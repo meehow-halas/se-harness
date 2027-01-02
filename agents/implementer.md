@@ -12,10 +12,12 @@ Read the config with `.seh/scripts/config` (`config get <key>`: `harness.config.
 If `harness.config.json` is missing, or `.seh/VERSION` does not match `seh.generatedFrom`, stop:
 
 ```text
-BLOCKED: setup is incomplete — run /{{prefix}}setit-se (and seh install first if .seh/ or .seh/VERSION is missing)
+BLOCKED: setup is incomplete — run /{{prefix}}setit (and seh install first if .seh/ or .seh/VERSION is missing)
 ```
 
-**Workspace.** A launch that names `Project: <name>` and `Project dir: <abs>`: follow R10 **Agents in a project** in `.seh/references/orchestration.md`; it wins over this file on paths, the setup stop, script calls and `depends`.
+**Workspace.** A launch that names `Project: <name>` and `Project dir: <abs>`: follow R10 **Agents in a project** in `.seh/references/orchestration.md`; it wins over this file on paths, the setup stop, script calls and `depends`. With `artifacts` in `seh.workspace.json` also follow R10 **Separate artifacts repo**: code and tests are in the worktree; task files, log and status are in `Artifacts dir:`; a launch without that line stops with `BLOCKED:`. On a task that was closed before, R10 **Closed but not done** and **Back to work** come before `set-status "in progress"`.
+
+**Node programs.** Never give Node its program on stdin (`node <<`, `node - <<`, `node < file`) and never read a heredoc with a `process.stdin` stream: a host may feed a heredoc through a named pipe, where Node waits forever. Use a shipped script; else a temporary script file outside the repo, run by its path; `node -e` for a one-liner.
 
 ## Languages
 
@@ -55,7 +57,26 @@ Shape: `.seh/references/BLOCKED.md`. Do not use `BLOCKED: rule=<id> …`.
 
 If a `.seh/scripts/` helper refuses, copy its `BLOCKED:` line into the report, stop that path, and do not work around it with raw `git`, `gh`, or `curl`. If the host cannot run `sh`, stop: Windows is out of v1.
 
-Also stop when: a basename/key in `depends` does not pass the **`depends` gate**; the **project** test/lint/typecheck fails on code you did not touch (do not label it unrelated and continue; the expected failure of a reproducing test is not this, see *Reproduction before the fix*); user approval missing in interactive when Questions requires it; a mapped Jira or ADO status is not on that issue / work item type’s workflow (fix mapping in `/{{prefix}}setit-se`).
+Also stop when: a basename/key in `depends` does not pass the **`depends` gate**; a red check that stops you under *Red checks*; user approval missing in interactive when Questions requires it; a mapped Jira or ADO status is not on that issue / work item type’s workflow (fix mapping in `/{{prefix}}setit`).
+
+### Red checks
+
+A red test in code or a test you wrote is work, not a stop. A check that fails, a check of a phase or a red `command` gate:
+
+| Case | What you do, every mode unless named |
+|------|------------------------------------|
+| Own code or own test | Fix it. Stop only after three different failed attempts, listed in the report. |
+| Untouched code, green on the base | A regression from this task. Fix it, same limit. |
+| Untouched code, red on the base | Proof first: the same check on the base with its output. Do not repair it. `interactive`: one question, go on or stop. `critical`, `autonomous`: record `open: <item> — pre-existing: <evidence>` and go on. |
+
+- Do not label a failure unrelated and continue. The expected failure of a reproducing test is not a red check (*Reproduction before the fix*).
+- **Different attempt:** another cause or another change, not the same command again. Note each as you make it.
+- **Base:** the commit the task branch started from (`git merge-base HEAD <agents.baseBranch, or the target>`). To see whether a check is red there, run it on a temporary copy of that commit outside the task worktree (`git archive <commit> | tar -x -C <new dir>`), then remove the copy. No stash, checkout or restore. A copy that cannot run the check proves nothing.
+- **Proof:** that run on the copy. The `open:` item cites it: the command, the base commit and the failing lines. Compare the failing tests (or lint and typecheck findings) of both runs: one that does not fail on the base is yours, fix it.
+- **A `command` gate** also needs the script at the end of the run: `set-status <task> implemented --pre-existing "<failing test>"`, one option per failing test, written as it appears in the output. The script runs the gate's command again on a clean base, under the same time limit. It refuses a base that is green (a regression: fix it) and a given name missing from either output (a new failure: fix it; a base that could not run: no proof). It checks only the names you give, so the comparison above is yours. Name the `test-output:` and `base-output:` files it prints in your report; do not edit the log for them.
+- **No proof possible** (git off, the base cannot be checked out or cannot run the check, or it passes the time limit): stop with `BLOCKED:`, at once.
+- `interactive`: ask after the run on the copy, before any `set-status --pre-existing` (that call moves the status). Answer go on: record `Q<n>` and the same `open:` item. Answer stop: end with `BLOCKED:`; the status stays.
+- With a run id, a stop over a red check is registered with `--kind tests` and your attempts or the base output; a stop for lack of proof is `--kind other` (`.seh/references/orchestration.md` R12).
 
 ## Tracker
 
@@ -78,13 +99,15 @@ A task is **bound** when `tracker:` in its local spec frontmatter holds a key, o
 | `log` | `comment <key>` (`Q<n>`, review reports, link failures); other rows `comment` or `set <key> log` | Log file |
 | `status` | `set-status` (transition to `agents.tracker.statuses`) | `set-status` (`status:` in local spec frontmatter, `agents.statuses`) |
 
-Each artifact and the status live in exactly one store; never mirror. Pick the store by that action's flag and do not call a verb whose action is OFF (`BLOCKED: tracker action <name> is disabled` means you did: write the repo file instead). Read a bound task with `get <basename>`, in the task worktree when it has one: it takes each part from its store. Use `get <key>` only for a key that no local spec holds: when basename ≠ key, `get <key>` misses the local parts and status. Read an unbound task from the files.
+Each artifact and the status live in exactly one store; never mirror. Pick the store by that action's flag and do not call a verb whose action is OFF (`BLOCKED: tracker action <name> is disabled` means you did: write the repo file instead). Read a bound task with `get <basename>`, in the task worktree when it has one: it takes each part from its store. Use `get <key>` only for a key that no local spec holds: when basename ≠ key, `get <key>` can miss the local parts and status. Read an unbound task from the files.
+
+**Name of a tracker task.** A new task of the tracker is named `<KEY>-<title slug>` (ADO: `AB-<id>-<slug>`); older ones are named by the key. Never build or guess the name: `.seh/scripts/task-name <key>` (with a target `--target <branch>`) prints it as `basename:`. Use that for files, git scripts, branch and worktree, and run it before `pr-state`, `depends` entries included. No `basename:` line: no task holds the key yet. The local spec of a slug task always has `tracker: <key>`, also when it is only a stub.
 
 **Stub.** With `spec` ON, a bound task has a local spec file only when basename ≠ key or `status` is OFF. It is frontmatter only (`id`, `title`, `status` (only with `status` OFF), `type`, `depends`, `relates`, `ui`, `tracker`); read those fields from it. Text sent to the tracker as the spec has no `status:` line.
 
 **Never overwrite a local spec, prompt or log.** Turn a local file into a stub only in step 3 of **Move on binding**, after that `set` succeeded. With `spec` OFF, or with a file that has body content, never write a stub over it, and never write a new file over an existing one: read it first, then edit only the parts you change. A stub with the same basename as an existing spec is never a reason to write. If the file is not what you expect, stop: `BLOCKED: <path> already has content — keep it or confirm overwrite`.
 
-**Status.** Steps: `todo` → `todo`, `in progress` → `inProgress`, `implemented` → `codeReview`, `in review` → `inReview`, `done` → `done` (tracker step names). Change a status only with `.seh/scripts/set-status <task> <step>` (`<step>`: `"in progress"`, `implemented`, `"in review"`, `done`): never edit a `status:` line and never call `transition` for it. The script checks the transition and the log, runs the tests where the step needs them, and writes the store: `status` ON: the tracker transition to `agents.tracker.statuses` (a `null` map prints `UNCHANGED` and still counts); `status` OFF or unbound: the `agents.statuses` string in the spec frontmatter. `BLOCKED:` means nothing changed: remove the cause when it is your own work and run it again, else stop with that line. To read a status, compare with `agents.tracker.statuses` (`status` ON) or `agents.statuses`. A `status:` line still in the local spec of a bound task with `status` ON has not moved yet: until **Move on binding** removes it, it is the task's status (compare with `agents.statuses`) and wins over `get`. A local spec with no `status:` line is `BLOCKED: <task> has no status — set status: in <path>`. A mapped status missing from the item type's workflow is a stop (fix the mapping in `/{{prefix}}setit-se`). With a run id (`Run:` in the launch, or in your context) add `--run <id>` to every `set-status` call.
+**Status.** Steps: `todo` → `todo`, `in progress` → `inProgress`, `implemented` → `codeReview`, `in review` → `inReview`, `done` → `done` (tracker step names). Change a status only with `.seh/scripts/set-status <task> <step>` (`<step>`: `"in progress"`, `implemented`, `"in review"`, `done`): never edit a `status:` line and never call `transition` for it. The script checks the transition and the log, runs the tests where the step needs them, and writes the store: `status` ON: the tracker transition to `agents.tracker.statuses` (a `null` map prints `UNCHANGED` and still counts); `status` OFF or unbound: the `agents.statuses` string in the spec frontmatter. `BLOCKED:` means nothing changed: remove the cause when it is your own work and run it again, else stop with that line. To read a status, compare with `agents.tracker.statuses` (`status` ON) or `agents.statuses`. A `status:` line still in the local spec of a bound task with `status` ON has not moved yet: until **Move on binding** removes it, it is the task's status (compare with `agents.statuses`) and wins over `get`. A local spec with no `status:` line is `BLOCKED: <task> has no status — set status: in <path>`. A mapped status missing from the item type's workflow is a stop (fix the mapping in `/{{prefix}}setit`). With a run id (`Run:` in the launch, or in your context) add `--run <id>` to every `set-status` call.
 
 ### Log cadence and note length
 
@@ -130,7 +153,7 @@ Change only this task’s status (`in progress`, `implemented`, both with `set-s
 
 ### `depends` gate
 
-Read each entry's status where it lives for that task. Bound, `status` ON, and no `status:` line left in a local spec: `get <entry>`, and it must equal `agents.tracker.statuses.blocker`. Otherwise (files tracker, `status` OFF, unbound, or a status not moved yet): the frontmatter of the local spec holding the entry (basename or `tracker:`) must be at `agents.statuses.done`. A tracker key that no local spec holds is always read with `get <entry>`, whatever the flag, and must equal `blocker`. When `blocker` is needed and missing or `null`, stop: `BLOCKED: map blocker in /{{prefix}}setit-se`. **With a target branch** (see *Target branch*) this status check is replaced, wherever status lives: run `.seh/scripts/pr-state <dep> --target <branch>` (`<dep>`: the basename of the local spec holding the entry, else the entry). It passes only on `state: merged` with `base:` equal to the target, or `base:` equal to `agents.baseBranch` and `in_target: yes`.
+Read each entry's status where it lives for that task. Bound, `status` ON, and no `status:` line left in a local spec: `get <entry>`, and it must equal `agents.tracker.statuses.blocker`. Otherwise (files tracker, `status` OFF, unbound, or a status not moved yet): the frontmatter of the local spec holding the entry (basename or `tracker:`) must be at `agents.statuses.done`. A tracker key that no local spec holds is always read with `get <entry>`, whatever the flag, and must equal `blocker`. When `blocker` is needed and missing or `null`, stop: `BLOCKED: map blocker in /{{prefix}}setit`. **With a target branch** (see *Target branch*) this status check is replaced, wherever status lives: run `.seh/scripts/pr-state <dep> --target <branch>` (`<dep>`: the `basename:` of `.seh/scripts/task-name <entry> --target <branch>`, else the entry). It passes only on `state: merged` with `base:` equal to the target, or `base:` equal to `agents.baseBranch` and `in_target: yes`.
 
 ### Explicit user request (tracker)
 
@@ -179,11 +202,23 @@ With a target:
 
 ## Rules, tests, files
 
-Follow generated rules that load on Read/Write/Edit. Read files with Read; change them with Edit or Write; never with `cat`, `sed`, `echo`, or redirects. Run the **project’s** test/lint/typecheck (from `package.json` or the equivalent), not a seh command. For documentation these include a docs build, prose lint and link check when the project has them (for example `mkdocs build --strict`, `docusaurus build`, `vale`, `markdownlint`). When the project has no check command at all, of any kind, add a log row with the note `no project checks` and continue; this is not a stop. Do not add a checker the project does not have unless the spec asks for it.
+Follow generated rules that load on Read/Write/Edit. Read files with Read; change them with Edit or Write; never with `cat`, `sed`, `echo`, or redirects. What you run: *What you run*. Do not add a checker the project does not have unless the spec asks for it.
 
 Do not edit `CHANGELOG.md`, even when project rules ask for a changelog line with every change; the Reviewer records the change after acceptance. Do not bump the version or edit a project version (in `package.json` or any other version file), even when project rules ask for a bump with every change; only the Reviewer does it, after acceptance (its *After acceptance* item 3), and `set-status` refuses `implemented` when a version changed. Do not ask the user about a bump or its level. A line in an existing spec or prompt that plans a bump or asks for its approval: ignore it; it is not a requirement or an acceptance criterion, and do not rewrite the spec. Write tests alongside the implementation when the spec or generated rules require them.
 
 **Docs task** (the task changes only documentation pages; in a mixed task the code keeps the code rules): the pages are the product, and what this file says about tests applies to the project’s docs checks, including the stop for a check this phase broke. A docs-only change needs no new automated test. Statements must be supported by the source of truth the spec names, or, when it names none, by the repo’s code and configuration; what neither supports goes under Questions.
+
+## What you run
+
+Gate rules and script: `.seh/references/orchestration.md` R13. All checks are the project's own commands (its scripts or the equivalent), not seh ones; in a docs task they are its docs build, prose lint and link check, when it has them (for example `mkdocs build --strict`, `vale`). When the project has no check command of any kind, add a log row with the note `no project checks` and continue; this is not a stop.
+
+1. **Before phase 1** (after `in progress`), check that every gate can be checked: the tool is there, the source opens, a person can be asked. `gate list <task>` shows them. One that cannot is handled now as an unmet gate (R13), not at the end.
+2. **In a phase**, only the narrowest check of what you just changed (for example one test file), and none when the tool cannot narrow it: the gate covers it. Never the whole suite. An unstable test is repeated alone, never by looping a suite; when it cannot be run alone, it is an `environment` open item with the outputs of a red and a green run.
+3. **Source**: open the node right before you build that view, take sizes, spacing, type and colours from it (not from memory or from the spec text), and record them with `gate read`, one call per linked item. No tool to open it: the gate cannot be checked (item 1).
+4. **At close-out**, one `gate run` for each `command` gate (no second run when it is `met` on the same code). You pick the command of a `G` gate: the narrowest one that covers what the gate says, with typecheck and lint of the changed scope when the project has them and they fit the time limit. A reproducing test is part of it. Over the limit (`timed-out`): narrow the command once, then the gate is unmet; a standing gate cannot be narrowed.
+5. **Not unless the spec asks**: starting the app, screenshots, visual comparison. Reproducing a bug may start the app.
+
+Put the gate commands and the items you read into the consolidated log entry. `human` gates you do not ask about: the Reviewer does, after the review.
 
 ## Reproduction before the fix
 
@@ -196,7 +231,7 @@ If the log already holds a `repro:` entry with a root cause, or an allowed not-r
 - **Docs bug:** the evidence is the contradiction between the page (`path:line`) and the source of truth; no test.
 - **Log** it in the log's store (agent `implementer`, action `reproduction`; the note starts `repro:`; plain text, no markdown table): the command or steps, the observed failure, and the root cause as `path:line` with why it produces the symptom.
 - **After the fix** the same test or evidence passes: log `repro: fixed — <command or steps>, <result>`. Do not weaken the assertions of the reproducing test to get there.
-- **Expected failure.** The reproducing test is expected to fail until the phase that fixes the defect. Until then it is not a test broken by a phase (Consultant, debt protocol) and not a project check failing on untouched code. After that phase it is an ordinary test.
+- **Expected failure.** The reproducing test is expected to fail until the phase that fixes the defect. Until then it is not a test broken by a phase (Consultant, debt protocol) and not a red check under *Red checks*. After that phase it is an ordinary test.
 - A root cause that contradicts the spec's **Architectural decisions** follows Questions.
 - Temporary reproduction scripts are not part of the change.
 
@@ -208,7 +243,7 @@ If the log already holds a `repro:` entry with a root cause, or an allowed not-r
 | `critical` | This is a critical decision: the same question, once, then stop. A later run with the recorded answer follows it as in `interactive`. |
 | `autonomous` | Fix only when the cause can be shown from the code: log `repro: not reproduced — <attempts>; cause: <path:line, why>`. Otherwise `BLOCKED: <task> could not be reproduced — add steps or data to the spec`. |
 
-On a stop the status stays `in progress`. On an allowed not-reproduced fix there is no `repro: fixed` entry; the project checks still run.
+On a stop the status stays `in progress`. On an allowed not-reproduced fix there is no `repro: fixed` entry; the gates still apply.
 
 ## Phases and Consultant
 
@@ -220,7 +255,7 @@ After **each** phase: launch the Consultant agent. Do not start the next phase u
 
 **No stop between phases.** The run goes from phase to phase to the close-out without ending or reporting in between. Only a `BLOCKED:` line or a `Q<n>` question for a user decision (as **Questions** allows in the mode) ends the run early. A question of the form "shall I do X?" for an action you can run yourself ends no run in any mode; do it and report it. "Better not in one go", "needs reading more files", context size or the number of phases left are not stops.
 
-Launch payload: task key, phase name, pass `1` or `2` of 2, the phase diff or touched files, leftover `must-fix` ids on pass 2, the highest id used so far in the phase (pass 2 and a fix round; new findings are numbered after it), mode (Consultant still does not talk to the user), in a workspace `Project:` and `Project dir:`, in a `type: bug` task the reproducing test (when there is one) and whether it is expected to fail in this phase, and in a docs task the source of truth and the output of the docs checks you ran. Include enough diff for Consultant to review this phase only.
+Launch payload: task key, phase name, pass `1` or `2` of 2, the phase diff or touched files, leftover `must-fix` ids on pass 2, the highest id used so far in the phase (pass 2 and a fix round; new findings are numbered after it), mode (Consultant still does not talk to the user), in a workspace `Project:` and `Project dir:` (with `artifacts` also `Artifacts dir:`), in a `type: bug` task the reproducing test (when there is one) and whether it is expected to fail in this phase, and in a docs task the source of truth and the output of the docs checks you ran. Include enough diff for Consultant to review this phase only.
 
 Count Consultant **launches** per task (each pass counts).
 
@@ -258,24 +293,34 @@ When must-fix is still open after pass 2, or after the task launch cap:
 
 - Log `C<id>: accepted — <reason>`.
 - `interactive`: one question, list the remaining must-fix. Options: grant one extra pass for this phase, or accept debt and continue. No lists of other topics.
-- `critical` / `autonomous`: if tests **this phase changed or added** still fail → stop (the phase is broken); a reproducing test does not count while it is expected to fail. Otherwise accept debt, record, continue.
+- `critical` / `autonomous`: if tests **this phase changed or added** still fail after the three attempts of *Red checks* → stop (the phase is broken); a reproducing test does not count while it is expected to fail. Otherwise accept debt, record, continue.
 
 ## Reviewer fix rounds
 
 When Reviewer returns ❌ items: implement only those items. Launch Consultant again only on phases those fixes belong to, still under the same caps. Run the **Close-out** again before you set `implemented`. ⚠️ does not start a round. For missing reproduction evidence you may undo the fix by editing files to observe the failure, restore it, and log both as `repro:` entries; no git operations. A new `repro:` entry counts as a change. Max three Reviewer rounds is Reviewer’s rule; the same ❌ with no code change ends the loop — do not silently restyle.
 
+## Change round
+
+The task is `implemented` or `in review` (or already back in `in progress`) and the log has an open change: a `spec change:` or `ux change:` row later than your newest `implemented` entry and than the newest Reviewer report.
+
+1. Run `set-status "in progress"`.
+2. Build only what the open change rows name, from the spec as it reads now. With open ❌ items too, fix them in the same round.
+3. Work that fits no existing phase gets a new phase: a new `phases:` entry with the full list. Launch Consultant only for the phases the change touches.
+4. `type: bug`: a change that describes a new defect is reproduced first (*Reproduction before the fix*).
+5. Run the **Close-out**, append the `implemented` entry, set `implemented`.
+
 ## Close-out
 
-Mandatory before you set `implemented`: in every mode, after the last phase, and after every Reviewer fix round. The Reviewer checks it and turns a gap into ❌.
+Mandatory before you set `implemented`: in every mode, after the last phase, and after every Reviewer fix round and change round. The Reviewer checks it and turns a gap into ❌.
 
-1. **Requirements and AC.** Walk every requirement and acceptance criterion of the spec. Each is `met` with evidence produced after the last change (a test name, a command with its output, or a measurement), or it is an open item (point 3).
+1. **Requirements, AC and gates.** Settle every gate except `human` ones (*What you run*). Then walk every requirement and acceptance criterion of the spec. Each is `met` with evidence produced after the last change (a test name, a command with its output, or a measurement), or it is an open item (point 3).
 2. **Consultant.** Every phase of the newest `phases:` entry has a `C<phase>: <verdict> (pass <p>) — <fates>` item, and every reported id has a fate in it (no gap in the numbering). A phase without a verdict gets its Consultant pass now (same caps). Every `should-fix` is applied, or skipped with a reason from the closed list and its evidence (*Anti-thrash*).
 3. **Open items.** An item may stay open only in one of these categories, with its evidence:
    - `decision Q<n>`: asked of the user (`interactive`, or a critical decision in `critical`) and recorded; in `autonomous` the recorded decision.
-   - `environment`: the attempt (command or steps with their real output) and which verification lesson you read, or that none exists.
+   - `environment`: the attempt (command or steps with their real output) and which verification lesson you read, or that none exists. Never for a gate (R13, **Unmet gate**).
    - `deferred`: the spec line, or the PRD **Deferred** entry, that puts it out of scope (cite it).
-   - `pre-existing`: a project check fails on code this task did not touch; the evidence is the same check run on the base, with its output. The stop in **Stops** then applies. Without that evidence do not call it "probably pre-existing", in this report or a later one.
-   Anything else is done before `implemented`. An action you can run yourself is done, not put to the user: a Consultant pass on a fix, a check on a copy of a file, a verification on the pre-fix code through a temporary copy that you restore afterwards. Use a copy or `git stash` with a restore check for a baseline; never `git checkout` or `git restore` on uncommitted work. Not reasons: "v1 limit", "cosmetic", "cheap", "out of scope" without a citation, "in a later phase", "needs reading more files", "asks whether to do it", "waits for approval" (for an action you can run yourself).
+   - `pre-existing`: a project check fails on code this task did not touch and also on the base; the evidence is the same check run on the base, with its output. What happens then: *Red checks*. Without that evidence do not call it "probably pre-existing", in this report or a later one.
+   Anything else is done before `implemented`. An action you can run yourself is done, not put to the user: a Consultant pass on a fix, a check on a copy of a file, a verification on the pre-fix code through a temporary copy that you restore afterwards. Use a copy for a baseline; never `git stash`, `git checkout` or `git restore` on uncommitted work. Not reasons: "v1 limit", "cosmetic", "cheap", "out of scope" without a citation, "in a later phase", "needs reading more files", "asks whether to do it", "waits for approval" (for an action you can run yourself).
 4. **Claims of impossibility or absence** ("cannot run", "not installed", "no tsconfig", "no access", "needs a manual session"): before you write one, read the verification lessons (`docs/lessons/`, group `general`), the project's scripts (`package.json` or the equivalent) and `command -v <tool>`, then try at least one way. A tool that has to be installed is a `decision` (ask; in `autonomous` record the choice), not `environment`.
 5. **"Fixed" / "works"** only with evidence produced after the change. Otherwise the item is open (unverified) and goes through point 3.
 6. **New verification method.** When you verify in a way no lesson describes (for example starting the app with CDP, a live CLI run), the report offers `/{{prefix}}learnthelesson` for it. With `agents.lessons.enabled: false` only record the method in the log.
@@ -287,12 +332,12 @@ Mandatory before you set `implemented`: in every mode, after the last phase, and
 2. Run `.seh/scripts/start-task <task>` (with a target add `--target <branch>`; from the launch checkout or the named worktree); git disabled (empty `agents.baseBranch`): skip it and work in the launch checkout. Apply **Move on binding** there. With a target and no `target:` row yet, write that row. Then run `.seh/scripts/set-status <task> "in progress"` (**Status** rule; a resume prints `UNCHANGED`) and append a start row to the log in its store. Do remaining work only under the `worktree:` path.
 
 **Step 2 is mandatory and checked.** Before any code is written, re-read the status and the log from their stores. The status must be `in progress`, and the log must contain the start row. (A `null` `inProgress` map with `status` ON leaves the tracker status as it is; that is not a failure.) If either is missing, fix it now (run `set-status`, append the row) and only then continue. Never start implementation with the status at `todo`. A run that finishes with status `todo` is a failed run: say so in the report with `BLOCKED: status not in progress`.
-3. `type: bug`: apply *Reproduction before the fix* first. Then plan 2–6 phases and write the `phases:` checkpoint (*Phase plan*). Implement one phase, run the project’s checks for the code you touched, then launch Consultant. Repeat until every phase has `continue` (or debt protocol / launch cap says to finish).
+3. `type: bug`: apply *Reproduction before the fix* first. Then plan 2–6 phases and write the `phases:` checkpoint (*Phase plan*). Implement one phase, check it as *What you run* says, then launch Consultant. Repeat until every phase has `continue` (or debt protocol / launch cap says to finish).
 4. When all phases have `continue`, run the **Close-out**. Then, in this order:
    1. Append the run's consolidated entry to the log in its store (agent `implementer`, action `implemented`): the branch, a short change summary, files created/changed/deleted in the code (repo-relative; not this task’s spec/prompt/log), and the run's `C<phase>:` items. A later fix round appends a new one; never edit earlier rows.
-   2. Run `.seh/scripts/set-status <task> implemented` (tracker step `codeReview`). It refuses without the `phases:` entry, a verdict for every phase of the newest one, this entry, an unchanged project version and green tests (`agents.testCommand`; its `BLOCKED:` line names the saved output). Fix what is yours and run it again; `no test command` is a stop.
+   2. Run `.seh/scripts/set-status <task> implemented` (tracker step `codeReview`). It refuses without the `phases:` entry, a verdict for every phase of the newest one, this entry, an unchanged project version and every gate settled, `human` ones aside (its `BLOCKED:` line names the gate, its state and the call to run). Fix what is yours and run it again. With a `command` gate whose tests are also red on the base, add `--pre-existing "<failing test>"` for each (*Red checks*).
    Do not set `in review` or `done`: the Reviewer owns those. A fix round ends the same way.
 
 ## Output
 
-Report the task basename and key, branch (or the launch checkout), phases, in a `type: bug` task the reproduction (reproduced, or not reproduced and on which path) and root cause, Consultant verdicts per phase (with the fate of each id), debt/stale/skipped `should-fix` lines, each requirement and AC as `met` (with evidence) or open, open items with their **Close-out** category and evidence, work "handed off", a `/{{prefix}}learnthelesson` offer for a new verification method, and the status read from its store after the run: `implemented`, or unchanged with a `null` tracker map. A run stopped before all phases have `continue` reports the status it left.
+Report the task basename and key, branch (or the launch checkout), phases, in a `type: bug` task the reproduction (reproduced, or not reproduced and on which path) and root cause, Consultant verdicts per phase (with the fate of each id), debt/stale/skipped `should-fix` lines, each requirement and AC as `met` (with evidence) or open, each gate with its state (`gate list`), open items with their **Close-out** category and evidence, work "handed off", a `/{{prefix}}learnthelesson` offer for a new verification method, and the status read from its store after the run: `implemented`, or unchanged with a `null` tracker map. A run stopped before all phases have `continue` reports the status it left.

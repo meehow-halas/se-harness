@@ -202,7 +202,7 @@ for (const host of HOSTS) {
         const gate = (...a) => spawnSync("sh", [path.join(dir, ".seh/scripts/run-gate"), ...a], { cwd: dir, encoding: "utf8" });
         assert.match(gate("stop", run, "--question", "Q1", "--kind", "version", "--text", "minor?").stdout, /^BLOCKED:/);
         assert.ok((await h.end()).block);
-        assert.match(gate("stop", run, "--blocked", "no credentials", "--evidence", "HTTP 401").stdout, /^OK/);
+        assert.match(gate("stop", run, "--blocked", "no credentials", "--evidence", "HTTP 401", "--kind", "other").stdout, /^OK/);
         assert.equal(await h.end(), null);
       }));
 

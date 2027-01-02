@@ -26,13 +26,13 @@ Before any work, R8 applies (`.seh/references/orchestration.md`): the four check
 Git disabled (`agents.baseBranch` empty or `null`): there are no PRs to merge.
 
 ```text
-BLOCKED: /{{prefix}}shipit needs git — set agents.baseBranch with /{{prefix}}setit-se
+BLOCKED: /{{prefix}}shipit needs git — set agents.baseBranch with /{{prefix}}setit
 ```
 
 Any git operation disabled (`agents.git` present and one of `worktree`, `commit`, `push`, `pr` not `true`; missing `agents.git` = all enabled):
 
 ```text
-BLOCKED: /{{prefix}}shipit needs worktree, commit, push and pr enabled — change them in /{{prefix}}setit-se
+BLOCKED: /{{prefix}}shipit needs worktree, commit, push and pr enabled — change them in /{{prefix}}setit
 ```
 
 An explicit user request does not satisfy this requirement. A disabled tracker action or git operation is off automatically only: a child does it on the user's explicit request made in that child's session (agent files, `--user-request`). The parent never adds `--user-request` and adds no line to the child prompt for it.
@@ -41,7 +41,7 @@ An explicit user request does not satisfy this requirement. A disabled tracker a
 
 Only in a workspace root (R10). Keys are `<project>/<key>` and may span projects; the rules below hold per project, with that project's config, and scripts take `--project <name>` (`fanout-plan` takes qualified keys instead). Differences:
 
-- **Guard:** select the keys first. Every project with a key in the run must pass the guard and have git with all four operations; the `BLOCKED:` line names the project. A project without a key needs neither.
+- **Guard:** select the keys first. Every project with a key in the run must pass the guard, be a git repository of its own and have git with all four operations; the `BLOCKED:` line names the project. A project without a key needs neither.
 - **Key selection** without keys: every `todo` task with spec and prompt of **all** projects. A project whose tracker has `status` ON needs keys: `BLOCKED: /{{prefix}}shipit needs keys for project <name> — name the keys`.
 - **`depends`:** cross-project edges are `--depends p1/K1:p2/K2`. A dependency outside the invocation is judged in its own project: **Resolve** as written, with that `--project`; with a target, `--target` only when that project has a key in the run. When that project has git or the `pr` operation off, there is no pull request to read: judge it with `.seh/scripts/dep-state <project>/<key>` without `--target` (`satisfied: yes`).
 - **Target branch:** the same name in every project with a key (a generated one must be free in all of them, section 7); `start-target` once per such project, before any session. A final pull request, when asked, is one per such project.
@@ -76,6 +76,8 @@ No tasks found: `BLOCKED: no todo tasks with spec and prompt — run /{{prefix}}
 
 ## Resolve (parent, once)
 
+**Task name.** Every key, `depends` keys outside the invocation included, goes through `.seh/scripts/task-name <key>` (with a target `--target <branch>`) first: the `basename:` it prints is what `pr-state` takes and what names `.seh/local/receipts/<basename>.json`. No `basename:` line: no task holds the key yet.
+
 Per key, each part from its store, as `/{{prefix}}runit` resolves one key (spec, prompt, status, `depends`). Check PR state with `.seh/scripts/pr-state <KEY>`, with a target `.seh/scripts/pr-state <KEY> --target <branch>` (`state: merged|open|none`, `base:`, `merged_at:`, `merge_commit:`, `url:`, `in_target:`).
 
 **Finished** means `state: merged` with `base:` equal to the run's branch, or, with a target, `base:` equal to `agents.baseBranch` and `in_target: yes`. Any other `open` or `merged` answer whose `base:` is not the run's branch is a PR elsewhere: that key is not started and its dependents are `blocked`: `BLOCKED: <KEY> has a PR into <base>, not into <run's branch> — rerun naming <base>, or bring the code into <run's branch> yourself`.
@@ -98,7 +100,7 @@ Call the planner:
 
 Default `--max 4`; more needs the user's yes. Output: `mode`, `max`, `ready`, `waiting`, `blocked`, `queued`, `stuck` (procedure and field meanings: `.seh/references/session-fanout.md`). `mode: sequential` cannot occur here (git is enabled). A `BLOCKED:` from the planner: fix the arguments and retry.
 
-Before starting anything, show the keys, the `depends` edges, the first wave (`ready`) and the rest (`waiting`, `blocked`, `queued`), and say that finished tasks are **merged into `agents.baseBranch`** (with a target: into the target; show its name and whether a final pull request target → base will be opened). Ask **once** for the go-ahead. This is the only question the parent asks. No answer = start nothing. Reruns after a go-ahead (next waves) do not ask again.
+Before starting anything, show the keys, the `depends` edges, the first wave (`ready`) and the rest (`waiting`, `blocked`, `queued`), and say that finished tasks are **merged into `agents.baseBranch`** (with a target: into the target; show its name and whether a final pull request target → base will be opened), and that each PR waits for its checks before it is merged: red checks, or checks unfinished at `agents.checks.timeLimit` (seconds, default 1800; `0` does not wait), leave the PR open. Ask **once** for the go-ahead. This is the only question the parent asks. No answer = start nothing. Reruns after a go-ahead (next waves) do not ask again.
 
 Record the run start time, and `git rev-parse origin/<base>` (base commit before). With a target, then run `.seh/scripts/start-target <branch>` once, before any session, and take the target commit before from `commit:` of `.seh/scripts/start-target <branch> --check`.
 
@@ -127,10 +129,12 @@ Auto-merge: yes
 
 When woken (sehd: by a `[sehd] <name> (<id>) is idle…` message), read `list_sessions` / `get_session` for every started key; with sehd `session-spawn list --name <KEY>` or `session-spawn get <id>`: `phase: finished` is a session that ended, `failed` ended without success (no merged PR: the *Anything else* rule below), `waiting` is waiting on the user (still running), `running` goes to `--running`; a final `BLOCKED:` is in `last_reply:` of `get`.
 
+A child waiting for the checks of its PR is still `running`; it calls `merge-pr` again until a final answer.
+
 1. A session that ended: run `.seh/scripts/pr-state <KEY>` (with a target add `--target <branch>`).
    - Finished (*Resolve*) → the key is finished: add it to `--done`. Record `merged_at:` and `merge_commit:`.
    - Not finished and the session waits on the user (open `Q<n>`, or interactive acceptance) → still running: keep it in `--keys` and `--running`; its dependents stay `waiting`. The user answers in that session; do not relay it.
-   - Anything else (no PR, open PR, a final `BLOCKED:`) → the key did **not** finish. Remove it from `--keys` (and from `--running` unless its session is still alive) on the next planner call, so its dependents report `blocked`. Also drop that key's own `--depends KEY:DEP` entries (the planner refuses a `--depends` entry whose key is not in `--keys`); entries that name it as the dependency stay. Keep its `BLOCKED:` line and the session link for the report.
+   - Anything else (no PR, open PR, a final `BLOCKED:`; also the PR left open because of a failure proven on the base or an `unmet` gate, or by `merge-pr` over red, unfinished or unreadable checks) → the key did **not** finish. Remove it from `--keys` (and from `--running` unless its session is still alive) on the next planner call, so its dependents report `blocked`. Also drop that key's own `--depends KEY:DEP` entries (the planner refuses a `--depends` entry whose key is not in `--keys`); entries that name it as the dependency stay. Keep its `BLOCKED:` line and the session link for the report.
 2. A session still running → `--running`.
 3. Call `fanout-plan` again with the updated lists and start the next `ready` keys.
 
@@ -170,16 +174,18 @@ Written by the parent when the fan-out ends: `ready` is empty and no session is 
 Sections, in this order:
 
 1. **Header**: run start / end, total duration, mode, host, `agents.baseBranch`, base commit before (`git rev-parse origin/<base>` at start) and after (at end), with a target also the target, its commit before and after (`commit:` of `start-target <branch> --check` at start and at end), and the final pull request URL when one was asked for, key selection (named keys or "all `todo`"), `--max`.
-2. **Summary counts**: merged / blocked / not started (dependency blocked) / skipped (already merged before the run).
-3. **Per-task table**: key, title (from spec), wave number, session link, start, end, duration, status, PR URL, merge commit, merged at, result (`merged` / `BLOCKED: …` / `Q<n>` / not started).
+2. **Summary counts**: merged / blocked / open PR (failure on the base or unmet gate) / not started (dependency blocked) / skipped (already merged before the run).
+3. **Per-task table**: key, title (from spec), wave number, session link, start, end, duration, status, PR URL, merge commit, merged at, result (`merged` / `BLOCKED: …` / `Q<n>` / open PR (failure on the base or unmet gate) / not started), gates (each id, kind and state; `.seh/references/orchestration.md` R13, **Reports**: from `gates` in the task’s receipt `.seh/local/receipts/<KEY>.json`, in a workspace `.seh/local/receipts/<project>/<KEY>.json`; a `source` record `read` on a `done` task is `met`; `n/a` without a receipt).
 4. **Done**: per merged task, what was delivered (one or two lines from the spec goal / the change record line the child added).
 5. **Agent runs**: one line per task, counts only, read from the task log, plus the log path (do not copy log rows; `Implementer phases N` is the number of phases in the newest `phases:` entry, `C items N` the number of distinct ids `C<phase>.<n>` in the verdict items, a `C<id>:` line is not counted twice): `Implementer phases N · Consultant passes N (C items N, debt accepted N) · Reviewer rounds N (❌ N, ⚠️ N)`. A task log read from the tracker (`log` ON, via `get`): Consultant `n/a` (not logged on the work item); the other counts come from the entries’ `<agent> · <entry kind>` headers and notes. Brainstorm personae are not reported (they do not run inside `/{{prefix}}shipit`).
-6. **Not done and why**: per task not merged, the exact `BLOCKED:` line or open `Q<n>` and the session where it is; tasks never started and which dependency stopped them.
+6. **Not done and why**: per task not merged, the exact `BLOCKED:` line or open `Q<n>` and the session where it is; for a `merge-pr` refusal over checks, also the PR URL and the next step the line names; for a PR left open because of a failure proven on the base, the failing tests (`proof.names` of the gate in `gates` of that receipt; a check with no gate: the `open:` item of the task log) and that a person has to review and merge the PR; for one left open or `in review` over an `unmet` gate, the gate, its reason and what a person does (meet it or waive it); tasks never started and which dependency stopped them.
 7. **Decisions taken by agents** (`autonomous` / `critical`): the `Q<n>` decisions recorded in each task log, as facts, so the user can review them.
 8. **Open warnings**: ⚠️ items the Reviewer left (not blocking, not fixed).
 9. **Dependency graph and actual order**: edges from `depends` and the waves as they ran.
 10. **What is left**: tasks still `todo` / `in progress` / with an open PR, with their status.
-11. **Next actions for the user**: concrete commands or steps (answer `Q<n>` in session X, merge PR Y by hand (resolve its conflict first if it has one), `/{{prefix}}planit <KEY>`, rerun `/{{prefix}}shipit <keys>` for the rest, commit the report), most important first.
+11. **Next actions for the user**: concrete commands or steps (answer `Q<n>` in session X, merge PR Y by hand (resolve its conflict first if it has one), `/{{prefix}}planit <KEY>`, rerun `/{{prefix}}shipit <keys>` for the rest, commit the report when it is in a project repository), most important first.
+
+**With `artifacts`**: the report is in the artifacts dir of each project with a key; do not ask the user to commit it. A key whose PR is merged but whose status is not `done` is not finished, at **Resolve** and between waves: do not pass it in `--done`; drop it from `--keys` as a key that did not finish, so its dependents are `blocked`. Name `/{{prefix}}checkit <KEY>` for it in **Next actions** and in the end report, then a rerun of `shipit`.
 
 ## End report (chat)
 
@@ -187,7 +193,9 @@ A short table plus the report path; the file holds the detail:
 
 | Key | Session | State |
 |-----|---------|-------|
-| `<KEY>` | `[title](#local_<id>)` | `merged` / `BLOCKED: …` / `Q<n>` / waiting / not started |
+| `<KEY>` | `[title](#local_<id>)` | `merged` / `BLOCKED: …` / `Q<n>` / open PR (failure on the base or unmet gate) / waiting / not started |
+
+Under the table: each gate of each task with its state (R13, **Reports**).
 
 Then: `Run report: docs/run-reports/<file>`. In `autonomous` mode the report asks nothing: no follow-up question, no choice buttons.
 

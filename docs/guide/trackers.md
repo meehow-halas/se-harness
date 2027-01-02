@@ -1,12 +1,14 @@
 # Trackers and statuses
 
-[← README](../../README.md) · Contracts in full: [`docs/prd.md`](../prd.md)
+[← README](../../README.md)
 
 ## One active tracker
 
 **Exactly one tracker:** files, Jira, **or** Azure DevOps, never two at once. With Jira or Azure DevOps you choose per [write action](#write-actions) what goes to the tracker; the rest stays in repo files. Spec, prompt, log and status each live in one place, never both.
 
 Which tracker is active is in `harness.config.json`. If `agents.tracker` is present, its `kind` (`jira` or `ado`) is the active tracker; a config without `kind` is Jira. If it is absent, the files tracker is active.
+
+In a [separate seh repo](setup.md#config-files) the team's tracker is in the shared `harness.config.json`, and a project file says what differs: nothing (`{}`), its own values, another tracker, or `null` for none. Removing it asks: one project (`"tracker": null`) or all (the shared block and every project's entry). A mapping added during work goes to the project file.
 
 Switching trackers does **not** migrate. Connect Jira or Azure DevOps → new work follows the write actions; leftover files of tasks not [bound](#binding) to an item stay as they are. Remove the tracker → new work is files only; existing tickets are not copied into files.
 
@@ -22,7 +24,7 @@ Same artifact shape on both trackers (markdown files, or mapped Jira / Azure Dev
 
 ## Write actions
 
-Reading a connected tracker is always on. Writes are chosen in `/_setit-se`, in one question with five actions (`agents.tracker.write`). Nothing is preselected. Reply for example `all`, `none`, or `spec, status`. The same actions apply to Jira and Azure DevOps.
+Reading a connected tracker is always on. Writes are chosen in `/_setit`, in one question with five actions (`agents.tracker.write`). Nothing is preselected. Reply for example `all`, `none`, or `spec, status`. The same actions apply to Jira and Azure DevOps.
 
 | Action | On: SE Harness | Off: where it is kept |
 |--------|----------------|-----------------------|
@@ -34,11 +36,11 @@ Reading a connected tracker is always on. Writes are chosen in `/_setit-se`, in 
 
 Off means not automatic: the script refuses the write with `BLOCKED:` before contacting the tracker, unless [you asked for it](setup.md#on-your-request). `ado get` / `jira get` reads each part from wherever its action puts it.
 
-Change the actions later in `/_setit-se`. The change itself copies nothing. After you turn an action on, a bound task's local content moves to the tracker at the next step that touches it; turning one off copies nothing back to files.
+Change the actions later in `/_setit`. The change itself copies nothing. After you turn an action on, a bound task's local content moves to the tracker at the next step that touches it; turning one off copies nothing back to files.
 
 ### Upgrading from 1.x
 
-2.0 replaces `agents.tracker.readOnly` with `agents.tracker.write`. Until you run `/_setit-se`, `get` and every write stop with `BLOCKED: tracker config predates 2.0 — run /_setit-se`. Setup migrates once and shows the result:
+2.0 replaces `agents.tracker.readOnly` with `agents.tracker.write`. Until you run `/_setit`, `get` and every write stop with `BLOCKED: tracker config predates 2.0 — run /_setit`. Setup migrates once and shows the result:
 
 | 1.x config | 2.0 `write` |
 |------------|-------------|
@@ -58,6 +60,8 @@ A task is **bound** to an item when `tracker:` in its spec frontmatter holds the
 
 **Dependencies.** `depends` reads each status where that task keeps it: the tracker (must equal the mapped `blocker`) for a bound task with `status` on, otherwise the local frontmatter (must be done). A tracker key that no local spec holds is always checked on the tracker.
 
+In a [separate seh repo](setup.md#separate-seh-repo) a `done` status is visible before the merge, so a dependency of a task with a local spec also needs its PR merged into the base branch (with a [target branch](workflow.md#target-branch), the target branch rule applies instead). With git or the `pr` operation off in the dependency's project, `done` alone passes.
+
 ## Files tracker (default)
 
 One task = three files, same basename (example `001-feature-example-name`):
@@ -72,13 +76,15 @@ Task key = basename. Branch name = basename.
 
 The number of a new task is the highest one found in these directories, in task branch names (local and remote, as of your last fetch) and in a counter kept in `.git/`, plus one (`.seh/scripts/next-task`; with git disabled, the directories only). Gaps are normal: a number is not reused and tasks are never renumbered.
 
-Status lives in the spec file frontmatter. The strings come from `agents.statuses` in config. Do not translate them from the conversation language. Change those strings with `/_setit-se` (config only).
+Status lives in the spec file frontmatter. The strings come from `agents.statuses` in config. Do not translate them from the conversation language. Change those strings with `/_setit` (config only).
 
 When Implementer or Reviewer starts a worktree, `start-task` copies this task’s three files from the launch working tree into the worktree when they exist there, and removes their uncommitted copies from the launch working tree. From then on the task's files live in the worktree, and after the PR on the task branch.
 
+In a [separate seh repo](setup.md#separate-seh-repo) nothing is copied: task files and the credentials file stay in `projects/<name>/`.
+
 ## Jira tracker
 
-Connect, change, or remove only through `/_setit-se` (`"connect Jira"` / the first-run offer). There is no `seh` CLI for Jira. Agents and setup call `.seh/scripts/jira` (Jira Cloud REST). They do not use MCP and do not compose `curl`.
+Connect, change, or remove only through `/_setit` (`"connect Jira"` / the first-run offer). There is no `seh` CLI for Jira. Agents and setup call `.seh/scripts/jira` (Jira Cloud REST). They do not use MCP and do not compose `curl`.
 
 Credentials: you put the token in a project-local ignored file `harness.credentials.local.json`:
 
@@ -110,7 +116,7 @@ Project permissions the user also needs in the Jira project: Browse projects (wi
 
 **Add** (no tracker yet, or you accept the first-run offer). One question at a time: URL, user, project key. Setup creates `harness.credentials.local.json` with an empty `jiraToken` if the file is missing; put the token there and confirm. Setup runs `.seh/scripts/jira meta`, which lists the project's statuses, issue types, and fields, then asks the [write actions](#write-actions). Then it maps only what the enabled actions need, one question per group: `status` → each workflow step `todo`, `inProgress`, `codeReview`, `inReview`, `done` to a status from that list, or skip = `null`; `spec` / `prompt` / `log` → where each lives (a custom field, description, or comments); `create` → issue types for `feature` and `bug`. `blocker` (if you use `depends`) and `fetchFields` are always asked. Agents transition only to those exact strings; they do not invent Jira status names.
 
-`null` means that step does not call a Jira transition. There is no file fallback for it. If a mapped status is missing from that issue type’s workflow, work stops — fix the mapping in `/_setit-se`.
+`null` means that step does not call a Jira transition. There is no file fallback for it. If a mapped status is missing from that issue type’s workflow, work stops — fix the mapping in `/_setit`.
 
 **Change** (tracker already there): change the integration (same mapping questions; token stays unless you rotate it in the credentials file), toggle write actions (a newly enabled one asks only for its missing maps), or remove it.
 
@@ -135,7 +141,7 @@ The table shows a bound task with every action on. A row whose [action](#write-a
 
 ## Azure DevOps tracker
 
-Connect, change, or remove only through `/_setit-se` (`"connect Azure DevOps"` / the first-run offer). There is no `seh` CLI for it. Agents and setup call `.seh/scripts/ado` (Azure DevOps Boards, WIT REST `api-version=7.1`). They do not use MCP, `az boards`, or `curl`.
+Connect, change, or remove only through `/_setit` (`"connect Azure DevOps"` / the first-run offer). There is no `seh` CLI for it. Agents and setup call `.seh/scripts/ado` (Azure DevOps Boards, WIT REST `api-version=7.1`). They do not use MCP, `az boards`, or `curl`.
 
 Credentials: you put the PAT in the same ignored file `harness.credentials.local.json`:
 
@@ -175,8 +181,8 @@ todo → in progress → implemented → in review → done
 |--------|---------|-------------|
 | `todo` | Spec and prompt exist or are being written. Architect does not advance past this. | Architect; then Implementer |
 | `in progress` | Implementation + Consultant loop. | Implementer (+ Consultant, launched by them) |
-| `implemented` | Implementation finished; the Reviewer may start. | Implementer (end of its run) |
-| `in review` | A review round is running or waiting for your acceptance. ❌ moves it back to `in progress`. | Reviewer |
+| `implemented` | Implementation finished; the Reviewer may start. An open [change round](workflow.md#reviewer) moves it back to `in progress`. | Implementer (end of its run) |
+| `in review` | A review round is running or waiting for your acceptance. ❌ or an open change round moves it back to `in progress`. | Reviewer |
 | `done` | Clean review accepted and every enabled [git operation](setup.md#git-operations) finished (by default commit, push, PR). The feature is finished. | Reviewer, at acceptance |
 
-You merge the PR on GitHub (`/_shipit` merges it for you). The merge does not change the status; `done` is already set. Without git, or with operations off, the statuses are the same; only those git actions are skipped.
+You merge the PR on GitHub (`/_shipit` merges it for you). The merge does not change the status; `done` is already set. In a [separate seh repo](setup.md#separate-seh-repo) `done` comes after the last project git operation, also with a tracker, and `depends` also waits for the merge (not with git or the `pr` operation off). Without git, or with operations off, the statuses are the same; only those git actions are skipped.

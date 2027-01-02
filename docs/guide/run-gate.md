@@ -7,7 +7,7 @@ A run of `/_runit`, `/_doit` or `/_checkit` cannot end its turn while a task is 
 Two parts work together:
 
 - **The hook** (`.seh/scripts/run-gate`, called by your host's stop hook). It arms a run when your prompt starts with a guarded skill and checks at every end of turn.
-- **The status script** (`.seh/scripts/set-status`). A task moves forward only through it. It refuses an illegal step, a missing log entry or red tests, and it writes the receipt the hook trusts.
+- **The status script** (`.seh/scripts/set-status`). A task moves forward only through it. It refuses an illegal step, a missing log entry or an unmet [gate](workflow.md#gates), and it writes the receipt the hook trusts.
 
 ## What the gate wants
 
@@ -38,20 +38,18 @@ The agent registers the reason with `run-gate stop <run> …`; the run is then p
 
 | Reason | Command |
 |--------|---------|
-| Something broke and cannot be fixed here | `--blocked "<what stopped>" --evidence "<the failing line>"` |
+| Something broke and cannot be fixed here | `--blocked "<what stopped>" --evidence "<the failing line>" --kind other` |
+| A red check the agent could not fix | `--blocked "<what stopped>" --evidence "<the failing line>" --kind tests`, plus `--attempt "<what was tried>"` three times or `--base-output <file>` |
 | A decision is yours | `--question Q<n> --kind requirement\|design\|technical\|consent --text "<question>"` |
 | Keys run in other sessions (fan-out) | `--handed-off <session>…` |
 
+- `--kind` is required with `--blocked`. A `tests` stop is refused with fewer than three different attempts and no output of the base.
 - In `autonomous` mode no question is allowed; the agent decides and records it.
 - A question about the version is never allowed during a task. The Reviewer sets the version after acceptance.
 - An interrupt (Esc) is never blocked.
 - Your next ordinary prompt gets one line saying the run is paused. `run-gate resume <run>` continues it.
 
 You can always stop yourself: close the host. Runs older than 14 days are cleaned up.
-
-## Test command
-
-`set-status` runs the project's tests itself before `implemented` and `done`. Set it in `/_setit-se` (`agents.testCommand`, team setting). `false` means the project has no tests. Until it is set, `set-status` refuses those two steps with `BLOCKED: no test command`. A project updated from 3.4.0 gets the question the next time `/_setit-se` runs.
 
 ## Hosts
 
@@ -67,7 +65,7 @@ You can always stop yourself: close the host. Runs older than 14 days are cleane
 
 ## What the gate does not prove
 
-- It proves that a receipt exists, the log has the phase plan and verdicts, and the tests passed when the status moved. It does not prove the code is right. The Reviewer still reads it.
+- It proves that a receipt exists, the log has the phase plan and verdicts, and the task's gates were settled when the status moved. It does not prove the code is right. The Reviewer still reads it.
 - It guards only a run you typed (first line of the prompt). A skill the model loads by itself is not armed.
 - A host not in the table has no guard.
 - A hook that crashes lets the turn end, with a warning.

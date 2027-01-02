@@ -33,7 +33,7 @@ Plain language: X5 in `.seh/references/orchestration.md` applies to everything y
 
 One call is one task: a task name (basename), a Jira issue key, or an ADO work item id. In a workspace, `<project>/<basename>`. No task named: ask which one. Several: do the first and say to run the skill again for each of the others.
 
-`<KEY>` in the file name is the task's basename; the issue key or work item id when no local spec holds it. A key that a local spec holds in `tracker:` means that task.
+A tracker key goes through `.seh/scripts/task-name <key>` first. `<KEY>` in the file name is the task's basename (its `basename:`); the issue key or work item id when no local spec holds it. A key that a local spec holds in `tracker:` means that task.
 
 ## Read the spec
 
@@ -93,4 +93,4 @@ After recording or reading a `fail`, offer once to report it as a bug with `/{{p
 
 ## After
 
-End with the path, the counts (`pass` / `fail` / `blocked` / not tested) and, when there is no `fail`, what is left to test. Scenarios noted `task description changed — test again` count as not tested, and those noted `removed from the task description` are listed apart; their results stay in the file. The file is saved in the project folder; this skill does not send it anywhere.
+End with the path, the counts (`pass` / `fail` / `blocked` / not tested) and, when there is no `fail`, what is left to test. Scenarios noted `task description changed — test again` count as not tested, and those noted `removed from the task description` are listed apart; their results stay in the file. The file is saved in the project folder; this skill does not send it anywhere (with `artifacts`, only as said above).

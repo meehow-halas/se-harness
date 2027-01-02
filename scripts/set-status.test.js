@@ -19,202 +19,218 @@ const { withWorkspace } = require("../test/workspace");
 const {
   BASE,
   PHASES,
-  STATUSES,
   accepted,
+  STATUSES,
   closeOut,
-  fileLog,
   rejected,
   setup,
-  started,
+  specChange,
 } = require("../test/task-store");
+const { moves, read, refuses, toImplemented } = require("../test/set-status-store");
 
-const STORES = ["file", "jira", "ado"];
-const STEPS = ["todo", "in progress", "implemented", "in review", "done"];
-const FROM = {
-  "in progress": ["todo", "in review", "in progress"],
-  implemented: ["in progress"],
-  "in review": ["implemented", "in review"],
-  done: ["in review"],
-};
+describe("set-status --pre-existing", () => {
+  // Red when the directory holds `failing`; the output is its content.
+  const SUITE = "if [ -f failing ]; then cat failing; exit 7; fi";
+  const OLD = "suite-old-9x";
+  const flags = (...names) => names.flatMap((n) => ["--pre-existing", n]);
 
-const read = (dir, rel) => fs.readFileSync(path.join(dir, rel), "utf8");
+  function commit(cwd, rel, body) {
+    writeFile(cwd, rel, body);
+    git(cwd, ["add", rel]);
+    git(cwd, ["commit", "-q", "-m", `change ${rel}`]);
+  }
 
-// A refusal: BLOCKED, the status as before, no receipt written or changed.
-function refuses(s, args, message) {
-  const status = s.status();
-  const receipt = s.receipt();
-  const result = s.run(args);
-  assertBlocked(result, message);
-  assert.equal(s.status(), status);
-  assert.deepEqual(s.receipt(), receipt);
-  return result;
-}
+  // A task in its worktree, ready for implemented. base: the failure committed
+  // on the base branch before the task started.
+  function started(cwd, { base = `${OLD} fails\n`, command = SUITE, before } = {}) {
+    const s = setup(cwd, "file", { command });
+    if (base) commit(cwd, "failing", base);
+    if (before) before(s);
+    const wt = startWorktree(cwd, s.task);
+    assertOk(s.run(["in progress"]));
+    s.log(PHASES, closeOut());
+    s.gate();
+    return { s, wt };
+  }
 
-function moves(s, step) {
-  const parsed = assertOk(s.run([step]), { step, store: s.kind, status: s.expected(step) });
-  assert.equal(s.status(), s.expected(step));
-  assert.equal(s.receipt().step, step);
-  return parsed;
-}
+  // What must survive any run: no extra worktree, the checkout as it was.
+  function snapshot(cwd) {
+    writeFile(cwd, "mine.txt", "uncommitted\n");
+    const state = () => [
+      git(cwd, ["worktree", "list", "--porcelain"]).stdout,
+      git(cwd, ["status", "--porcelain"]).stdout,
+      git(cwd, ["rev-parse", "HEAD", "--abbrev-ref", "HEAD"]).stdout,
+      git(cwd, ["stash", "list"]).stdout,
+      fs.readFileSync(path.join(cwd, "mine.txt"), "utf8"),
+    ];
+    const first = state();
+    return () => assert.deepEqual(state(), first);
+  }
 
-function toImplemented(s) {
-  moves(s, "in progress");
-  s.log(PHASES, closeOut());
-  moves(s, "implemented");
-}
+  test("a failure on both passes, keeps both outputs and stays until a green run", () => {
+    withTempDir((cwd) => {
+      const { s, wt } = started(cwd);
+      const from = git(cwd, ["rev-parse", BASE]).stdout.trim();
+      // The base moves on and is fixed; the proof still runs on the task's start.
+      git(cwd, ["rm", "-q", "failing"]);
+      git(cwd, ["commit", "-q", "-m", "fixed later"]);
+      refuses(s, ["implemented"], /gate G1 is red/);
+      const unchanged = snapshot(cwd);
+      const out = assertOk(s.run(["implemented", ...flags(OLD)]), { gates: "G1 pre-existing", status: "built", base: from });
+      unchanged();
+      assert.equal(s.status(), "built");
+      const held = s.receipt().gates.G1.proof;
+      assert.deepEqual([held.names, held.base, s.receipt().gates.G1.exit], [[OLD], from, 7]);
+      assert.equal(out.fields["test-output"], held.testLog);
+      assert.equal(out.fields["base-output"], held.baseLog);
+      assert.notEqual(held.testLog, held.baseLog);
+      for (const file of [held.testLog, held.baseLog]) assert.match(fs.readFileSync(file, "utf8"), new RegExp(OLD));
 
-for (const kind of STORES) {
-  describe(`set-status, ${kind} store`, () => {
-    const inTask = (run, options) => () => withTempDir((cwd) => run(setup(cwd, kind, options)));
+      assertOk(s.run(["in review"]));
+      assert.deepEqual(s.receipt().gates.G1.proof, held);
+      s.log(PHASES, closeOut(), accepted);
+      assertOk(s.close());
+      fs.rmSync(path.join(wt, "failing"));
+      refuses(s, ["done", ...flags(OLD)], /gate G1 is stale/);
+      assertOk(s.gate());
+      const done = assertOk(s.run(["done", ...flags(OLD)]), { gates: "G1 met" });
+      assert.match(done.fields.note, /not used/);
+      assert.equal("proof" in s.receipt().gates.G1, false);
+    });
+  });
 
-    test("walks every allowed transition, with a fix round, to done", inTask((s) => {
-      moves(s, "in progress");
-      assertUnchanged(s.run(["in progress"]), { status: s.expected("in progress") });
-      s.log(PHASES, closeOut());
-      assertOk(s.run(["implemented"]), { tests: "passed" });
-      moves(s, "in review");
-      assertUnchanged(s.run(["in review"]));
-      s.log(PHASES, closeOut(), started, rejected);
-      moves(s, "in progress");
-      s.log(PHASES, closeOut(), started, rejected, closeOut());
-      moves(s, "implemented");
-      moves(s, "in review");
-      s.log(PHASES, closeOut(), started, rejected, closeOut(), accepted);
-      assertOk(s.close(), { task: s.task });
-      moves(s, "done");
-    }));
+  test("a later refused run does not overwrite the proof", () => {
+    withTempDir((cwd) => {
+      const { s, wt } = started(cwd);
+      assertOk(s.run(["implemented", ...flags(OLD)]));
+      assertOk(s.run(["in review"]));
+      s.log(PHASES, closeOut(), accepted);
+      assertOk(s.close());
+      const { testLog, baseLog } = s.receipt().gates.G1.proof;
+      const proof = () => [testLog, baseLog].map((file) => fs.readFileSync(file, "utf8"));
+      const before = proof();
+      writeFile(wt, "failing", "suite-later-2p fails\n");
+      refuses(s, ["done"], /gate G1 is stale/);
+      assertBlocked(s.gate(), /G1 is red/);
+      refuses(s, ["done"], /gate G1 is red/);
+      refuses(s, ["done", ...flags("suite-later-2p")], /not in the base output/);
+      assert.deepEqual(proof(), before);
+    });
+  });
 
-    for (const target of Object.keys(FROM)) {
-      test(`every other step is refused for ${target}`, () => {
-        for (const from of STEPS.filter((step) => !FROM[target].includes(step))) {
-          withTempDir((cwd) => {
-            const s = setup(cwd, kind, { step: from });
-            refuses(s, [target], new RegExp(`cannot go to ${target} from ${from}`));
-          });
-        }
+  test("green on the base is refused; status and receipt stay", () => {
+    withTempDir((cwd) => {
+      const { s, wt } = started(cwd, { base: null });
+      writeFile(wt, "failing", `${OLD} fails\n`);
+      s.gate();
+      const unchanged = snapshot(cwd);
+      refuses(s, ["implemented", ...flags(OLD)], /pass on the base/);
+      unchanged();
+    });
+  });
+
+  test("a name missing in an output is refused", () => {
+    withTempDir((cwd) => {
+      const { s, wt } = started(cwd);
+      writeFile(wt, "failing", `${OLD} fails\nsuite-new-4k fails\n`);
+      s.gate();
+      const unchanged = snapshot(cwd);
+      refuses(s, ["implemented", ...flags(OLD, "suite-new-4k")], /suite-new-4k is not in the base output/);
+      refuses(s, ["implemented", ...flags("suite-none")], /suite-none is not in the task output/);
+      unchanged();
+    });
+  });
+
+  test("a base that cannot run the tests is refused", () => {
+    withTempDir((cwd) => {
+      // The dependency is in the task worktree only.
+      const command = `if [ -f deps ]; then echo ${OLD}; else echo 'no deps'; fi; exit 3`;
+      const { s, wt } = started(cwd, { base: null, command });
+      writeFile(wt, "deps", "");
+      s.gate();
+      refuses(s, ["implemented", ...flags(OLD)], /is not in the base output/);
+    });
+  });
+
+  test("a killed base run and a signal to set-status leave no worktree", () => {
+    // The last runner traps the interrupt and exits red, names already printed.
+    const cases = [
+      ["kill -9 $$", /stopped by SIGKILL/],
+      ["kill -TERM $PPID", /stopped by SIGTERM/],
+      ["kill -INT $PPID; exit 130", /stopped by SIGINT/],
+    ];
+    for (const [signal, expected] of cases) {
+      withTempDir((cwd) => {
+        const command = `echo ${OLD}; case "$PWD" in *.base-*) ${signal};; esac; exit 7`;
+        const { s } = started(cwd, { command });
+        const unchanged = snapshot(cwd);
+        refuses(s, ["implemented", ...flags(OLD)], expected);
+        unchanged();
       });
     }
+  });
 
-    test("in review goes back to in progress only with an open ❌", inTask((s) => {
-      toImplemented(s);
-      moves(s, "in review");
-      refuses(s, ["in progress"], /without an open/);
-      s.log(PHASES, closeOut(), accepted);
-      refuses(s, ["in progress"], /without an open/);
-    }));
-
-    test("implemented needs a phase plan, every verdict and a close-out row", inTask((s) => {
-      moves(s, "in progress");
-      s.log(closeOut());
-      refuses(s, ["implemented"], /no phases: entry/);
-      s.log(PHASES, closeOut([1]));
-      refuses(s, ["implemented"], /no Consultant verdict for phase 2/);
-      // The newest plan rules: a third phase needs its verdict too.
-      s.log(PHASES, closeOut(), { ...PHASES, items: ["phases: 1 model; 2 api; 3 docs — added for AC 4"] });
-      refuses(s, ["implemented"], /phase 3/);
-      s.log(PHASES, { agent: "implementer", action: "start", items: ["C1: continue (pass 1) — no findings", "C2: continue (pass 1) — no findings"] });
-      refuses(s, ["implemented"], /no close-out row/);
-      s.log(PHASES, closeOut(), rejected);
-      refuses(s, ["implemented"], /no close-out row for this round/);
-    }));
-
-    test("done needs a current Reviewer report without an open ❌", inTask((s) => {
-      toImplemented(s);
-      moves(s, "in review");
-      assertOk(s.close());
-      s.log(PHASES, closeOut(), started);
-      refuses(s, ["done"], /no Reviewer report/);
-      s.log(PHASES, closeOut(), rejected);
-      refuses(s, ["done"], /open ❌/);
-      s.log(PHASES, closeOut(), { ...accepted, items: ["review: accepted", "❌ AC 3 not met"] });
-      refuses(s, ["done"], /open ❌/);
-      s.log(PHASES, closeOut(), accepted, closeOut());
-      refuses(s, ["done"], /no Reviewer report/);
-      s.log(PHASES, closeOut(), accepted);
-      moves(s, "done");
-    }));
-
-    test("done needs close-task: the message names what is left", inTask((s) => {
-      toImplemented(s);
-      moves(s, "in review");
-      s.log(PHASES, closeOut(), accepted);
-      const first = refuses(s, ["done"], /no closed entry/);
-      assert.match(first.stdout, /docs\/prompt\/.*\.prompt\.md is not archived/);
-      assert.match(first.stdout, new RegExp(`close-task ${s.task} --text`));
-      assertOk(s.close());
-      // A file back in an active folder is refused although the entry exists.
-      writeFile(s.cwd, s.prompt, "# again\n");
-      const second = refuses(s, ["done"], /is not archived/);
-      assert.doesNotMatch(second.stdout, /no closed entry/);
-      fs.rmSync(path.join(s.cwd, s.prompt));
-      moves(s, "done");
-    }));
-
-    test("red tests refuse implemented and done and name the saved output", inTask((s) => {
-      moves(s, "in progress");
-      s.log(PHASES, closeOut());
-      writeFile(s.cwd, "red", "");
-      const result = refuses(s, ["implemented"], /tests failed \(exit 7\)/);
-      const log = path.join(fs.realpathSync(s.cwd), ".seh", "local", "test-output", `${s.task}.log`);
-      assert.ok(result.stdout.includes(log), result.stdout);
-      assert.match(fs.readFileSync(log, "utf8"), /boom-7q/);
-      fs.rmSync(path.join(s.cwd, "red"));
-      moves(s, "implemented");
-      moves(s, "in review");
-      s.log(PHASES, closeOut(), accepted);
-      assertOk(s.close());
-      writeFile(s.cwd, "red", "");
-      refuses(s, ["done"], /tests failed \(exit 7\)/);
-    }));
-
-    test("a missing test command refuses, false passes with tests: none", () => {
-      for (const testCommand of [undefined, "", 3]) {
-        withTempDir((cwd) => {
-          const s = setup(cwd, kind, { agents: { testCommand } });
-          moves(s, "in progress");
-          s.log(PHASES, closeOut());
-          refuses(s, ["implemented"], /no test command — run \/\{\{prefix\}\}setit-se/);
-        });
-      }
-      withTempDir((cwd) => {
-        const s = setup(cwd, kind, { agents: { testCommand: false } });
-        moves(s, "in progress");
-        s.log(PHASES, closeOut());
-        assertOk(s.run(["implemented"]), { tests: "none" });
-        assert.equal(s.receipt().testExit, null);
+  test("the base of a task with a target is the target", () => {
+    withTempDir((cwd) => {
+      const target = "collect/refunds-7";
+      const s = setup(cwd, "file", { command: SUITE });
+      git(cwd, ["checkout", "-q", "-b", target]);
+      commit(cwd, "failing", `${OLD} fails\n`);
+      git(cwd, ["checkout", "-q", BASE]);
+      assertOk(runScript("start-task", [s.task, "--target", target], { cwd }));
+      assertOk(s.run(["in progress"]));
+      s.log({ agent: "implementer", action: "target", items: [`target: ${target}`] }, PHASES, closeOut());
+      assertBlocked(s.gate(), /G1 is red/);
+      assertOk(s.run(["implemented", ...flags(OLD)]), {
+        gates: "G1 pre-existing",
+        base: git(cwd, ["rev-parse", target]).stdout.trim(),
       });
     });
-
-    test("in progress needs the spec and the prompt", inTask((s) => {
-      fs.rmSync(path.join(s.cwd, s.prompt));
-      refuses(s, ["in progress"], /has no prompt/);
-    }));
-
-    test("a call from the task worktree writes the receipt in the launch checkout and tests in the worktree", inTask((s) => {
-      const wt = startWorktree(s.cwd, s.task);
-      assertOk(s.run(["in progress", "--run", "run-77"], wt));
-      s.log(PHASES, closeOut());
-      const parsed = assertOk(s.run(["implemented", "--run", "run-77"], wt));
-      assert.equal(parsed.fields.receipt, fs.realpathSync(s.receiptFile));
-      assert.equal(fs.existsSync(path.join(wt, ".seh", "local")), false);
-      assert.equal(read(wt, "tested-in").trim(), fs.realpathSync(wt));
-      const receipt = s.receipt();
-      assert.deepEqual(
-        [receipt.task, receipt.step, receipt.store, receipt.run, receipt.testExit],
-        [s.task, "implemented", kind, "run-77", 0]
-      );
-      assert.match(receipt.logHash, /^[0-9a-f]{64}$/);
-      assert.ok(!Number.isNaN(Date.parse(receipt.time)));
-      // From the launch checkout the same worktree is used.
-      writeFile(wt, "red", "");
-      s.log(PHASES, closeOut(), rejected);
-      moves(s, "in review");
-      moves(s, "in progress");
-      s.log(PHASES, closeOut(), rejected, closeOut());
-      refuses(s, ["implemented"], /tests failed/);
-    }));
   });
-}
+
+  test("a base branch ahead of origin is the start of the task", () => {
+    withTempDir((cwd) => {
+      const { s } = started(cwd, {
+        base: null,
+        before: () => {
+          git(cwd, ["update-ref", `refs/remotes/origin/${BASE}`, BASE]);
+          commit(cwd, "failing", `${OLD} fails\n`);
+        },
+      });
+      assertOk(s.run(["implemented", ...flags(OLD)]), { base: git(cwd, ["rev-parse", BASE]).stdout.trim() });
+    });
+  });
+
+  test("git off: refused", () => {
+    withTempDir((cwd) => {
+      const s = setup(cwd, "file", { git: false, command: SUITE });
+      assertOk(s.run(["in progress"]));
+      s.log(PHASES, closeOut());
+      writeFile(cwd, "failing", `${OLD}\n`);
+      assertBlocked(s.gate(), /G1 is red/);
+      refuses(s, ["implemented", ...flags(OLD)], /git is off/);
+    });
+  });
+
+  test("only implemented and done take it, with a name", () => {
+    withTempDir((cwd) => {
+      const s = setup(cwd, "file");
+      refuses(s, ["in progress", ...flags(OLD)], /not used by in progress/);
+      refuses(s, ["in review", ...flags(OLD)], /not used by in review|cannot go to/);
+      for (const name of ["", "  "]) refuses(s, ["implemented", ...flags(name)], /missing value for --pre-existing/);
+      refuses(s, ["implemented", "--pre-existing"], /missing value for --pre-existing/);
+    });
+  });
+
+  test("in a workspace the option may come before the task", () => {
+    withWorkspace(({ root, api }) => {
+      writeFile(api, "docs/features/005-x.feature.md", "---\nstatus: queued\n---\n");
+      writeFile(api, "docs/prompt/005-x.prompt.md", "# p\n");
+      const result = runScript("set-status", ["--pre-existing", "pkg/suite", "api/005-x", "in progress"], { cwd: root });
+      assertBlocked(result, /not used by in progress/);
+    }, { api: { statuses: STATUSES } });
+  });
+});
 
 describe("set-status, stores", () => {
   test("ADO comments answered newest first are read oldest first", () => {
@@ -222,6 +238,7 @@ describe("set-status, stores", () => {
       const s = setup(cwd, "ado");
       moves(s, "in progress");
       s.log(PHASES, closeOut());
+      assertOk(s.gate());
       moves(s, "implemented");
       moves(s, "in review");
       // Newest first, as dated: phases, close-out, then the rejection.
@@ -243,6 +260,7 @@ describe("set-status, stores", () => {
         assert.equal(s.status(), "Q Queued");
         assert.equal(s.receipt().step, "in progress");
         s.log(PHASES, closeOut());
+        assertOk(s.gate());
         assertOk(s.run(["implemented"]), { status: "Q Built" });
       });
     }
@@ -350,7 +368,8 @@ const KNOWN = [
 
 // The files are committed on the base, then the task starts.
 function versionTask(cwd, files, options) {
-  const s = setup(cwd, "file", { agents: { testCommand: false }, ...options });
+  const s = setup(cwd, "file", options);
+  writeFile(cwd, s.spec, `${s.specText("queued")}\n## Gates\n\n- none — nothing to run\n`);
   for (const [rel, body] of Object.entries(files)) writeFile(cwd, rel, body);
   if (options?.git !== false) {
     git(cwd, ["add", ...Object.keys(files)]);
@@ -397,6 +416,19 @@ describe("set-status, project versions", () => {
       s.log(PHASES, closeOut(), rejected, closeOut());
       const result = refuses(s, ["implemented"], /VERSION \(3\.0 -> 3\.1\)/);
       assert.doesNotMatch(result.stdout, /node_modules/);
+    });
+  });
+
+  test("a change round keeps the versions of the start", () => {
+    withTempDir((cwd) => {
+      const s = versionTask(cwd, { "VERSION": "3.0\n" });
+      start(s);
+      moves(s, "implemented");
+      writeFile(cwd, "VERSION", "3.1\n");
+      s.log(PHASES, closeOut(), specChange);
+      moves(s, "in progress");
+      s.log(PHASES, closeOut(), specChange, closeOut());
+      refuses(s, ["implemented"], /VERSION \(3\.0 -> 3\.1\)/);
     });
   });
 

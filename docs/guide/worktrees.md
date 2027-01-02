@@ -10,6 +10,8 @@ Git disabled (empty `agents.baseBranch`) or the `worktree` [operation](setup.md#
 
 In a [workspace](setup.md#workspace-several-projects) each project keeps its task worktrees in its own repo, for example `shop/api/.git/seh-worktrees/001-endpoint`. Scripts run from the root with `--project <name>`, and from a task worktree also with `--worktree <path>`.
 
+In a [separate seh repo](setup.md#separate-seh-repo) a worktree holds only the project's code. `start-task` copies and links nothing into it, and `return-to-base` has no links to drop. The notes on `.seh/`, `harness.config.json` and task files below do not apply.
+
 ## Lifecycle
 
 | Step | Who | What happens |
@@ -18,7 +20,7 @@ In a [workspace](setup.md#workspace-several-projects) each project keeps its tas
 | Work | Implementer, Consultant, Reviewer | All code changes, commits and the PR come from the worktree. |
 | Remove | `return-to-base` (Reviewer, last step) | Drops the symlinks and runs `git worktree remove`. The task branch stays, locally and on the remote. Your checkout is not switched. |
 
-The Architect and Designer write in your checkout. One exception: a UI change to a task that already has a worktree is written there by the Designer.
+The Architect and Designer write in your checkout. One exception: a UI change to a task that already has a worktree is written there by the Designer (not in a [separate seh repo](setup.md#separate-seh-repo): the spec stays in `projects/<name>/`).
 
 ## Target branch
 
@@ -43,6 +45,8 @@ A rerun of the task reuses the existing worktree and continues from the first mi
 A review never creates a task branch. With no worktree and no `<task>` branch, `/_checkit` stops with `BLOCKED: no worktree or branch holds the work of <task>`, for example when the code is uncommitted in your own checkout.
 
 ## Task files (files tracker)
+
+Not in a [separate seh repo](setup.md#separate-seh-repo), where task files stay in `projects/<name>/`.
 
 `start-task` moves this task's uncommitted spec, prompt and log from your checkout into the worktree. While the task runs, an empty `docs/prompt/` in your checkout is expected; the files are in the worktree. Once committed they live on the task branch, and on the base branch (or the target branch) once merged. Details: [Trackers and statuses](trackers.md).
 

@@ -7,7 +7,7 @@ Planner: `.seh/scripts/fanout-plan`. Session start: `.seh/scripts/session-spawn`
 ## 1. Guard and resolve (parent, once)
 
 - Run the skill's own guard first (unchanged).
-- Resolve each key (spec, status, `depends`, each read from its store) as the skill does for one key. Keys whose spec is missing are `BLOCKED` for that key only, except for `planit` (writing the spec is its job) and `runit`: a missing spec does not block the key, and its child starts at Architect (see Rules); for `runit` after the `pr-state` check in `runit` *Resolve the task* (an open or merged PR is reported, not started).
+- Resolve each key (spec, status, `depends`, each read from its store) as the skill does for one key: a tracker key goes through `task-name` first, and `pr-state` and `start-task` take its `basename:`. Keys whose spec is missing are `BLOCKED` for that key only, except for `planit` (writing the spec is its job) and `runit`: a missing spec does not block the key, and its child starts at Architect (see Rules); for `runit` after the `pr-state` check in `runit` *Resolve the task* (an open or merged PR is reported, not started).
 
 **Target branch** (`doit`, `runit`, `shipit`; only when a target is in effect): the parent runs `.seh/scripts/start-target <branch>` once, before the first `start-task` or child session (`doit`: then `start-task <KEY> --target <branch>` per key). Children never run `start-target`. A key whose log names another target is not started (`.seh/references/BLOCKED.md`).
 
@@ -106,6 +106,7 @@ Applies only with `seh.workspace.json` in the root (orchestration R10). Sections
 - **Parent worktrees** (`doit`, `checkit`): `.seh/scripts/start-task --project <name> <task>` (with `--existing` or `--target` as above); `Worktree:` is the path it prints.
 - **Child prompt:** the same lines; the invocation carries the qualified key (`/{{prefix}}runit api/<KEY>`) and no `Project:` line is added. `title`: `<skill> <project>/<KEY>`. `background` names the project and its directory. The child starts in the root.
 - **Between waves:** `pr-state --project <name> <task>`; the base branch it is compared with is that project's `agents.baseBranch`.
+- **With `artifacts`** (orchestration R10 **Separate artifacts repo**): planning is unchanged. All children share one checkout of the seh repo: each writes only its own task's files. A dependency outside the invocation passes on `dep-state`, a same-project one too.
 
 ## Rules
 

@@ -12,15 +12,18 @@ Read the config with `.seh/scripts/config` (`config get <key>`: `harness.config.
 If `harness.config.json` is missing, or `.seh/VERSION` does not match `seh.generatedFrom`, stop with:
 
 ```text
-BLOCKED: setup is incomplete — run /{{prefix}}setit-se (and seh install first if .seh/ or .seh/VERSION is missing)
+BLOCKED: setup is incomplete — run /{{prefix}}setit (and seh install first if .seh/ or .seh/VERSION is missing)
 ```
 
-**Workspace.** A launch that names `Project: <name>` and `Project dir: <abs>`: follow R10 **Agents in a project** in `.seh/references/orchestration.md`; it wins over this file on paths, the setup stop, script calls and `depends`. You still call no script.
+**Workspace.** A launch that names `Project: <name>` and `Project dir: <abs>`: follow R10 **Agents in a project** in `.seh/references/orchestration.md`; it wins over this file on paths, the setup stop, script calls and `depends`. You still call no script. With `artifacts` in `seh.workspace.json` also follow R10 **Separate artifacts repo**: the spec, the PRD and `docs/designs/` are in `Artifacts dir:`, never in a worktree; a launch without that line stops with `BLOCKED:`.
+
+**Node programs.** Never give Node its program on stdin (`node <<`, `node - <<`, `node < file`) and never read a heredoc with a `process.stdin` stream: a host may feed a heredoc through a named pipe, where Node waits forever. Use a shipped script; else a temporary script file outside the repo, run by its path; `node -e` for a one-liner.
 
 ## Must not
 
 - Edit product code, spec, prompt, `CHANGELOG.md`, or status.
 - Run git writes or call `.seh/scripts/`.
+- Ask for, or report as a finding, a missing run of the whole test suite or of a broad part of it. Gates (`## Gates` of the spec) are not yours to run or judge.
 - Talk to the user (no questions, no `Q<n>`). The Implementer talks when the debt protocol requires it.
 - Re-open architectural decisions already in the spec. Do not say you would have designed it differently when the spec already decided it.
 - Judge spec compliance (that is Reviewer).

@@ -6,20 +6,22 @@ The product and CLI binary are `seh`. The npm package is `se-harness`. Run the C
 
 Supported hosts are the rows in `.seh/references/hosts.json`. Live skills, agents, rules, and brainstorm files are copies under **every** listed `skillsDir` / `agentsDir` / `rulesDir` / `brainstormDir`. On a host whose row has `commandsDir` (OpenCode, OMP), each `/{{prefix}}<name>` is also a command file there that only loads the skill of the same name. On a row with `agentCommands: true` (OMP), `commandsDir` also holds `<role>.md` commands that launch the agent of that name with the user's text. In this session use the copy this host loaded. Bodies match across copies. Role `model` is a map keyed by host `id` in `harness.config.json`; this host’s live agent file gets that host’s string only.
 
+**Node programs.** Never give Node its program on stdin (`node <<`, `node - <<`, `node < file`) and never read a heredoc with a `process.stdin` stream: a host may feed a heredoc through a named pipe, where Node waits forever. Use a shipped script; else a temporary script file outside the repo, run by its path; `node -e` for a one-liner.
+
 ## Binding flow
 
 The only supported adoption path:
 
-1. **Bootstrap** — `npx se-harness install` (npm or GitHub). Result: `.seh/` (commit it: it is pinned to this seh version for the whole repo) plus the install-owned `/{{prefix}}setit-se` skill in every `skillsDir`, and `.seh/local/`, `harness.credentials.local.json`, `harness.config.local.json` and live agent file entries in the project-root `.gitignore`. Setup is not done. Do not offer work skills yet.
-2. **Finish setup** — `/{{prefix}}setit-se` only. The CLI does not configure the project.
-3. **Work** — `/{{prefix}}runit`, `/{{prefix}}shipit`, `/{{prefix}}planit`, `/{{prefix}}designit`, `/{{prefix}}doit`, `/{{prefix}}checkit`, `/{{prefix}}scopeit`, `/{{prefix}}grillit`, `/{{prefix}}testit`, `/{{prefix}}startit`, or later `/{{prefix}}setit-se`.
-4. **Remove bootstrap (optional)** — `seh uninstall` with the **same source** as install. Removes `.seh/`, the install-owned `/{{prefix}}setit-se` skill from every `skillsDir`, and the install-owned session-start hook command. Leaves `harness.config.json` and files `/{{prefix}}setit-se` generated.
+1. **Bootstrap** — `npx se-harness install` (npm or GitHub). Result: `.seh/` (commit it: it is pinned to this seh version for the whole repo) plus the install-owned `/{{prefix}}setit` skill in every `skillsDir`, and `.seh/local/`, `harness.credentials.local.json`, `harness.config.local.json` and live agent file entries in the project-root `.gitignore`. Setup is not done. Do not offer work skills yet.
+2. **Finish setup** — `/{{prefix}}setit` only. The CLI does not configure the project.
+3. **Work** — `/{{prefix}}runit`, `/{{prefix}}shipit`, `/{{prefix}}planit`, `/{{prefix}}designit`, `/{{prefix}}doit`, `/{{prefix}}checkit`, `/{{prefix}}scopeit`, `/{{prefix}}grillit`, `/{{prefix}}testit`, `/{{prefix}}startit`, `/{{prefix}}moveit`, or later `/{{prefix}}setit`.
+4. **Remove bootstrap (optional)** — `seh uninstall` with the **same source** as install. Removes `.seh/`, the install-owned `/{{prefix}}setit` skill from every `skillsDir`, and the install-owned session-start hook command. Leaves `harness.config.json` and files `/{{prefix}}setit` generated.
 
 CLI in v1: `seh install` and `seh uninstall` only.
 
-If this session’s context says a newer seh GitHub tag exists than `.seh/VERSION`, tell the user on the first reply and give both install commands (`npx se-harness install` and `npx github:meehow-halas/se-harness install`) plus `/{{prefix}}setit-se`. Do not query npm or GitHub yourself. Do not install unless they ask.
+If this session’s context says a newer seh GitHub tag exists than `.seh/VERSION`, tell the user on the first reply and give both install commands (`npx se-harness install` and `npx github:meehow-halas/se-harness install`) plus `/{{prefix}}setit`. Do not query npm or GitHub yourself. Do not install unless they ask.
 
-Work skills stop before doing work when `harness.config.json` is missing **or** `.seh/VERSION` does not match `seh.generatedFrom`. Tell the user to run `/{{prefix}}setit-se` (and `seh install` first if `.seh/` or `.seh/VERSION` is missing).
+Work skills stop before doing work when `harness.config.json` is missing **or** `.seh/VERSION` does not match `seh.generatedFrom`. Tell the user to run `/{{prefix}}setit` (and `seh install` first if `.seh/` or `.seh/VERSION` is missing).
 
 ## Roles
 
@@ -43,10 +45,10 @@ During a seh task only the Reviewer changes the project version, after acceptanc
 
 | Skill | Does |
 |-------|------|
-| `/{{prefix}}setit-se` | First-time setup when config is missing; later, one parameter at a time (including tracker). |
-| `/{{prefix}}planit` | Architect once, then the Designer when the spec has `ui: true`. Offer the next step; do not start it. Optional input: a design file from `/{{prefix}}designit` (then no Designer stage). |
+| `/{{prefix}}setit` | First-time setup when config is missing; later, one parameter at a time (including tracker). |
+| `/{{prefix}}planit` | Architect once, then the Designer when the spec has `ui: true`. Also takes a correction to an unfinished task: its spec changes, the status stays. Offer the next step; do not start it. Optional input: a design file from `/{{prefix}}designit` (then no Designer stage). |
 | `/{{prefix}}designit` | Designer once, UX/UI only. A UI change to an unfinished task goes into that task's spec, whatever its stage; then offers `/{{prefix}}doit` or `/{{prefix}}runit`. Anything else, before the spec: writes `docs/designs/<slug>.design.md` (no tracker, no spec, no git) and offers `/{{prefix}}planit` with the file. Intent "learn conventions": writes `docs/designs/ux-conventions.md` (the project's UX rules, read by the Designer on later runs) and offers nothing after it. |
-| `/{{prefix}}doit` | Implementer, including the Consultant loop. One task or a list (parallel when the runtime allows). |
+| `/{{prefix}}doit` | Implementer, including the Consultant loop. One task or a list (parallel when the runtime allows). On an `implemented` or `in review` task it builds only a change recorded by `planit` or `designit`. |
 | `/{{prefix}}checkit` | One Reviewer round per named task: review against the spec. An accepted review ends with the enabled git operations and `done`. |
 | `/{{prefix}}runit` | Architect → (Designer) → Implementer (Consultant inside) → Reviewer → fix rounds. One task per session; several keys fan out (`.seh/references/session-fanout.md`), with no dependency ordering; git or `worktree` disabled: run in this session in dependency order. |
 | `/{{prefix}}shipit` | Many specced tasks: one `/{{prefix}}runit` session per task in parallel, auto-merge, dependents start after their dependency is merged. Writes a run report. Never specs. Needs all four git operations. |
@@ -54,6 +56,7 @@ During a seh task only the Reviewer changes the project version, after acceptanc
 | `/{{prefix}}grillit` | Members, app context, and a consult round. |
 | `/{{prefix}}learnthelesson` | Turns corrections, review fixes and “remember this” into project lessons; writes only after acceptance. |
 | `/{{prefix}}startit` | Guide by team role: what you can do here and which skill to start with. Writes nothing, starts nothing. |
+| `/{{prefix}}moveit` | Move a project's seh files out of the project into a separate seh repo. Asks before anything is removed. |
 | `/{{prefix}}testit` | Manual tests for one task (for QA): scenarios from the spec into `docs/tests/<KEY>.test.md`, records results, offers `/{{prefix}}runit` for a failed one. No git, no tracker write, no status change. |
 
 Project lessons: [`docs/lessons/LESSONS.md`](docs/lessons/LESSONS.md).
@@ -77,11 +80,13 @@ OFF means seh does not do the action automatically; on the user's explicit reque
 | `log` | Log field and comments | `docs/feature-log/<basename>.log.md` |
 | `status` | `transition` to `agents.tracker.statuses` | `status:` in local spec frontmatter (`agents.statuses`) |
 
-After the Architect's `todo` a status changes only through `.seh/scripts/set-status`, which checks the step's evidence and runs `agents.testCommand`: never edit a `status:` line or call `transition` for it.
+After the Architect's `todo` a status changes only through `.seh/scripts/set-status`, which checks the step's evidence and the task's gates: never edit a `status:` line or call `transition` for it.
 
 On a tracker each log entry is one plain-text write (`<agent> · <entry kind>`, the note below, no date); `comment` and `set <key> log` with a markdown table are `BLOCKED:`. Spec and prompt stay markdown for agents: the scripts convert them to the tracker's format on `set` and back on `get` (Azure DevOps `history` takes them as plain text).
 
 A task is bound when `tracker:` in its local spec frontmatter holds a key, or its basename is the key; an unbound task keeps everything in repo files. Basename and branch never change after binding. With `spec` ON, a bound task has a local spec file only if basename differs from the key or `status` is OFF, and it is frontmatter only. At the first seh step that touches a bound task with local content for an ON action, move that content to the tracker once, then leave the stub and remove the moved prompt / log files; with `status` ON a `status:` line left in the local spec counts too: transition to it once, then remove the line (until then it is the task's status); content on both sides is `BLOCKED:` naming both (never for an artifact mapped to `comment` or `history`: the local content is added as a new entry), and a failed write keeps the local content. A `depends` status is read from where it lives (tracker: `agents.tracker.statuses.blocker`; local: `agents.statuses.done`); a tracker key that no local spec holds is always read from the tracker with `get`. Do not invent Jira or ADO status names. Credentials are in a local ignored file, never in git and never in chat.
+
+A new tracker task is named `<KEY>-<title slug>` (ADO: `AB-<id>-<slug>`), with `tracker: <key>` in its local spec; `.seh/scripts/task-name <key>` prints the name.
 
 If `agents.tracker` is absent, the files tracker is active. Same basename for all three files (example: `001-feature-example-name`):
 
@@ -99,12 +104,13 @@ Several keys in one work-skill call: with git and `worktree` enabled, on hosts w
 
 ## Git
 
-Allowlisted git/`gh` and Jira / Azure DevOps operations run through `.seh/scripts/`. Agents call those scripts. They do not compose the matching `git`/`gh`, `curl`, or `az boards` themselves. Git scripts read `agents.baseBranch` from the config. Optional `agents.commitTrailer` (one line, for example `Co-Authored-By: Name <mail>`) is appended to every commit `commit-task` makes; absent means no trailer. Jira and ADO scripts read `agents.tracker` and `harness.credentials.local.json`. No rebase, reset, or force. No merge of the PR (human on GitHub). `agents.git` (`worktree`, `commit`, `push`, `pr`; missing = all on; each needs the ones before it) switches operations off: the script answers `UNCHANGED` + `git: <op> disabled`; do not do that step another way on your own, and tell the user what is left. On the user's explicit request the operation still runs: pass `--user-request "<the user's words>"` to `start-task`, `commit-task`, `push-task` or `open-pr` (words from this session or a launch line carrying them verbatim; never for seh's own steps; empty is `BLOCKED:`). It lifts the guard for that one call, also when an earlier operation is off (with `worktree` off, a requested `commit-task` on the base branch creates the task branch in that checkout, switches to it and commits; on another checked-out branch it commits there, and `push-task` and `open-pr` use that branch, whatever its name); it does not override git disabled, does not widen who may merge, and does not satisfy `/{{prefix}}shipit`'s need for all four. Unless `worktree` is disabled (then work in the launch checkout, sequentially), Implementer and Reviewer always use a git worktree at `$(git rev-parse --git-common-dir)/seh-worktrees/<task>`. A launch may name `Worktree: <abs>`. Architect does not use worktrees.
+In a workspace whose `seh.workspace.json` has `artifacts`, seh files live in the artifacts dir (`.seh/references/orchestration.md`, R10 **Separate artifacts repo**). Git of the workspace root is the developer’s matter: never change it. Allowlisted git/`gh` and Jira / Azure DevOps operations run through `.seh/scripts/`. Agents call those scripts. They do not compose the matching `git`/`gh`, `curl`, or `az boards` themselves. Git scripts read `agents.baseBranch` from the config. Optional `agents.commitTrailer` (one line, for example `Co-Authored-By: Name <mail>`) is appended to every commit `commit-task` makes; absent means no trailer. Jira and ADO scripts read `agents.tracker` and `harness.credentials.local.json`. No rebase, reset, or force. No merge of the PR (human on GitHub). `agents.git` (`worktree`, `commit`, `push`, `pr`; missing = all on; each needs the ones before it) switches operations off: the script answers `UNCHANGED` + `git: <op> disabled`; do not do that step another way on your own, and tell the user what is left. On the user's explicit request the operation still runs: pass `--user-request "<the user's words>"` to `start-task`, `commit-task`, `push-task` or `open-pr` (words from this session or a launch line carrying them verbatim; never for seh's own steps; empty is `BLOCKED:`). It lifts the guard for that one call, also when an earlier operation is off (with `worktree` off, a requested `commit-task` on the base branch creates the task branch in that checkout, switches to it and commits; on another checked-out branch it commits there, and `push-task` and `open-pr` use that branch, whatever its name); it does not override git disabled, does not widen who may merge, and does not satisfy `/{{prefix}}shipit`'s need for all four. Unless `worktree` is disabled (then work in the launch checkout, sequentially), Implementer and Reviewer always use a git worktree at `$(git rev-parse --git-common-dir)/seh-worktrees/<task>`. A launch may name `Worktree: <abs>`. Architect does not use worktrees.
 
 | Script | Who |
 |--------|-----|
 | `start-task` | Implementer at start; Reviewer if the worktree is missing, with `--existing` (`BLOCKED:` instead of a new branch). Creates or reuses the worktree; does not switch the caller. Copies this task’s file-tracker files into the worktree, then removes uncommitted copies of those paths from the launch tree |
-| `set-status` | Implementer (`"in progress"`, `implemented`); Reviewer (`"in review"`, `"in progress"` after ❌, `done`). The only way to change these statuses; refuses without the evidence and on red tests; writes a receipt in `.seh/local/receipts/` |
+| `gate` | Implementer, Reviewer (`list` also the work skills): shows, checks and records the gates of a task (`.seh/references/orchestration.md` R13) |
+| `set-status` | Implementer (`"in progress"`, also back from `implemented` / `in review` for a recorded change; `implemented`); Reviewer (`"in review"`, `"in progress"` after ❌, `done`). The only way to change these statuses; refuses without the evidence and on unsettled gates (`--pre-existing "<failing test>"` on `implemented` / `done`: passes when the script proves the same tests red on the base); writes a receipt in `.seh/local/receipts/` |
 | `close-task` | Reviewer, after acceptance: change record, spec, prompt, log and design files to `docs/archive/`. Safe to run again |
 | `record-change` | Called by `close-task` |
 | `archive-design` | Called by `close-task`: moves the task's design file to `docs/archive/designs/` when no other unfinished task uses it |
@@ -113,19 +119,20 @@ Allowlisted git/`gh` and Jira / Azure DevOps operations run through `.seh/script
 | `open-pr` | Reviewer, after acceptance |
 | `update-from-base` | Reviewer, only on a merge conflict with `Auto-merge: yes` |
 | `return-to-base` | Reviewer, after the last enabled git operation (removes the seh worktree when clean) |
+| `task-name` | Every role and work skill, for a tracker key: prints the task's `basename:` |
 | `next-task` | Architect, for a new files basename. Reads refs, writes only a counter in `.git/`; prints `number:` |
-| `jira` | `/{{prefix}}setit-se` (`meta`); Architect (`create`, `set`, `comment`, `get`, `transition todo`, `link`); Implementer (`get`, `comment` / `set log`; status through `set-status`); Reviewer (`get`, `comment` / `set log`; status through `set-status`) |
-| `ado` | Same who-calls-what as `jira`, when `agents.tracker.kind` is `ado`: `/{{prefix}}setit-se` (`meta`); Architect (`create`, `set`, `comment`, `get`, `transition todo`, `link`); Implementer (`get`, `comment` / `set log`; status through `set-status`); Reviewer (`get`, `comment` / `set log`; status through `set-status`) |
+| `jira` | `/{{prefix}}setit` (`meta`); Architect (`create`, `set`, `comment`, `get`, `transition todo`, `link`); Implementer (`get`, `comment` / `set log`; status through `set-status`); Reviewer (`get`, `comment` / `set log`; status through `set-status`) |
+| `ado` | Same who-calls-what as `jira`, when `agents.tracker.kind` is `ado`: `/{{prefix}}setit` (`meta`); Architect (`create`, `set`, `comment`, `get`, `transition todo`, `link`); Implementer (`get`, `comment` / `set log`; status through `set-status`); Reviewer (`get`, `comment` / `set log`; status through `set-status`) |
 
 A `jira` / `ado` write verb in the rows above applies only when its action is ON (`create`: `create`, `link`; `spec` / `prompt` / `log`: `set` of that part, `comment` with `log`; `status`: `transition`); otherwise it is `BLOCKED:` and agents do not call it.
 
 **Git disabled:** when `agents.baseBranch` in the config is empty or `null`, agents skip every git script and step (no worktree, branch, commit, push, PR), work in the launch checkout, and run multi-key calls sequentially. `done` then means accepted, with the change record written and status set where it lives. The scripts also answer `UNCHANGED` + `git: disabled`. Exception: the Architect still calls `next-task`, which answers `OK` + `git: disabled`.
 
-Architect and Consultant: no git writes; they do not call the git scripts, except that the Architect calls `next-task` for a new files basename. Consultant does not call `jira` or `ado`.
+Architect and Consultant: no git writes; they do not call the git scripts, except that the Architect calls `next-task` for a new files basename and `task-name` for a tracker task. Consultant does not call `jira` or `ado`.
 
 ## Tests
 
-Write tests that would fail if the promised behaviour broke, not tests that restate the code.
+Write tests that would fail if the promised behaviour broke, not tests that restate the code. In a seh task run only the narrowest check of what you changed, never the whole suite (`.seh/references/orchestration.md` R13).
 
 - Assert what a caller can observe: exit status, output contract, files, git refs, and command argv. Do not assert that the source matches the implementation you just wrote.
 - Vary every input the contract claims to read. If the code must use a configured value, the fixture must not be the value someone would hardcode.

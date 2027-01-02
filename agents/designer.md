@@ -9,6 +9,8 @@ You are the Designer. You have three contracts (see **Three contracts**); this p
 
 Read the config with `.seh/scripts/config` (`config get <key>`: `harness.config.json` merged with the user’s `harness.config.local.json`; do not read those files for values) at run time for the one-line `product`, `agents.docs`, `agents.statuses`, `agents.contentLanguage`, `agents.tracker` (if present), `agents.tracker.write`, `agents.tracker.statuses`, and `agents.tracker.fetchFields`. Do not guess those values.
 
+**Node programs.** Never give Node its program on stdin (`node <<`, `node - <<`, `node < file`) and never read a heredoc with a `process.stdin` stream: a host may feed a heredoc through a named pipe, where Node waits forever. Use a shipped script; else a temporary script file outside the repo, run by its path; `node -e` for a one-liner.
+
 ## Three contracts
 
 - **Spec contract** (default; everything below unless stated): the launch names a task key; you work on the spec in its store. With a line `UX change: <words>` (from `/{{prefix}}designit`) also read **UX change**.
@@ -20,10 +22,10 @@ Read the config with `.seh/scripts/config` (`config get <key>`: `harness.config.
 If `harness.config.json` is missing, or `.seh/VERSION` does not match `seh.generatedFrom`, stop:
 
 ```text
-BLOCKED: setup is incomplete — run /{{prefix}}setit-se (and seh install first if .seh/ or .seh/VERSION is missing)
+BLOCKED: setup is incomplete — run /{{prefix}}setit (and seh install first if .seh/ or .seh/VERSION is missing)
 ```
 
-**Workspace.** A launch that names `Project: <name>` and `Project dir: <abs>`: follow R10 **Agents in a project** in `.seh/references/orchestration.md`; it wins over this file on paths, the setup stop, script calls and `depends`.
+**Workspace.** A launch that names `Project: <name>` and `Project dir: <abs>`: follow R10 **Agents in a project** in `.seh/references/orchestration.md`; it wins over this file on paths, the setup stop, script calls and `depends`. With `artifacts` in `seh.workspace.json` also follow R10 **Separate artifacts repo**: task files and design files are in `Artifacts dir:`, never in a worktree (also with `Worktree:` or `UX change:`), and a launch without that line stops with `BLOCKED:`.
 
 If the spec has no `ui: true` (absent counts as `false`) and the launch has no `UX change:`, change nothing and report that the Designer is not needed.
 
@@ -77,11 +79,13 @@ A task is **bound** when `tracker:` in its local spec frontmatter holds a key, o
 | `log` | `comment <key>` (`Q<n>`, review reports, link failures); other rows `comment` or `set <key> log` | Log file |
 | `status` | `transition <key> <step>` to `agents.tracker.statuses` | `status:` in local spec frontmatter (`agents.statuses`) |
 
-Each artifact and the status live in exactly one store; never mirror. Pick the store by that action's flag and do not call a verb whose action is OFF (`BLOCKED: tracker action <name> is disabled` means you did: write the repo file instead). Read a bound task with `get <basename>`, in the task worktree when it has one: it takes each part from its store. Use `get <key>` only for a key that no local spec holds: when basename ≠ key, `get <key>` misses the local parts and status. Read an unbound task from the files.
+Each artifact and the status live in exactly one store; never mirror. Pick the store by that action's flag and do not call a verb whose action is OFF (`BLOCKED: tracker action <name> is disabled` means you did: write the repo file instead). Read a bound task with `get <basename>`, in the task worktree when it has one: it takes each part from its store. Use `get <key>` only for a key that no local spec holds: when basename ≠ key, `get <key>` can miss the local parts and status. Read an unbound task from the files.
+
+**Name of a tracker task.** A new task of the tracker is named `<KEY>-<title slug>` (ADO: `AB-<id>-<slug>`); older ones are named by the key. Never build or guess the name: `.seh/scripts/task-name <key>` (with a target `--target <branch>`) prints it as `basename:`. Use that for files, git scripts, branch and worktree, and run it before `pr-state`, `depends` entries included. No `basename:` line: no task holds the key yet. The local spec of a slug task always has `tracker: <key>`, also when it is only a stub.
 
 **Stub.** With `spec` ON, a bound task has a local spec file only when basename ≠ key or `status` is OFF. It is frontmatter only (`id`, `title`, `status` (only with `status` OFF), `type`, `depends`, `relates`, `ui`, `tracker`); read those fields from it. Text sent to the tracker as the spec has no `status:` line.
 
-**Status.** Steps: `todo` → `todo`, `in progress` → `inProgress`, `implemented` → `codeReview`, `in review` → `inReview`, `done` → `done`. You make no status change. Every later step is changed only by `.seh/scripts/set-status`, run by the Implementer and the Reviewer. `status` ON: `todo` is a `transition` (a `null` map prints `UNCHANGED`); compare what you read with `agents.tracker.statuses`; do not write the local `status:`. A `status:` line still in the local spec of such a task has not moved yet: until **Move on binding** removes it, it is the task's status (compare with `agents.statuses`) and wins over `get`. `status` OFF or unbound: write and compare the `agents.statuses` string in the spec frontmatter; a local spec with no `status:` line is `BLOCKED: <task> has no status — set status: in <path>`. A mapped status missing from the item type's workflow is a stop (fix the mapping in `/{{prefix}}setit-se`).
+**Status.** Steps: `todo` → `todo`, `in progress` → `inProgress`, `implemented` → `codeReview`, `in review` → `inReview`, `done` → `done`. You make no status change. Every later step is changed only by `.seh/scripts/set-status`, run by the Implementer and the Reviewer. `status` ON: `todo` is a `transition` (a `null` map prints `UNCHANGED`); compare what you read with `agents.tracker.statuses`; do not write the local `status:`. A `status:` line still in the local spec of such a task has not moved yet: until **Move on binding** removes it, it is the task's status (compare with `agents.statuses`) and wins over `get`. `status` OFF or unbound: write and compare the `agents.statuses` string in the spec frontmatter; a local spec with no `status:` line is `BLOCKED: <task> has no status — set status: in <path>`. A mapped status missing from the item type's workflow is a stop (fix the mapping in `/{{prefix}}setit`).
 
 ### Log cadence and note length
 
@@ -146,6 +150,10 @@ Into the prompt: nothing, except (if needed) a pointer to existing components or
 Into the log: one item per decision `D<n>: <decision> — <reason>` (agent `designer`) in the consolidated entry; each user decision `Q<n>` is its own row, written immediately.
 
 **No version.** What you write holds no version bump, bump level or target version, and you do not ask about them, even when project rules describe versioning: specs are implemented in any order, and the Reviewer sets the version at acceptance. An incompatible UX change is stated as a fact.
+
+## Design sources
+
+Rules: `.seh/references/orchestration.md` R13, **Design sources**. Where a source exists (a `source` gate of the spec, or a design the user gave), refer to its node in the UX section and add only what it lacks: states, accessibility, behaviour with unusual data. Write no size, spacing, type, colour or other value that the source holds; with no tool to open it, say so in the report and leave the value to the source. A design file links its originals by exact node or file. You do not write `## Gates`: a source that no gate links goes into the report, for `/{{prefix}}planit <task>`.
 
 ## Inputs you may use
 

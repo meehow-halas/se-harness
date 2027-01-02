@@ -107,11 +107,22 @@ function initGitRepo(cwd, { baseBranch = "dev", config = true } = {}) {
   return { baseBranch };
 }
 
+// The gate lock lives in the temp directory, so scripts run by a test get their
+// own: a test neither waits for a gate of this machine nor blocks one.
+let ownTmp;
+function scriptTmpDir() {
+  if (!ownTmp) {
+    ownTmp = fs.mkdtempSync(path.join(os.tmpdir(), "seh-tmp-"));
+    process.on("exit", () => fs.rmSync(ownTmp, { recursive: true, force: true }));
+  }
+  return ownTmp;
+}
+
 function runScript(name, args, { cwd, env } = {}) {
   const script = path.join(REPO_ROOT, "scripts", name);
   const result = spawnSync("sh", [script, ...args], {
     cwd,
-    env: { ...process.env, ...GIT_ENV, ...env },
+    env: { ...process.env, ...GIT_ENV, TMPDIR: scriptTmpDir(), ...env },
     encoding: "utf8",
   });
   return {
@@ -121,39 +132,27 @@ function runScript(name, args, { cwd, env } = {}) {
   };
 }
 
+// PATH without `command`: each directory that holds it is replaced, in place, by
+// links to everything else in it. On Linux that directory also holds sh and git.
 function pathHidingCommand(cwd, command) {
-  const shimDir = path.join(cwd, `.seh-hide-${command}`);
-  fs.mkdirSync(shimDir, { recursive: true });
-  const essentials = [
-    "git",
-    "sh",
-    "node",
-    "python3",
-    "tr",
-    "wc",
-    "grep",
-    "sed",
-    "dirname",
-    "basename",
-    "uname",
-  ];
-  for (const name of essentials) {
-    if (name === command) {
-      continue;
-    }
-    const found = which(name);
-    if (!found) {
-      continue;
-    }
-    const dest = path.join(shimDir, name);
-    if (!fs.existsSync(dest)) {
-      fs.symlinkSync(found, dest);
-    }
-  }
-  const kept = (process.env.PATH || "")
+  return (process.env.PATH || "")
     .split(path.delimiter)
-    .filter((dir) => dir && !fs.existsSync(path.join(dir, command)));
-  return [shimDir, ...kept].join(path.delimiter);
+    .filter(Boolean)
+    .map((dir, index) => {
+      if (!fs.existsSync(path.join(dir, command))) {
+        return dir;
+      }
+      const shimDir = path.join(cwd, `.seh-hide-${command}`, String(index));
+      fs.mkdirSync(shimDir, { recursive: true });
+      for (const name of fs.readdirSync(dir)) {
+        const dest = path.join(shimDir, name);
+        if (name !== command && !fs.existsSync(dest)) {
+          fs.symlinkSync(path.join(dir, name), dest);
+        }
+      }
+      return shimDir;
+    })
+    .join(path.delimiter);
 }
 
 function argvLogCommand(logFile) {
@@ -203,25 +202,59 @@ exit 1
 
 // gh stub that behaves like `gh pr list` over a fixed PR set (filters by
 // --head, --base, --state, prints JSON) and records `gh pr merge`.
-function writeGhPrStub(binDir, { prs = [], mergeFails = false } = {}) {
+const STUB_HEAD = "a".repeat(40);
+
+// Environment under which merge-pr's waits for checks take no time.
+const FAKE_CLOCK = { NODE_OPTIONS: `--require="${path.join(__dirname, "fake-clock.js")}"` };
+
+// views: the answers of `gh pr view` in order, the last one repeating. Each is
+// { checks, head, mergeable, state }, { raw: "<stdout>" } or { fail: true }.
+// mergeFails: true, or the number of first merge calls that fail.
+function writeGhPrStub(binDir, { prs = [], mergeFails = false, listFails = 0, views = [{}] } = {}) {
   fs.mkdirSync(binDir, { recursive: true });
   const logFile = path.join(binDir, "gh-argv.log");
   const dataFile = path.join(binDir, "gh-prs.json");
   fs.writeFileSync(dataFile, JSON.stringify(prs));
   const gh = path.join(binDir, "gh");
-  const mergeBody = mergeFails
-    ? 'process.stderr.write("X Pull request is not mergeable\\n"); process.exit(1);'
-    : "process.exit(0);";
+  const failures = mergeFails === true ? Infinity : Number(mergeFails);
+  const viewsFile = path.join(binDir, "gh-views.json");
+  fs.writeFileSync(viewsFile, JSON.stringify(views));
+  fs.writeFileSync(path.join(binDir, "gh-calls.json"), JSON.stringify({ list: 0, view: 0, merge: 0 }));
+  const mergeBody = `if (count("merge") < ${failures === Infinity ? "Infinity" : failures}) {
+    process.stderr.write("X Pull request is not mergeable\\n"); process.exit(1);
+  }
+  process.exit(0);`;
   const js = `
 const a = process.argv.slice(2);
 const val = (f) => (a.includes(f) ? a[a.indexOf(f) + 1] : undefined);
 if (a[0] === "pr" && a[1] === "list") {
+  if (${Number(listFails)} && count("list") < ${Number(listFails)}) { process.stderr.write("HTTP 502\\n"); process.exit(1); }
   let prs = JSON.parse(require("fs").readFileSync(${JSON.stringify(dataFile)}, "utf8"));
   if (val("--head")) prs = prs.filter((p) => p.headRefName === val("--head"));
   if (val("--base")) prs = prs.filter((p) => p.baseRefName === val("--base"));
   const st = val("--state") || "open";
   if (st !== "all") prs = prs.filter((p) => p.state === st.toUpperCase());
   process.stdout.write(JSON.stringify(prs));
+  process.exit(0);
+}
+// The number of earlier calls of this kind.
+function count(kind) {
+  const file = ${JSON.stringify(path.join(binDir, "gh-calls.json"))};
+  const calls = JSON.parse(require("fs").readFileSync(file, "utf8"));
+  const n = calls[kind]++;
+  require("fs").writeFileSync(file, JSON.stringify(calls));
+  return n;
+}
+if (a[0] === "pr" && a[1] === "view") {
+  const views = JSON.parse(require("fs").readFileSync(${JSON.stringify(viewsFile)}, "utf8"));
+  const v = views[Math.min(count("view"), views.length - 1)];
+  if (v.fail) { process.stderr.write("HTTP 502\\n"); process.exit(1); }
+  if (v.raw !== undefined) { process.stdout.write(v.raw); process.exit(0); }
+  const head = v.head || ${JSON.stringify(STUB_HEAD)};
+  const mergeable = v.mergeable || "MERGEABLE";
+  process.stdout.write(val("--jq")
+    ? head + " " + mergeable + "\\n"
+    : JSON.stringify({ statusCheckRollup: v.checks || [], headRefOid: head, mergeable, state: v.state || "OPEN" }));
   process.exit(0);
 }
 if (a[0] === "pr" && a[1] === "merge") {
@@ -305,7 +338,7 @@ function makePackageRoot(dir, { payload, setupSkill = true, version = "1.2.3" } 
     fs.writeFileSync(path.join(folder, "marker.txt"), `${name}\n`);
   }
   if (setupSkill) {
-    const skill = path.join(dir, "skills", "setit-se");
+    const skill = path.join(dir, "skills", "setit");
     fs.mkdirSync(skill, { recursive: true });
     fs.writeFileSync(path.join(skill, "SKILL.md"), "# setup\n");
   }
@@ -496,6 +529,8 @@ function argvLogArgv(logFile) {
 
 module.exports = {
   BASE,
+  FAKE_CLOCK,
+  STUB_HEAD,
   TARGET,
   advanceOrigin,
   commitOn,

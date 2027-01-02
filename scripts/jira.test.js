@@ -747,7 +747,7 @@ describe("jira", () => {
             ...VERBS.map(([, argv]) => [...argv(file), "--user-request", "w"]),
           ];
           for (const args of calls) {
-            assertBlocked(runJira(cwd, args, stub.env), /tracker config predates 2\.0 — run \/.*setit-se/);
+            assertBlocked(runJira(cwd, args, stub.env), /tracker config predates 2\.0 — run \/.*setit/);
           }
           assert.equal(requested(stub), false);
           assert.equal(runJira(cwd, ["meta"], stub.env).status, 0);
@@ -768,7 +768,7 @@ describe("jira", () => {
           ...VERBS.map(([, argv]) => [...argv(file), "--user-request", "w"]),
         ];
         for (const args of calls) {
-          assertBlocked(runJira(cwd, args, stub.env), /tracker write actions are not set — run \/.*setit-se/);
+          assertBlocked(runJira(cwd, args, stub.env), /tracker write actions are not set — run \/.*setit/);
         }
         assert.equal(requested(stub), false);
         assert.equal(runJira(cwd, ["meta"], stub.env).status, 0);
