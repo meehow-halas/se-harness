@@ -102,6 +102,7 @@ For an agent whose launch names `Project: <name>` and `Project dir: <abs>`:
 
 - **Paths**, **Task names** and **Scripts and git** above apply. Read `harness.config.json` and `AGENTS.md` in the project directory (or the task worktree); its setup stop compares `seh.generatedFrom` there with the root `.seh/VERSION`. The config of one project says nothing about another.
 - **`depends`** above applies.
+- **Consultant and Critic** run one seh script only, the read-only `.seh/scripts/config`.
 - **Architect.** Write each task into its own project, with that project's config, tracker, `next-task` and content language. With several pairs, split into one task per project, record cross-project order in `depends` as `<project>/<basename>`, and `link` only tasks of one project. Never write into a project no pair names: when the work needs one, that is a `Q<n>` (`autonomous`: record in the log and the report that the project needs a task; write nothing there).
 
 A launch in a workspace root without those two lines: `BLOCKED: the launch names no project — relaunch with Project: and Project dir:`.
