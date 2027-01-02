@@ -329,6 +329,11 @@ async function terminate(pid) {
 const lockFile = () => path.join(os.tmpdir(), `seh-gate-${process.getuid ? process.getuid() : "user"}.lock`);
 const holderOf = (file) => readOr(file, null);
 
+// Pids of the gate commands this process runs inside of, whichever lock each
+// one holds: a gate with its own temp directory keeps the ones above it.
+const HOLDERS = "SEH_GATE_PIDS";
+const holdersAbove = () => (process.env[HOLDERS] || "").split(",").filter(Boolean);
+
 // A link appears with its content at once, so a lock is never seen half made.
 async function acquire(limit, stopped) {
   const lock = lockFile();
@@ -353,6 +358,13 @@ async function acquire(limit, stopped) {
       if (!(Number(holder) > 0 && alive(Number(holder)))) {
         takeOver(lock, holder);
         continue;
+      }
+      // Waiting for a holder above this call would never end.
+      if (holdersAbove().includes(holder)) {
+        throw new Blocked(
+          `this call runs inside another gate command (process ${holder} holds the gate lock)`,
+          "run the inner check directly, without a gate"
+        );
       }
       if (Date.now() >= until) {
         throw new Blocked(
@@ -405,6 +417,7 @@ async function exclusive(ctx, work) {
     const out = fs.openSync(log, "w");
     const env = { ...process.env };
     delete env.SEH_WS_ROOT;
+    env[HOLDERS] = [...holdersAbove(), process.pid].join(",");
     // A group of its own, so that all of it can be ended.
     const child = spawn("nice", ["-n", "10", "sh", "-c", command], { cwd: dir, env, detached: true, stdio: ["ignore", out, out] });
     fs.closeSync(out);
