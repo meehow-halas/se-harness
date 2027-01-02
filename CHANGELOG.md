@@ -11,12 +11,14 @@ All notable changes to `se-harness` (`seh`). Format: [Keep a Changelog](https://
 
 ### Changed
 
+- `merge-pr` (`/<prefix>shipit`) merges only after the checks of the newest pushed commit ended with none red, and merges exactly that commit. While they run it answers `WAITING` and the Reviewer calls it again. Red, unfinished at the time limit or unreadable checks leave the PR open with `BLOCKED:`. Without CI a merge takes about a minute longer.
 - Git of a workspace root: no script, skill or role changes it, asks about it or gives commands for it, and its state stops no step. Setup and `/<prefix>moveit` drop their root git steps and checks; `move-artifacts` no longer stops on an uncommitted or outdated root.
 - A workspace with files in the projects also works when its root is a git repository.
 - File format: a new task of Jira or Azure DevOps is named `<KEY>-<title slug>` (ADO: `AB-<id>-<slug>`), files and branch alike, instead of the key, and its local spec holds the key in `tracker:`. Older tasks keep their names.
 
 ### Added
 
+- File format: team key `agents.checks.timeLimit`, seconds `merge-pr` waits for checks (default 1800; `0` merges without looking).
 - `.seh/scripts/task-name <key>` prints the name of a tracker task. `set-status`, `gate`, `close-task`, `run-gate` and `jira` / `ado get` find such a task by its key; `start-task` is `BLOCKED:` for a key whose task has another name.
 - `.seh/scripts/assemble` builds the proposed `AGENTS.md` and the pack rules and project pointers for `/<prefix>setit` and `/<prefix>moveit`; it reads no stdin and writes no live `AGENTS.md` or `CLAUDE.md`.
 

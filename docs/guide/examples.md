@@ -320,7 +320,8 @@ ship MT-01, MT-02 and MT-03, don't ask me
    - `MT-02` waiting for `MT-01`;
    - finished tasks will be **merged into the base branch**.
 3. After your yes it starts one session for `MT-01` and one for `MT-03`. Each runs `/_runit` in `autonomous` mode with auto-merge.
-4. In each session the Reviewer opens the PR and merges it itself.
+4. In each session the Reviewer opens the PR, waits for its checks, and merges it itself.
+   - A red check, or checks still unfinished at the [time limit](setup.md#git-operations), leave the PR open with `BLOCKED`; tasks that depend on it are not started.
    - If the base branch moved and the PR conflicts (often just `CHANGELOG.md`), it merges the base in, resolves the conflict, runs the stale gates again, and tries again, up to 3 times.
    - A failing check after resolving is fixed, or after three attempts stops that task with `BLOCKED`: nothing broken is merged.
    - A task with a failure that is also on the base is not merged: its PR stays open for you, and tasks that depend on it are not started.
@@ -425,6 +426,7 @@ Every stop is one line, `BLOCKED: <what> — <what to do>`. Common ones:
 | `task is already done — the PR is opened` | Nothing left to do for this task | Merge the PR (resolve its conflict first if it has one) |
 | `MT-01 is done but its PR is not merged` (`/_shipit`) | `/_shipit` does not merge PRs it did not open in this run | Merge it, then ask to ship again |
 | `project checks fail after merging …` | Checks still red after a conflict was resolved and three attempts | Fix the branch in its worktree, merge the PR |
+| `checks failed on <PR>: …` or `checks of <PR> not finished after …` | `/_shipit` does not merge over red or unfinished [checks](setup.md#git-operations) | Fix the branch or rerun the checks on GitHub, then merge the PR or ask for the review again |
 | `/_shipit needs worktree, commit, push and pr enabled — …` | A [git operation](setup.md#git-operations) is off | Turn all four on in setup (`/_setit`), or use `/_runit` |
 | `tracker config predates 2.0 — run /_setit` | A 1.x tracker config | Run setup; it [migrates](trackers.md#upgrading-from-1x) the config |
 | `the Designer is disabled — enable it in /_setit` | `/_designit` needs the Designer | Turn the Designer on in setup (`/_setit`) |

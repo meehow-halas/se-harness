@@ -446,6 +446,8 @@ Each operation needs every one above it in the table. If your reply breaks that 
 
 The Reviewer runs the operations that are on and tells you what is left to you. SE Harness does not do a skipped step some other way. `done` means accepted and every operation that is on has finished. `/_shipit` needs all four, otherwise: `BLOCKED: /_shipit needs worktree, commit, push and pr enabled — change them in /_setit`.
 
+**Waiting for checks.** Before `/_shipit` merges a PR, it waits for the PR's checks: all of them, required or not, from GitHub Actions and other services. It merges when all have ended and none is red (skipped and neutral are not red). A red check, or a check still unfinished after `agents.checks.timeLimit` seconds (default 1800), leaves the PR open with a `BLOCKED:` line. When no check appears within 60 seconds, the repository is treated as having no CI and the PR is merged, about a minute later than before. A CI that reports its first check later than that needs required checks on GitHub. Set the limit for the team in `harness.config.json` (`"checks": { "timeLimit": 3600 }` under `agents`), or ask `/_setit`; `0` merges without looking. PRs you merge by hand are not affected.
+
 ### On your request
 
 When you explicitly ask for something that is off, SE Harness does it, for that one call. Say it in the session, or in the request that starts a run:

@@ -109,6 +109,7 @@ const PLACES = {
   "agents.roles.*.checklist": "both",
   "agents.tracker": "both",
   "agents.gates": "both",
+  "agents.checks": "both",
 };
 
 const exact = (segments) => PLACES[segments.map((s, i) => (i === 2 && segments[1] === "roles" ? "*" : s)).join(".")];
@@ -166,6 +167,22 @@ function validateGates(data, layer, file) {
     if (gate.kind === "source" && !require("./gate.cjs").links(gate.text).length) fail(`${at}.text`, "must link a source");
     if (![undefined, "ui", "bug"].includes(gate.when)) fail(`${at}.when`, "must be ui or bug");
   });
+}
+
+// BLOCKED for a malformed agents.checks of a team file. A missing or null key is
+// unset; 0 switches the wait for checks off.
+function validateChecks(data, layer, file) {
+  const fail = (key, what) => {
+    throw fault(layer, key, `${file}: ${key} ${what}`);
+  };
+  const checks = lookup(data, "agents.checks");
+  if (checks === undefined || checks === null) return;
+  if (!isObject(checks)) fail("agents.checks", "must be an object");
+  const { timeLimit } = checks;
+  if (timeLimit === undefined || timeLimit === null || timeLimit === 0) return;
+  if (!Number.isFinite(timeLimit) || timeLimit < 0) {
+    fail("agents.checks.timeLimit", "must be 0 or a positive number of seconds");
+  }
 }
 
 // BLOCKED for a key of a team file that belongs in the other one.
@@ -384,7 +401,10 @@ function compose(data, files = {}) {
   data = Object.fromEntries(Object.entries(data).map(([name, layer]) => [name, withoutRetiredKeys(layer)]));
   validatePlaces(data.shared, "shared", fileOf("shared"), `${PROJECT} of each project`);
   validatePlaces(data.project, "project", fileOf("project"), fileOf("shared"));
-  for (const name of ["shared", "project"]) validateGates(data[name], name, fileOf(name));
+  for (const name of ["shared", "project"]) {
+    validateGates(data[name], name, fileOf(name));
+    validateChecks(data[name], name, fileOf(name));
+  }
   const teamFile = (key) => (placeOf(key) === "project" ? fileOf("project") : fileOf("shared"));
   const localRules = { local: ALLOWED, projectLocal: ALLOWED_PROJECT };
   for (const [name, rule] of Object.entries(localRules)) {
@@ -465,6 +485,7 @@ function load(root) {
   if (!fs.existsSync(base)) throw new Invalid(`${BASE} is missing`, "run /{{prefix}}setit in this project");
   const team = readJson(base);
   validateGates(team, "shared", base);
+  validateChecks(team, "shared", base);
   const layers = localLayers(root, project).map((layer) => ({ file: layer.file, data: applicable(layer.data, team) }));
   let config = team;
   // Without agents.git every operation is on: a partial local block keeps that.
