@@ -6,6 +6,7 @@ All notable changes to `se-harness` (`seh`). Format: [Keep a Changelog](https://
 
 ### Fixed
 
+- Reviewer: when `AGENTS.md` / `CLAUDE.md` give no bump rule, it searches the project's other documents for version rules, and its report always names the source or the places searched.
 - Role rules: every role (Architect, Designer, Critic, Implementer, Consultant, Reviewer) reads its own `agents.roles.<role>.rules` through `.seh/scripts/config` at the start of each run and applies them; before, no role read them. Consultant and Critic may run that read only.
 
 ## [6.0.0] - 2027-01-01
