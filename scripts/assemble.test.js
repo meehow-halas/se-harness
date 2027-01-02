@@ -79,6 +79,16 @@ function assertClean(text) {
   assert.doesNotMatch(text, /\{\{[a-z]+\}\}/);
 }
 
+// One line start of each variant block of references/AGENTS.workspace.md.
+const BLOCKS = {
+  projects: ["| Project | Directory |\n", "- Each project is a separate git repo"],
+  artifacts: [
+    "| Project | Directory (code) | Artifacts dir (seh files) |\n",
+    "- Config: the root `harness.config.json`",
+    "- Search hits under an artifacts dir",
+  ],
+};
+
 test("agents workspace: only the blocks of the variant, one row per project, ends on an open FIFO", async () => {
   for (const artifacts of [true, false]) {
     await withWorkspace(artifacts, async (root) => {
@@ -86,10 +96,10 @@ test("agents workspace: only the blocks of the variant, one row per project, end
       assert.strictEqual(status, 0, stdout);
       assertClean(stdout);
       assert.match(stdout, /^## Workspace$/m);
-      const only = artifacts ? /\*\*seh repo\*\*/ : /It is not a git repo and not a project/;
-      const other = artifacts ? /It is not a git repo and not a project/ : /\*\*seh repo\*\*/;
-      assert.match(stdout, only);
-      assert.doesNotMatch(stdout, other);
+      for (const [variant, starts] of Object.entries(BLOCKS)) {
+        const kept = variant === (artifacts ? "artifacts" : "projects");
+        for (const start of starts) assert.equal(stdout.includes(`\n${start}`), kept, start);
+      }
       const rows = artifacts
         ? [`| api | api | ${ARTIFACTS}/api |`, `| web | apps/web | ${ARTIFACTS}/web |`]
         : ["| api | api |", "| web | apps/web |"];
