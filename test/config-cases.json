@@ -248,5 +248,24 @@
   },
   {"name": "an old git key of the root is ignored in every file", "shared": {"agents": {"artifactsGit": {"baseBranch": "seh-trunk", "commit": true, "push": true}, "commitTrailer": "S"}}, "project": {"agents": {"artifactsGit": {"commit": false}}}, "local": {"agents": {"artifactsGit": {"commit": false}}}, "projectLocal": {"agents": {"artifactsGit": {"push": false}}}, "expect": {"agents": {"commitTrailer": "S"}}},
   {"name": "an old git key of the root is ignored when it is not an object", "shared": {"agents": {"artifactsGit": true}}, "project": {"agents": {"artifactsGit": "x"}}, "local": {"agents": {"artifactsGit": [1]}}, "projectLocal": {"agents": {"artifactsGit": null}}, "expect": {"agents": {}}},
-  {"name": "an old git key of the root is ignored with values of wrong types", "shared": {"agents": {"artifactsGit": {"baseBranch": 1, "commit": "yes"}}}, "project": {}, "local": {"agents": {"artifactsGit": {"baseBranch": "b", "push": 0}}}, "expect": {"agents": {}}}
+  {"name": "an old git key of the root is ignored with values of wrong types", "shared": {"agents": {"artifactsGit": {"baseBranch": 1, "commit": "yes"}}}, "project": {}, "local": {"agents": {"artifactsGit": {"baseBranch": "b", "push": 0}}}, "expect": {"agents": {}}},
+  {
+    "name": "checks time limit: the project overrides the shared one, 0 included",
+    "shared": { "agents": { "checks": { "timeLimit": 60 } } },
+    "project": { "agents": { "checks": { "timeLimit": 0 } } },
+    "expect": { "agents": { "checks": { "timeLimit": 0 } } }
+  },
+  {
+    "name": "a negative checks time limit",
+    "shared": { "agents": {} },
+    "project": { "agents": { "checks": { "timeLimit": -5 } } },
+    "error": { "file": "project", "key": "agents.checks.timeLimit" }
+  },
+  {
+    "name": "checks in a local file",
+    "shared": { "agents": {} },
+    "project": { "agents": {} },
+    "local": { "agents": { "checks": { "timeLimit": 5 } } },
+    "error": { "file": "local", "key": "agents.checks" }
+  }
 ]

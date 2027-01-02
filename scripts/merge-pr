@@ -3,6 +3,9 @@
 # gh pr merge <number> --squash for the open PR of the task branch into
 # agents.baseBranch, or into --target. No --auto, --admin, --delete-branch, rebase, or force.
 # PR disabled in agents.git: UNCHANGED; no flag lifts this.
+# It merges only after the checks of the newest pushed commit ended with none red
+# (merge-checks.cjs), within agents.checks.timeLimit seconds (default 1800; 0
+# merges without looking). WAITING (exit 3): not finished, call it again.
 # A receipt with a test failure that exists on the base (set-status
 # --pre-existing) or with an unmet gate: BLOCKED, no merge.
 
@@ -10,6 +13,7 @@
 SEH_TASK_POS=1
 . "$(dirname "$0")/lib-project.sh"
 
+started=$(date +%s)
 git_gate
 require_git
 
@@ -59,10 +63,16 @@ require_gh_account merge-pr
 
 branch=$(task_branch "$task")
 
-if ! list=$(seh_gh pr list --head "$branch" --base "$base" --state all \
-  --json number,state,url,mergeable,mergedAt,mergeCommit,headRefName 2>&1); then
-  blocked "gh pr list failed ($list)" "fix the gh error, then retry merge-pr"
-fi
+# A long wait makes many calls: one bad answer must not end it.
+tries=0
+until list=$(seh_gh pr list --head "$branch" --base "$base" --state all \
+  --json number,state,url,mergeable,mergedAt,mergeCommit,headRefName 2>&1); do
+  tries=$((tries + 1))
+  if [ "$tries" -ge 3 ]; then
+    blocked "gh pr list failed ($list)" "fix the gh error, then retry merge-pr"
+  fi
+  sleep 2
+done
 rc=0
 info=$(printf '%s' "$list" | node "$(dirname "$0")/pr-json.js" merge) || rc=$?
 if [ "$rc" -ne 0 ]; then
@@ -100,12 +110,83 @@ case $held in
 esac
 
 number=$(field number)
-if [ "$(field mergeable)" = "CONFLICTING" ]; then
+conflict() {
   blocked "$branch conflicts with $base" "run update-from-base $task$flag, resolve, commit-task, push-task, then retry merge-pr"
+}
+if [ "$(field mergeable)" = "CONFLICTING" ]; then
+  conflict
 fi
 
-if ! out=$(seh_gh pr merge "$number" --squash 2>&1); then
+# Validated by config.cjs; unset or null is the default.
+rc=0
+limit=$(node "$SEH_LIB_DIR/config.cjs" get "$(project_root)" agents.checks.timeLimit) || rc=$?
+case $rc in
+  0) ;;
+  3) limit= ;;
+  2) blocked "${limit%%"$SEH_CONFIG_TAB"*}" "${limit#*"$SEH_CONFIG_TAB"}" ;;
+  *) blocked "could not read the config" "check the node error above" ;;
+esac
+if [ -z "$limit" ] || [ "$limit" = "null" ]; then
+  limit=1800
+fi
+
+head=
+pushed=
+state_file=
+if [ "$limit" != "0" ]; then
+  # The commit last pushed from here, when there is a remote to tell.
+  remote=$(push_remote >/dev/null 2>&1 && printf '%s' "$SEH_REMOTE") || remote=
+  if [ -n "$remote" ]; then
+    pushed=$(git rev-parse --verify -q "refs/remotes/$remote/$branch") || pushed=
+  fi
+  state_file=$(abs_git_common_dir)/seh-checks/$branch.json
+fi
+
+# Set head to the commit whose checks ended well, or end this call.
+wait_for_checks() {
+  _rc=0
+  _used=$(($(date +%s) - started))
+  head=$(
+    if [ -n "${SEH_GH_TOKEN:-}" ]; then
+      GH_TOKEN=$SEH_GH_TOKEN
+      export GH_TOKEN
+    fi
+    node "$SEH_LIB_DIR/merge-checks.cjs" "$task$flag" "$number" "$branch" "$url" "$state_file" "$pushed" "$limit" "$_used"
+  ) || _rc=$?
+  case $_rc in
+    0) ;;
+    10)
+      rm -f "$state_file"
+      unchanged "branch: $branch" "base: $base" "url: $url" "state: merged"
+      ;;
+    11) conflict ;;
+    *)
+      printf '%s\n' "$head"
+      exit "$_rc"
+      ;;
+  esac
+}
+
+while :; do
+  if [ "$limit" != "0" ]; then
+    wait_for_checks
+  fi
+  if out=$(seh_gh pr merge "$number" --squash ${head:+--match-head-commit "$head"} 2>&1); then
+    break
+  fi
+  # A push or a conflict that came after the checks were read.
+  if [ -n "$head" ]; then
+    seen=$(seh_gh pr view "$number" --json headRefOid,mergeable --jq '.headRefOid + " " + .mergeable' 2>/dev/null) || seen=
+    case $seen in
+      *" CONFLICTING") conflict ;;
+      "$head "*|"") ;;
+      *) continue ;;
+    esac
+  fi
   blocked "merge failed ($out)" "fix the cause (checks, branch protection, gh error); do not merge by hand with other flags"
-fi
+done
 
+if [ -n "$state_file" ]; then
+  rm -f "$state_file"
+fi
 ok "branch: $branch" "base: $base" "url: $url" "state: merged"

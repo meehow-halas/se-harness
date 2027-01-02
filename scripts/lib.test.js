@@ -84,7 +84,10 @@ describe("scripts source allowlist", () => {
         // The only script allowed to merge: squash, nothing else.
         const merges = body.match(/\b(?:seh_)?gh\s+pr\s+merge\b[^\n]*/g) || [];
         assert.equal(merges.length, 1, name);
-        assert.ok(merges[0].startsWith('seh_gh pr merge "$number" --squash 2>&1)'), merges[0]);
+        assert.ok(
+          merges[0].startsWith('seh_gh pr merge "$number" --squash ${head:+--match-head-commit "$head"} 2>&1)'),
+          merges[0]
+        );
       } else {
         assert.equal(prMerge.test(body), false, name);
       }

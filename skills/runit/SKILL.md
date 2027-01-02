@@ -176,7 +176,7 @@ The final report, in every mode and also at a stop, has:
 - **Handed off**: work left to another role on purpose (the change record to the Reviewer). Not an open item.
 - The Implementer's `/{{prefix}}learnthelesson` offer for a new verification method, when it made one (an offer, not a question in `autonomous`).
 
-The Reviewer runs the enabled git operations and sets `done`; the final report names what a disabled one left (uncommitted worktree path and branch, local commit, or pushed branch without PR). Without `Auto-merge: yes` the user merges it on GitHub. With it, the Reviewer merges through `merge-pr`; report `merged` (URL), the final `BLOCKED:` line from `merge-pr`, or, with a failure proven on the base or an `unmet` gate, the open PR (URL) and that reason. This skill is finished.
+The Reviewer runs the enabled git operations and sets `done`; the final report names what a disabled one left (uncommitted worktree path and branch, local commit, or pushed branch without PR). Without `Auto-merge: yes` the user merges it on GitHub. With it, the Reviewer merges through `merge-pr`, which first waits for the checks of the PR (`WAITING` is not a result; the Reviewer calls it again); report `merged` (URL), the final `BLOCKED:` line from `merge-pr`, or, with a failure proven on the base or an `unmet` gate, the open PR (URL) and that reason. This skill is finished.
 
 ## Auto-merge
 
