@@ -25,6 +25,7 @@ All notable changes to `se-harness` (`seh`). Format: [Keep a Changelog](https://
 ### Fixed
 
 - Setup no longer hangs: agents never give Node its program on stdin (a named pipe keeps `node` waiting); they use a shipped script, a script file outside the repo, or `node -e`. Pack rule paths carry each project's directory, so they match files.
+- A gate run or `set-status --pre-existing` called from inside another gate command is refused at once with `BLOCKED:` instead of waiting for the gate lock until the time limit.
 
 ## [5.1.0] - 2026-12-28
 
