@@ -2,6 +2,12 @@
 
 All notable changes to `se-harness` (`seh`). Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions: [Semantic Versioning](https://semver.org/).
 
+## [6.0.1] - 2027-01-02
+
+### Fixed
+
+- Role rules: every role (Architect, Designer, Critic, Implementer, Consultant, Reviewer) reads its own `agents.roles.<role>.rules` through `.seh/scripts/config` at the start of each run and applies them; before, no role read them. Consultant and Critic may run that read only.
+
 ## [6.0.0] - 2027-01-01
 
 ### Removed

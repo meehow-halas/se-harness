@@ -16,7 +16,7 @@ const OMP_TOOLS = new Set(["read", "glob", "grep", "bash", "write", "edit", "web
 const EXPECTED_TOOLS = {
   architect: ["read", "glob", "grep", "web_search", "write", "edit", "bash"],
   consultant: ["read", "glob", "grep", "bash"],
-  critic: ["read", "glob", "grep"],
+  critic: ["read", "glob", "grep", "bash"],
   designer: ["read", "glob", "grep", "web_search", "write", "edit", "bash"],
   implementer: ["read", "write", "edit", "glob", "grep", "bash"],
   reviewer: ["read", "glob", "grep", "bash", "edit", "write"],
