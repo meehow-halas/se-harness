@@ -107,11 +107,22 @@ function initGitRepo(cwd, { baseBranch = "dev", config = true } = {}) {
   return { baseBranch };
 }
 
+// The gate lock lives in the temp directory, so scripts run by a test get their
+// own: a test neither waits for a gate of this machine nor blocks one.
+let ownTmp;
+function scriptTmpDir() {
+  if (!ownTmp) {
+    ownTmp = fs.mkdtempSync(path.join(os.tmpdir(), "seh-tmp-"));
+    process.on("exit", () => fs.rmSync(ownTmp, { recursive: true, force: true }));
+  }
+  return ownTmp;
+}
+
 function runScript(name, args, { cwd, env } = {}) {
   const script = path.join(REPO_ROOT, "scripts", name);
   const result = spawnSync("sh", [script, ...args], {
     cwd,
-    env: { ...process.env, ...GIT_ENV, ...env },
+    env: { ...process.env, ...GIT_ENV, TMPDIR: scriptTmpDir(), ...env },
     encoding: "utf8",
   });
   return {
@@ -121,39 +132,27 @@ function runScript(name, args, { cwd, env } = {}) {
   };
 }
 
+// PATH without `command`: each directory that holds it is replaced, in place, by
+// links to everything else in it. On Linux that directory also holds sh and git.
 function pathHidingCommand(cwd, command) {
-  const shimDir = path.join(cwd, `.seh-hide-${command}`);
-  fs.mkdirSync(shimDir, { recursive: true });
-  const essentials = [
-    "git",
-    "sh",
-    "node",
-    "python3",
-    "tr",
-    "wc",
-    "grep",
-    "sed",
-    "dirname",
-    "basename",
-    "uname",
-  ];
-  for (const name of essentials) {
-    if (name === command) {
-      continue;
-    }
-    const found = which(name);
-    if (!found) {
-      continue;
-    }
-    const dest = path.join(shimDir, name);
-    if (!fs.existsSync(dest)) {
-      fs.symlinkSync(found, dest);
-    }
-  }
-  const kept = (process.env.PATH || "")
+  return (process.env.PATH || "")
     .split(path.delimiter)
-    .filter((dir) => dir && !fs.existsSync(path.join(dir, command)));
-  return [shimDir, ...kept].join(path.delimiter);
+    .filter(Boolean)
+    .map((dir, index) => {
+      if (!fs.existsSync(path.join(dir, command))) {
+        return dir;
+      }
+      const shimDir = path.join(cwd, `.seh-hide-${command}`, String(index));
+      fs.mkdirSync(shimDir, { recursive: true });
+      for (const name of fs.readdirSync(dir)) {
+        const dest = path.join(shimDir, name);
+        if (name !== command && !fs.existsSync(dest)) {
+          fs.symlinkSync(path.join(dir, name), dest);
+        }
+      }
+      return shimDir;
+    })
+    .join(path.delimiter);
 }
 
 function argvLogCommand(logFile) {
